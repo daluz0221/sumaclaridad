@@ -1,6 +1,11 @@
 from django import forms
 from django.utils import timezone
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
@@ -205,3 +210,43 @@ class LoginForm(MaquetaFormMixin, AuthenticationForm):
             'data-msg-required': 'Escribe tu contraseña.',
         })
         password.error_messages['required'] = 'Escribe tu contraseña.'
+
+
+class MaquetaPasswordResetForm(MaquetaFormMixin, PasswordResetForm):
+    """Paso 1 de recuperar contraseña (pantalla 04)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        email = self.fields['email']
+        email.label = 'Email'
+        email.widget.attrs.update({
+            'autocomplete': 'email',
+            'inputmode': 'email',
+            'data-msg-required': 'Escribe el email de tu cuenta.',
+        })
+        email.error_messages['required'] = 'Escribe el email de tu cuenta.'
+
+
+class MaquetaSetPasswordForm(MaquetaFormMixin, SetPasswordForm):
+    """Paso 3 de recuperar contraseña (pantalla 04)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        password1 = self.fields['new_password1']
+        password1.label = 'Contraseña nueva'
+        password1.help_text = 'Mínimo 8 caracteres.'
+        password1.widget.attrs.update({
+            'autocomplete': 'new-password',
+            'minlength': '8',
+            'data-msg-required': 'Escribe una contraseña nueva.',
+        })
+        password1.error_messages['required'] = 'Escribe una contraseña nueva.'
+        password2 = self.fields['new_password2']
+        password2.label = 'Confirma la contraseña'
+        password2.help_text = ''
+        password2.widget.attrs.update({
+            'autocomplete': 'new-password',
+            'data-match': f'#{self["new_password1"].auto_id}',
+            'data-msg-required': 'Repite la contraseña.',
+        })
+        password2.error_messages['required'] = 'Repite la contraseña.'

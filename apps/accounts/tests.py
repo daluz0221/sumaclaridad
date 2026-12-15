@@ -409,3 +409,59 @@ class LoginMaquetaTests(TestCase):
             with self.subTest(fragment=fragment):
                 self.assertContains(response, fragment)
         self.assertContains(response, 'aria-current="page">Entrar</a>')
+
+
+class PasswordResetMaquetaTests(TestCase):
+    """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='reset@test.com',
+            password='Antigua123!',
+            name='Reset',
+            phone='3001112233',
+            position='Jefa',
+        )
+
+    def _confirm_url(self, token=None):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        return reverse('accounts:password_reset_confirm', kwargs={
+            'uidb64': urlsafe_base64_encode(force_bytes(self.user.pk)),
+            'token': token or default_token_generator.make_token(self.user),
+        })
+
+    def test_flujo_completo_muestra_los_cuatro_pasos(self):
+        from django.core import mail
+        client = Client()
+
+        response = client.get(reverse('accounts:password_reset'))
+        self.assertContains(response, 'Paso 1 de 4')
+
+        response = client.post(reverse('accounts:password_reset'), {'email': 'reset@test.com'}, follow=True)
+        self.assertContains(response, 'Paso 2 de 4')
+        self.assertEqual(len(mail.outbox), 1)
+
+        response = client.get(self._confirm_url(), follow=True)
+        self.assertContains(response, 'Paso 3 de 4')
+        self.assertContains(response, 'Guardar contraseña')
+
+        set_password_url = response.redirect_chain[-1][0]
+        response = client.post(set_password_url, {
+            'new_password1': 'NuevaClave2026!',
+            'new_password2': 'NuevaClave2026!',
+        }, follow=True)
+        self.assertContains(response, 'Paso 4 de 4')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('NuevaClave2026!'))
+
+    def test_email_inexistente_tambien_muestra_el_paso_2(self):
+        response = Client().post(reverse('accounts:password_reset'), {'email': 'nadie@test.com'}, follow=True)
+        self.assertContains(response, 'Si hay una cuenta asociada a ese email')
+
+    def test_token_invalido_muestra_aviso_y_pedir_otro_enlace(self):
+        response = Client().get(self._confirm_url(token='token-invalido'), follow=True)
+        self.assertContains(response, 'Este enlace ya no sirve')
+        self.assertContains(response, f'href="{reverse("accounts:password_reset")}"')
+        self.assertNotContains(response, 'Guardar contraseña')

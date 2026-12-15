@@ -13,7 +13,7 @@ from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, RedirectView, TemplateView
 from apps.catalog.i18n import get_content_language
 
-from .forms import LoginForm, RegisterForm
+from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
 
 
 class RootRedirectView(RedirectView):
@@ -84,6 +84,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         return context
 
 class UserPasswordResetView(PasswordResetView):
+    form_class = MaquetaPasswordResetForm
     template_name = 'accounts/password_reset.html'
     email_template_name = 'accounts/password_reset_email.html'
     subject_template_name = 'accounts/password_reset_subject.txt'
@@ -93,6 +94,7 @@ class UserPasswordResetDoneView(PasswordResetDoneView):
     template_name = 'accounts/password_reset_done.html'
 
 class UserPasswordResetConfirmView(PasswordResetConfirmView):
+    form_class = MaquetaSetPasswordForm
     template_name = 'accounts/password_reset_confirm.html'
     success_url = reverse_lazy('accounts:password_reset_complete')
 

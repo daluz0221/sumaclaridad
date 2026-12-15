@@ -1,0 +1,11 @@
+{% comment %}
+  Hero compartido de recuperar contraseña (pantalla 04).
+  Uso: {% include "accounts/_reset_hero.html" with step=1 title="Recuperar contraseña" %}
+{% endcomment %}
+<section class="page-hero on-dark">
+  <div class="container container--narrow">
+    <p class="eyebrow">Paso {{ step }} de 4 · Contraseña</p>
+    <h1 class="display display--m">{{ title }}</h1>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
