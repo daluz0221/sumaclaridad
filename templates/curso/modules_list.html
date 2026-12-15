@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
+{# CSS heredado hasta la SPEC 06b #}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
 {% block title %}{{ course_titulo }}{% endblock %}
 {% block content %}
 <p class="crumb"><a href="{% url 'curso:home' %}">← Mis cursos</a></p>

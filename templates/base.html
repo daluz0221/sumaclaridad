@@ -1,51 +1,32 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Jefes a Punto{% endblock %} · Jefes a Punto</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <title>{% block title %}Inicio{% endblock %} · Suma Claridad</title>
+  <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+  {% comment %}CSS heredado (solo pantallas del curso hasta la SPEC 06b): va antes para que la maqueta prevalezca.{% endcomment %}
+  {% block extra_css %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  <script src="{% static 'js/app.js' %}" defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="site-header__inner">
-      {% if user.is_authenticated %}
-        <a class="brand" href="{% url 'accounts:profile' %}">Jefes a Punto</a>
-      {% else %}
-        <a class="brand" href="{% url 'accounts:login' %}">Jefes a Punto</a>
-      {% endif %}
-      <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav">
-        Menú
-      </button>
-      <nav class="nav" id="site-nav" data-nav>
-        {% if user.is_authenticated %}
-          <a href="{% url 'accounts:profile' %}">Mi cuenta</a>
-          <a href="{% url 'curso:home' %}">Curso</a>
-          <form action="{% url 'accounts:logout' %}" method="post">
-            {% csrf_token %}
-            <button type="submit">Salir</button>
-          </form>
-        {% else %}
-          <a href="{% url 'accounts:login' %}">Entrar</a>
-          <a href="{% url 'accounts:register' %}">Registro</a>
-        {% endif %}
-      </nav>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  {% block header %}{% include "partials/header.html" %}{% endblock %}
+
+  {% for message in messages %}
+    <div class="sysmsg {% if message.level_tag == 'error' %}sysmsg--error{% elif message.level_tag == 'success' %}sysmsg--success{% else %}sysmsg--info{% endif %}" role="status">
+      <div class="container sysmsg__inner">
+        <span class="sysmsg__icon" aria-hidden="true">{% if message.level_tag == 'error' %}!{% elif message.level_tag == 'success' %}✓{% else %}i{% endif %}</span>
+        <p class="sysmsg__text">{{ message }}</p>
+      </div>
     </div>
-  </header>
-  <main class="site-main">
-    {% if messages %}
-      <ul class="messages">
-        {% for message in messages %}
-          <li>{{ message }}</li>
-        {% endfor %}
-      </ul>
-    {% endif %}
+  {% endfor %}
+
+  <main id="main">
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer">
-    <p>Plataforma del curso Jefes a Punto. Diseño provisional (pendiente de activos del cliente).</p>
-  </footer>
-  <script src="{% static 'js/app.js' %}"></script>
+
+  {% block footer %}{% include "partials/footer.html" %}{% endblock %}
 </body>
 </html>

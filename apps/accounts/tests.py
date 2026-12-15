@@ -220,3 +220,68 @@ class MaquetaStaticAssetsTests(TestCase):
             with self.subTest(url=url):
                 self.assertTrue(url.startswith('../fonts/'))
                 self.assertIsNotNone(finders.find(url.replace('../', '')))
+
+
+class SiteChromeTests(TestCase):
+    """SPEC 06 · paso 2: cabecera, menú y pie de la maqueta."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='chrome@test.com',
+            password='Secreta123!',
+            name='Ana María Torres',
+            phone='3001112233',
+            position='Jefa',
+        )
+        self.course = Course.objects.create(slug='curso-chrome', titulo_es='Curso')
+
+    def test_anonimo_ve_entrar_y_crear_cuenta(self):
+        response = Client().get(reverse('accounts:login'))
+        self.assertContains(response, 'Suma Claridad')
+        self.assertContains(response, 'Crear cuenta')
+        self.assertContains(response, f'href="{reverse("accounts:login")}"')
+        self.assertNotContains(response, 'Hola,')
+
+    def test_con_sesion_saluda_con_el_primer_nombre(self):
+        client = Client()
+        client.login(email='chrome@test.com', password='Secreta123!')
+        response = client.get(reverse('accounts:profile'))
+        self.assertContains(response, 'Hola, Ana')
+        self.assertContains(response, f'action="{reverse("accounts:logout")}" method="post"')
+
+    def test_enlace_curso_sin_matricula_va_al_perfil(self):
+        client = Client()
+        client.login(email='chrome@test.com', password='Secreta123!')
+        response = client.get(reverse('accounts:profile'))
+        self.assertEqual(response.context['nav_course_url'], reverse('accounts:profile') + '#matricula')
+
+    def test_enlace_curso_con_matricula_vigente_va_al_curso(self):
+        Enrollment.objects.create(user=self.user, course=self.course).activate()
+        client = Client()
+        client.login(email='chrome@test.com', password='Secreta123!')
+        response = client.get(reverse('accounts:profile'))
+        self.assertEqual(response.context['nav_course_url'], reverse('curso:home'))
+
+    def test_title_y_pie_de_la_maqueta(self):
+        response = Client().get(reverse('accounts:login'))
+        self.assertRegex(response.content.decode(), r'<title>[^<]*· Suma Claridad</title>')
+        self.assertContains(response, '© 2026 Suma Claridad')
+
+    def test_sin_google_fonts_ni_enlaces_legales(self):
+        client = Client()
+        for url in [reverse('accounts:login'), reverse('accounts:register')]:
+            with self.subTest(url=url):
+                html = client.get(url).content.decode()
+                self.assertNotIn('fonts.googleapis.com', html)
+                self.assertNotIn('fonts.gstatic.com', html)
+                self.assertNotIn('data-scope-select', html)
+                self.assertNotIn('Privacidad', html)
+
+    def test_pantallas_del_curso_cargan_app_css(self):
+        Enrollment.objects.create(user=self.user, course=self.course).activate()
+        client = Client()
+        client.login(email='chrome@test.com', password='Secreta123!')
+        response = client.get(reverse('curso:home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'css/app.css')
+        self.assertContains(response, 'css/styles.css')

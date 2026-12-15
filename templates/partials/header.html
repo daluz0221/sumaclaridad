@@ -1,0 +1,71 @@
+{% comment %}
+  Cabecera + menú lámina de la maqueta (renderHeader en maqueta_sumaclaridad/js/app.js).
+  Uso: {% include "partials/header.html" %} o {% include "partials/header.html" with dark=True %}
+  Contexto: nav_session, nav_greet, nav_course_url, nav_current (apps/accounts/context_processors.py).
+{% endcomment %}
+{% url 'root' as home_url %}
+<header class="site-header{% if dark %} site-header--dark on-dark{% endif %}">
+  <div class="container site-header__inner">
+    <a class="brand" href="{{ home_url }}" aria-label="Suma Claridad, Inicio">
+      <span class="brand__mark" aria-hidden="true">S</span>
+      <span class="brand__name">Suma Claridad</span>
+    </a>
+    <nav class="site-nav" aria-label="Navegación principal">
+      <ul class="site-nav__list">
+        <li><a class="site-nav__link" href="{{ home_url }}">Inicio</a></li>
+        {% if nav_session == 'user' %}
+          <li><a class="site-nav__link" href="{{ nav_course_url }}"{% if nav_current == 'curso' %} aria-current="page"{% endif %}>Curso</a></li>
+          <li><a class="site-nav__link" href="{% url 'accounts:profile' %}"{% if nav_current == 'cuenta' %} aria-current="page"{% endif %}>Mi cuenta</a></li>
+          <li><p class="site-nav__hello">Hola, {{ nav_greet }}</p></li>
+          <li>
+            <form action="{% url 'accounts:logout' %}" method="post">
+              {% csrf_token %}
+              <button type="submit" class="site-nav__link" style="background:none;border:0;cursor:pointer">Salir</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a class="site-nav__link" href="{% url 'accounts:login' %}"{% if nav_current == 'entrar' %} aria-current="page"{% endif %}>Entrar</a></li>
+          <li><a class="site-nav__link site-nav__link--cta" href="{% url 'accounts:register' %}"{% if nav_current == 'registro' %} aria-current="page"{% endif %}>Crear cuenta</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+    <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-menu" data-sheet-open="site-menu">
+      <span class="menu-toggle__icon" aria-hidden="true"></span>Menú
+    </button>
+  </div>
+</header>
+<div class="sheet" id="site-menu" role="dialog" aria-modal="true" aria-label="Menú" hidden>
+  <div class="sheet__paper">
+    <div class="sheet__corner sheet__corner--tl" aria-hidden="true"></div>
+    <div class="sheet__corner sheet__corner--tr" aria-hidden="true"></div>
+    <div class="sheet__corner sheet__corner--bl" aria-hidden="true"></div>
+    <div class="sheet__corner sheet__corner--br" aria-hidden="true"></div>
+    <div class="sheet__edge sheet__edge--top" aria-hidden="true"></div>
+    <div class="sheet__edge sheet__edge--bottom" aria-hidden="true"></div>
+    <div class="sheet__edge sheet__edge--left" aria-hidden="true"></div>
+    <div class="sheet__edge sheet__edge--right" aria-hidden="true"></div>
+    <div class="sheet__inner">
+      <button type="button" class="sheet__close" data-sheet-close aria-label="Cerrar menú">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+      <p class="sheet__divider"><span>Navegación</span></p>
+      {% if nav_session == 'user' %}<p class="sheet__user">Hola, {{ nav_greet }}</p>{% endif %}
+      <ul class="sheet-list">
+        <li><a class="sheet-link" href="{{ home_url }}">Inicio</a></li>
+        {% if nav_session == 'user' %}
+          <li><a class="sheet-link" href="{{ nav_course_url }}"{% if nav_current == 'curso' %} aria-current="page"{% endif %}>Curso</a></li>
+          <li><a class="sheet-link" href="{% url 'accounts:profile' %}"{% if nav_current == 'cuenta' %} aria-current="page"{% endif %}>Mi cuenta</a></li>
+          <li>
+            <form action="{% url 'accounts:logout' %}" method="post">
+              {% csrf_token %}
+              <button type="submit" class="sheet-link" style="background:none;border:0;cursor:pointer;width:100%">Salir</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a class="sheet-link" href="{% url 'accounts:login' %}"{% if nav_current == 'entrar' %} aria-current="page"{% endif %}>Entrar</a></li>
+          <li><a class="sheet-link" href="{% url 'accounts:register' %}"{% if nav_current == 'registro' %} aria-current="page"{% endif %}>Crear cuenta</a></li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</div>

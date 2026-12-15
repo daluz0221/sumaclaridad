@@ -225,6 +225,7 @@ Orden confirmado por el usuario para 02 y 03; del 04 en adelante es la propuesta
    - Sin reCAPTCHA ni proveedor de correo real.
 3. **SPEC 04 — Aviso de caducidad a −15 días.** Comando de management idempotente con un flag de "aviso enviado" y correo por consola.
 4. **SPEC 05 — Sitio público y CMS ligero.** App `pages`: Home (con FAQ y reseñas aprobadas), About y legales, editables desde el admin. Resuelve también la ruta `/`.
+   - **Requisito confirmado por el usuario (2026-12-14):** la Home es pública. Cualquier persona, autenticada o no, con o sin matrícula, puede entrar a `/` y ver la Home; no redirige ni exige login. Sustituye a la `RootRedirectView` provisional de la SPEC 02. La sesión solo cambia la cabecera (estado "Sesión iniciada" de la pantalla 01 de la maqueta).
 5. **SPEC 06 — Aplicar la maqueta del cliente.** Llevar las 12 pantallas de `maqueta_sumaclaridad/` a `templates/` y `static/`.
 6. **SPEC 07 — Base i18n inactiva.** Marcar los textos de la interfaz con gettext y crear `locale/`, sin exponer selector ni URLs en inglés.
 7. **SPEC 08 — Producción.** Gunicorn, Caddy, EC2, `DEBUG=False`, backups a S3, Sentry y UptimeRobot.

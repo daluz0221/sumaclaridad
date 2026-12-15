@@ -1,0 +1,21 @@
+{% comment %}
+  Pie de la maqueta (renderFooter en maqueta_sumaclaridad/js/app.js), sin enlaces legales,
+  FAQ ni selector de ámbito hasta la SPEC 05.
+  Uso: {% include "partials/footer.html" %} o {% include "partials/footer.html" with from="exhibicion" %}
+  "from" es el color de la sección anterior para la cenefa (por defecto: papel).
+{% endcomment %}
+<footer class="site-footer">
+  <div class="tear" style="--from:var(--{{ from|default:'papel' }});--to:var(--silver)" aria-hidden="true"></div>
+  <div class="site-footer__body">
+    <div class="container site-footer__grid">
+      <div class="site-footer__brand">
+        <p class="brand brand--footer"><span class="brand__mark" aria-hidden="true">S</span><span class="brand__name">Suma Claridad</span></p>
+        <p>Curso virtual para quienes dirigen equipos.</p>
+        <p class="meta">El pago se gestiona fuera de esta plataforma.</p>
+      </div>
+    </div>
+    <div class="container site-footer__base">
+      <p class="meta">© 2026 Suma Claridad</p>
+    </div>
+  </div>
+</footer>
