@@ -1,6 +1,6 @@
 # SPEC 06 — Maqueta: base visual y pantallas de cuenta
 
-> **Estado:** Aprobada
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-12-14
 > **Objetivo:** Llevar la maqueta de `maqueta_sumaclaridad/` a Django como base visual de toda la app y aplicarla a las pantallas de cuenta (registro, ingreso, recuperar contraseña, acceso denegado y perfil).
@@ -208,26 +208,26 @@ Cada paso deja la app funcional y los tests en verde.
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `static/css/styles.css` es idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
-- [ ] Ninguna página renderizada contiene `fonts.googleapis.com` ni `fonts.gstatic.com`.
-- [ ] En las pantallas 02–06, las fuentes Bodoni Moda y Poppins cargan desde `/static/fonts/` (pestaña Red sin errores 404).
-- [ ] La cabecera y el pie muestran "Suma Claridad" y el `<title>` termina en "· Suma Claridad".
-- [ ] El pie no contiene enlaces legales, FAQ ni selector de ámbito.
-- [ ] A 390 px, el botón "Menú" abre el menú lámina, Escape lo cierra y el foco vuelve al botón.
-- [ ] "Salir" cierra la sesión mediante POST.
-- [ ] El registro no muestra "Idioma preferido" ni la palabra "English".
-- [ ] Registrar `+57` + `300 123 4567` guarda `phone='+57 300 123 4567'`.
-- [ ] Tras registrarse, el usuario llega al perfil con el mensaje "Cuenta creada correctamente" y el estado "Sin acceso".
-- [ ] Un formulario enviado con 2 o más errores muestra el resumen de errores. Cada campo con error tiene `field--error` y `aria-invalid="true"`.
-- [ ] Un login fallido muestra "No pudimos iniciar sesión".
-- [ ] Las 4 pantallas de recuperar contraseña muestran "Paso N de 4" con N = 1, 2, 3 y 4.
-- [ ] `/curso/` sin matrícula responde 403 con la insignia "Sin acceso". Con la matrícula caducada responde 403 con "Caducada" y la fecha.
-- [ ] El perfil no muestra "Tu opinión" ni "Idioma preferido". El texto de consentimiento no tiene enlace y lleva "texto legal pendiente".
-- [ ] Las pantallas 07, 08 y 09 cargan con la cabecera y el pie nuevos, y sin errores de plantilla.
-- [ ] Las capturas de Django y de la maqueta de las pantallas 02–06 a 390, 768 y 1280 px no tienen diferencias de estructura (mismo orden de bloques, mismos componentes). Solo varían los textos de ejemplo.
-- [ ] `apps/accounts/migrations/0003_alter_user_phone.py` existe y `makemigrations --check` no detecta cambios pendientes.
-- [ ] `specs/pendientes-para-afinar.md` tiene el punto 3, "Maquetación de los correos", con origen, situación actual, correos previstos y preguntas.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `static/css/styles.css` es idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
+- [x] Ninguna página renderizada contiene `fonts.googleapis.com` ni `fonts.gstatic.com`.
+- [x] En las pantallas 02–06, las fuentes Bodoni Moda y Poppins cargan desde `/static/fonts/` (pestaña Red sin errores 404).
+- [x] La cabecera y el pie muestran "Suma Claridad" y el `<title>` termina en "· Suma Claridad".
+- [x] El pie no contiene enlaces legales, FAQ ni selector de ámbito.
+- [x] A 390 px, el botón "Menú" abre el menú lámina, Escape lo cierra y el foco vuelve al botón.
+- [x] "Salir" cierra la sesión mediante POST.
+- [x] El registro no muestra "Idioma preferido" ni la palabra "English".
+- [x] Registrar `+57` + `300 123 4567` guarda `phone='+57 300 123 4567'`.
+- [x] Tras registrarse, el usuario llega al perfil con el mensaje "Cuenta creada correctamente" y el estado "Sin acceso".
+- [x] Un formulario enviado con 2 o más errores muestra el resumen de errores. Cada campo con error tiene `field--error` y `aria-invalid="true"`.
+- [x] Un login fallido muestra "No pudimos iniciar sesión".
+- [x] Las 4 pantallas de recuperar contraseña muestran "Paso N de 4" con N = 1, 2, 3 y 4.
+- [x] `/curso/` sin matrícula responde 403 con la insignia "Sin acceso". Con la matrícula caducada responde 403 con "Caducada" y la fecha.
+- [x] El perfil no muestra "Tu opinión" ni "Idioma preferido". El texto de consentimiento no tiene enlace y lleva "texto legal pendiente".
+- [x] Las pantallas 07, 08 y 09 cargan con la cabecera y el pie nuevos, y sin errores de plantilla.
+- [x] Las capturas de Django y de la maqueta de las pantallas 02–06 a 390, 768 y 1280 px no tienen diferencias de estructura (mismo orden de bloques, mismos componentes). Solo varían los textos de ejemplo.
+- [x] `apps/accounts/migrations/0003_alter_user_phone.py` existe y `makemigrations --check` no detecta cambios pendientes.
+- [x] `specs/pendientes-para-afinar.md` tiene el punto 3, "Maquetación de los correos", con origen, situación actual, correos previstos y preguntas.
 
 ---
 

@@ -30,3 +30,30 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Va junto con la aplicación de la maqueta (SPEC 06) o en una spec propia?
   - ¿La 500 debe ser HTML estático sin contexto (no puede depender de la base de datos)?
 - **Spec:** sin asignar.
+
+## 3. Maquetación de los correos
+
+- **Origen:** SPEC 06 (maqueta base y cuenta).
+- **Fecha:** 2026-12-14
+- **Situación actual:** el único correo existente (`templates/accounts/password_reset_email.html` + `password_reset_subject.txt`) es texto plano sin diseño. El backend de correo es de consola.
+- **Correos previstos por el plan:** recuperación de contraseña, bienvenida, copia del formulario de contacto, aviso de reseña recibida y aviso de caducidad a −15 días.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Diseña el cliente una maqueta de correo, o se deriva de `maqueta_sumaclaridad/` (colores, marca, tipografía con fuentes de respaldo)?
+  - ¿HTML + versión de texto plano en cada correo?
+  - ¿Plantilla base común (`templates/emails/base.html`) con cabecera y pie de marca?
+  - ¿Estilos en línea a mano o con una herramienta (por ejemplo `premailer`)?
+  - ¿Se prueba en clientes reales (Gmail, Outlook, Apple Mail) antes del go-live?
+  - ¿Va junto con la integración de Resend/SES o en una spec propia?
+- **Spec:** sin asignar.
+
+## 4. Registro con la sesión iniciada
+
+- **Origen:** SPEC 06 (paso 8, verificación visual).
+- **Fecha:** 2026-12-14
+- **Situación actual:** con la sesión iniciada, `/accounts/register/` sigue mostrando el formulario de registro (con la cabecera de usuario). En cambio, `/accounts/login/` ya redirige al perfil.
+- **Lo que se quiere:** decidir qué ve un usuario autenticado que entra en el registro.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Redirige al perfil, igual que el login, o muestra un aviso "Ya tienes una cuenta" con enlace a Mi cuenta?
+  - ¿Se aplica lo mismo a recuperar contraseña con la sesión iniciada?
+  - ¿Va junto con la Home pública (SPEC 05) o en una spec propia?
+- **Spec:** sin asignar.
