@@ -7,6 +7,8 @@ from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 
+from apps.documents.storage import read_private, save_private
+
 
 def is_s3_pdf_key(value):
     if not value or value.startswith('pending://'):
@@ -23,8 +25,7 @@ def s3_client():
 
 
 def fetch_base_pdf(key):
-    response = s3_client().get_object(Bucket=settings.AWS_S3_BUCKET, Key=key)
-    return response['Body'].read()
+    return read_private(key)
 
 
 def watermark_pdf(source_bytes, name, email, when=None):
@@ -124,11 +125,4 @@ def render_certificate_pdf(name, course_title, codigo, idioma):
 
 def store_certificate_pdf(pdf_bytes, enrollment_id, codigo):
     key = f'certificates/{enrollment_id}/{codigo}.pdf'
-    s3_client().put_object(
-        Bucket=settings.AWS_S3_BUCKET,
-        Key=key,
-        Body=pdf_bytes,
-        ContentType='application/pdf',
-        ServerSideEncryption='AES256',
-    )
-    return key
+    return save_private(key, pdf_bytes)

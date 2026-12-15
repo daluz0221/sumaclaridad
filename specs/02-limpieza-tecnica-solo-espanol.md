@@ -125,7 +125,9 @@ Cada paso deja el sistema funcional y con todos los tests en verde.
 7. **D3b: descargas en modo local.**
    - `CertificateDownloadView`: en modo local devuelve `FileResponse` con `Content-Disposition: attachment`. En modo S3 mantiene la redirección prefirmada.
    - `PdfDownloadView`: en modo local lee el PDF base con `read_private`, aplica `watermark_pdf` y devuelve el PDF en la respuesta sin guardarlo. En modo S3 no cambia.
+   - `PdfDownloadView`: si `read_private` lanza `SuspiciousFileOperation` (un `pdf_ref` que se sale de `PRIVATE_STORAGE_ROOT`), responde 404 en lugar de 400, igual que con un `pdf_ref` `pending://`.
    - Tests nuevos:
+     - Un `pdf_ref` como `../../core/settings.py` en modo local responde 404.
      - Con `AWS_S3_BUCKET=''`, aprobar el último módulo desde la acción del admin no lanza excepción y crea el archivo del certificado.
      - Descargar el certificado devuelve 200 con `application/pdf`.
      - Descargar un PDF de módulo devuelve un PDF que contiene el email del alumno.
@@ -153,6 +155,7 @@ Cada paso deja el sistema funcional y con todos los tests en verde.
 - [ ] Con `AWS_S3_BUCKET` vacío y `DEBUG=True`, aprobar el último módulo desde el admin no da error y crea `media/private/certificates/<id>/<codigo>.pdf`.
 - [ ] Con `AWS_S3_BUCKET` vacío y `DEBUG=True`, el alumno descarga el certificado y el PDF de un módulo, y el PDF lleva su nombre, email y fecha.
 - [ ] Con `AWS_S3_BUCKET` vacío y `DEBUG=False`, `python manage.py check` falla con `ImproperlyConfigured`.
+- [ ] Con `AWS_S3_BUCKET` vacío, descargar un PDF cuyo `pdf_ref` se sale de `media/private/` responde 404.
 - [ ] `/` sin sesión redirige a `/accounts/login/`; con matrícula vigente, a `/curso/`; con sesión sin matrícula vigente, a `/accounts/profile/`.
 - [ ] `.env.example` contiene `SECRET_KEY=cambia-esto-en-produccion` y `ENGLISH_ENABLED=False`.
 - [ ] Existe `specs/pendientes-para-afinar.md` con la nota de reintentos hacia S3.
@@ -168,6 +171,8 @@ Cada paso deja el sistema funcional y con todos los tests en verde.
 - **Sí:** el respaldo local se activa por configuración (bucket vacío), no por fallo de S3. Un fallo de S3 en producción sigue siendo un error visible.
 - **Sí:** el respaldo local solo con `DEBUG=True`. Evita que producción guarde PDFs en disco del servidor sin darse cuenta.
 - **Sí:** en modo local, el PDF con marca de agua se genera y se devuelve sin guardarse. Evita reproducir en disco el problema D9.
+- **Sí:** un `pdf_ref` que se sale del almacenamiento privado responde 404 al alumno, no 400. Es coherente con `pending://` y no revela detalles internos. Se decidió durante la implementación del paso 6.
+- **No:** páginas 404 y 500 personalizadas en esta spec. Se harán más adelante (anotado en `specs/pendientes-para-afinar.md`).
 - **Sí:** `get_content_language` controlado por `ENGLISH_ENABLED`. Activar el inglés en el futuro es cambiar una variable, no buscar valores fijos.
 - **No:** fijar `'es'` a mano en los 5 sitios. Habría que deshacerlo al activar el inglés.
 - **Sí:** se conservan `prefer_language`, los campos `*_en`, `LANGUAGES` y la opción `en` de `Certificate.idioma`. Son la base para el futuro.

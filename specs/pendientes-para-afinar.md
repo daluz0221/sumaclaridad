@@ -18,3 +18,15 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se avisa al admin si se agotan los reintentos?
   - ¿Debe permitirse el guardado local en producción solo para este caso, a pesar de la regla `DEBUG=True` de SPEC 02?
 - **Spec:** sin asignar.
+
+## 2. Páginas de error 404 y 500 personalizadas
+
+- **Origen:** SPEC 02 (paso 7, `PdfDownloadView` responde 404 ante un `pdf_ref` inválido).
+- **Fecha:** 2026-12-14
+- **Situación actual:** con `DEBUG=False` Django muestra sus páginas genéricas de 404 y 500, sin el diseño de la plataforma.
+- **Lo que se quiere:** plantillas `templates/404.html` y `templates/500.html` con el diseño del cliente y en español.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿También 403 (hoy `accounts/access_denied.html`) y 400 pasan al mismo estilo?
+  - ¿Va junto con la aplicación de la maqueta (SPEC 06) o en una spec propia?
+  - ¿La 500 debe ser HTML estático sin contexto (no puede depender de la base de datos)?
+- **Spec:** sin asignar.

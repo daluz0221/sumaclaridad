@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -200,5 +201,16 @@ AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY', '')
 AWS_S3_REGION = os.getenv('AWS_S3_REGION', '')
 AWS_S3_BUCKET = os.getenv('AWS_S3_BUCKET', '')
 AWS_S3_SIGNED_URL_TTL = int(os.getenv('AWS_S3_SIGNED_URL_TTL', '120'))
+
+# Almacenamiento privado local (solo desarrollo, cuando AWS_S3_BUCKET está vacío).
+# Nunca se sirve como estático: lo entregan vistas que comprueban la matrícula.
+MEDIA_ROOT = BASE_DIR / 'media'
+PRIVATE_STORAGE_ROOT = MEDIA_ROOT / 'private'
+
+if not DEBUG and not AWS_S3_BUCKET:
+    raise ImproperlyConfigured(
+        'AWS_S3_BUCKET es obligatorio con DEBUG=False: el almacenamiento local '
+        'de PDFs solo se permite en desarrollo.'
+    )
 
 TEMPLATES[0]['DIRS'] = [BASE_DIR / 'templates']
