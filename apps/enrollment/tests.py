@@ -2,7 +2,9 @@
 
 from dateutil.relativedelta import relativedelta
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from unittest.mock import patch
+
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -396,3 +398,29 @@ class ModuleCreatedSignalTests(TestCase):
         self.assertFalse(
             ModuleCompletion.objects.filter(enrollment=inactiva, module=module).exists()
         )
+
+
+@override_settings(ENGLISH_ENABLED=False)
+class CertificateLanguageTests(TestCase):
+    """SPEC 02 · D5: con inglés desactivado el certificado sale en español."""
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/x/y.pdf')
+    def test_certificado_en_espanol_aunque_prefiera_ingles(self, _mock_store):
+        user = User.objects.create_user(
+            email='english@test.com',
+            password='Secreta123!',
+            name='Alumno',
+            phone='3001234567',
+            position='Jefe',
+            prefer_language='en',
+        )
+        course = Course.objects.create(slug='curso-cert-es', titulo_es='Curso', titulo_en='Course')
+        module = Module.objects.create(course=course, slug='unico', titulo_es='Único')
+        enrollment = Enrollment.objects.create(user=user, course=course)
+        enrollment.activate()
+
+        row = ModuleCompletion.objects.get(enrollment=enrollment, module=module)
+        row.estado = ModuleCompletion.Estado.APROBADO
+        row.save()
+
+        self.assertEqual(Certificate.objects.get(enrollment=enrollment).idioma, 'es')

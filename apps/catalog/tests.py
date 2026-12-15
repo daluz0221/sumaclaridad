@@ -1,6 +1,8 @@
 from django.core.management import call_command
 from django.db import IntegrityError
-from django.test import TestCase
+from django.test import TestCase, override_settings
+
+from apps.catalog.i18n import get_content_language
 
 from apps.catalog.models import Course, Module, Resource
 
@@ -61,3 +63,31 @@ class SeedJefesAPuntoTests(TestCase):
         call_command('seed_jefes_a_punto')
         self.assertEqual(Course.objects.filter(slug='jefes-a-punto').count(), 1)
         self.assertEqual(Module.objects.filter(course__slug='jefes-a-punto').count(), 6)
+
+class ContentLanguageTests(TestCase):
+    """SPEC 02 · D5: un solo punto decide el idioma del contenido."""
+
+    def _user(self, prefer_language):
+        from django.contrib.auth import get_user_model
+        return get_user_model().objects.create_user(
+            email=f'{prefer_language}@test.com',
+            password='Secreta123!',
+            name='Alumno',
+            phone='3001234567',
+            position='Jefe',
+            prefer_language=prefer_language,
+        )
+
+    @override_settings(ENGLISH_ENABLED=False)
+    def test_ingles_desactivado_siempre_espanol(self):
+        self.assertEqual(get_content_language(self._user('en')), 'es')
+
+    @override_settings(ENGLISH_ENABLED=True)
+    def test_ingles_activado_respeta_preferencia(self):
+        self.assertEqual(get_content_language(self._user('en')), 'en')
+
+    @override_settings(ENGLISH_ENABLED=True)
+    def test_valor_desconocido_cae_a_espanol(self):
+        user = self._user('es')
+        user.prefer_language = 'fr'
+        self.assertEqual(get_content_language(user), 'es')

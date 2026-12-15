@@ -5,6 +5,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from apps.catalog.i18n import get_content_language
+
 class EnrollmentQuerySet(models.QuerySet):
     def in_effect(self):
         """Regla única de matrícula vigente: acceso activo y sin caducar."""
@@ -110,7 +112,7 @@ class Enrollment(models.Model):
             pass
 
         from apps.documents.services import render_certificate_pdf, store_certificate_pdf
-        idioma = self.user.prefer_language if self.user.prefer_language in ('es', 'en') else 'es'
+        idioma = get_content_language(self.user)
         codigo = uuid.uuid4().hex
         pdf_bytes = render_certificate_pdf(
             name=self.user.name,

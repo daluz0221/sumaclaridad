@@ -1,6 +1,7 @@
 from django.http import Http404
 from django.views.generic import DetailView, ListView, TemplateView
 
+from apps.catalog.i18n import get_content_language
 from apps.catalog.models import Course, Module, Resource
 
 from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
@@ -10,7 +11,7 @@ from apps.documents.services import is_s3_pdf_key
 from apps.media_video.services import build_embed_url
 
 def _lang(user):
-    return getattr(user, 'prefer_language', 'es') or 'es'
+    return get_content_language(user)
 
 def _published(qs, user):
     if user.is_staff or user.is_superuser:

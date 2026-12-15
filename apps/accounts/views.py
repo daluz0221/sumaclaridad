@@ -10,6 +10,8 @@ from django.contrib.auth.views import (
 )
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, TemplateView
+from apps.catalog.i18n import get_content_language
+
 from .forms import LoginForm, RegisterForm
 
 
@@ -35,7 +37,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
     template_name = 'accounts/profile.html'
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        lang = self.request.user.prefer_language
+        lang = get_content_language(self.request.user)
         enrollments = (
             self.request.user.enrollments
             .select_related('course')

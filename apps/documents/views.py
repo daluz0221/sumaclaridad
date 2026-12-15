@@ -3,6 +3,7 @@ from django.shortcuts import render
 from django.views import View
 from django.utils.text import slugify
 
+from apps.catalog.i18n import get_content_language
 from apps.catalog.models import Resource
 from apps.documents.services import (
     is_s3_pdf_key,
@@ -26,7 +27,7 @@ class PdfDownloadView(CourseEnrollmentRequiredMixin, View):
         if resource is None or not is_s3_pdf_key(resource.pdf_ref):
             raise Http404
 
-        lang = getattr(request.user, 'prefer_language', 'es') or 'es'
+        lang = get_content_language(request.user)
         parts = [
             resource.localized_titulo(lang),
             self.course.localized_titulo(lang),
@@ -57,7 +58,7 @@ class CertificateDownloadView(CourseEnrollmentRequiredMixin, View):
         if certificate is None or not certificate.s3_key:
             return render(request, 'accounts/access_denied.html', status=403)
 
-        lang = certificate.idioma if certificate.idioma in ('es', 'en') else 'es'
+        lang = get_content_language(request.user)
         filename = f'{slugify(self.course.localized_titulo(lang)) or "certificado"}.pdf'
         url = presigned_download_url(certificate.s3_key, filename)
         return HttpResponseRedirect(url)

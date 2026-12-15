@@ -157,6 +157,10 @@ LOCALE_PATHS = [
     os.path.join(BASE_DIR, 'locale'),
 ]
 
+# Inglés desactivado: todo el contenido se sirve en español (apps/catalog/i18n.py).
+# Poner ENGLISH_ENABLED=True para respetar user.prefer_language.
+ENGLISH_ENABLED = env_bool('ENGLISH_ENABLED', False)
+
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
