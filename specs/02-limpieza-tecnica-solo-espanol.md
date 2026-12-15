@@ -1,6 +1,6 @@
 # SPEC 02 — Limpieza técnica y modo solo español
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-14
 > **Objetivo:** Corregir la deuda técnica D1–D7 de la SPEC 01 y dejar la interfaz solo en español, con la base del inglés lista para activarse con una variable de entorno.
