@@ -5,7 +5,10 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-# Create your models here.
+class EnrollmentQuerySet(models.QuerySet):
+    def in_effect(self):
+        """Regla única de matrícula vigente: acceso activo y sin caducar."""
+        return self.filter(active_access=True, expiration_date__gt=timezone.now())
 
 
 class Enrollment(models.Model):
@@ -14,7 +17,8 @@ class Enrollment(models.Model):
     active_access = models.BooleanField(default=False)
     activation_date = models.DateTimeField(blank=True, null=True)
     expiration_date = models.DateTimeField(blank=True, null=True)
-    
+
+    objects = EnrollmentQuerySet.as_manager()
 
     class Meta:
         constraints = [
@@ -50,6 +54,7 @@ class Enrollment(models.Model):
         self.issue_certificate_if_ready()
 
     def is_in_effect(self):
+        """Misma condición que EnrollmentQuerySet.in_effect(), para una instancia."""
         if not self.active_access or not self.expiration_date:
             return False
         return timezone.now() < self.expiration_date

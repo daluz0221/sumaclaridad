@@ -41,9 +41,10 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             .select_related('course')
             .order_by('-activation_date', '-id')
         )
+        vigentes_ids = set(enrollments.in_effect().values_list('id', flat=True))
         items = []
         for enrollment in enrollments:
-            vigente = enrollment.is_in_effect()
+            vigente = enrollment.id in vigentes_ids
             if enrollment.active_access and vigente:
                 estado = 'Vigente'
             elif enrollment.active_access and not vigente:

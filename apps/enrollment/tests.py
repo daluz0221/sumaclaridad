@@ -310,3 +310,44 @@ class ModuleApprovalTests(TestCase):
             response,
             reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug}),
         )   
+
+class EnrollmentInEffectQuerySetTests(TestCase):
+    """SPEC 02 · D1: una sola regla de vigencia."""
+
+    def setUp(self):
+        self.course = Course.objects.create(slug='curso-vigencia', titulo_es='Curso')
+        self.now = timezone.now()
+
+    def _enrollment(self, email, active_access, expiration_date):
+        user = User.objects.create_user(
+            email=email,
+            password='Secreta123!',
+            name='Alumno',
+            phone='3001234567',
+            position='Jefe',
+        )
+        enrollment = Enrollment.objects.create(user=user, course=self.course)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            active_access=active_access,
+            expiration_date=expiration_date,
+        )
+        return enrollment
+
+    def test_in_effect_solo_incluye_activas_sin_caducar(self):
+        vigente = self._enrollment('vigente@test.com', True, self.now + relativedelta(months=1))
+        self._enrollment('inactiva@test.com', False, self.now + relativedelta(months=1))
+        self._enrollment('caducada@test.com', True, self.now - relativedelta(days=1))
+        self._enrollment('sin-fecha@test.com', True, None)
+
+        ids = list(Enrollment.objects.in_effect().values_list('id', flat=True))
+        self.assertEqual(ids, [vigente.id])
+
+    def test_in_effect_coincide_con_is_in_effect(self):
+        self._enrollment('vigente@test.com', True, self.now + relativedelta(months=1))
+        self._enrollment('inactiva@test.com', False, self.now + relativedelta(months=1))
+        self._enrollment('caducada@test.com', True, self.now - relativedelta(days=1))
+        self._enrollment('sin-fecha@test.com', True, None)
+
+        en_queryset = set(Enrollment.objects.in_effect().values_list('id', flat=True))
+        por_instancia = {e.id for e in Enrollment.objects.all() if e.is_in_effect()}
+        self.assertEqual(en_queryset, por_instancia)

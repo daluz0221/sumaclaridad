@@ -1,5 +1,4 @@
 from django.http import Http404
-from django.utils import timezone
 from django.views.generic import DetailView, ListView, TemplateView
 
 from apps.catalog.models import Course, Module, Resource
@@ -31,10 +30,8 @@ class CursoHomeView(TemplateView):
             courses = Course.objects.all()
             courses = _published(courses, user)
         else:
-            course_ids = Enrollment.objects.filter(
+            course_ids = Enrollment.objects.in_effect().filter(
                 user=user,
-                active_access=True,
-                expiration_date__gt=timezone.now(),
             ).values_list('course_id', flat=True)
             courses = Course.objects.filter(pk__in=course_ids)
             courses = _published(courses, user)

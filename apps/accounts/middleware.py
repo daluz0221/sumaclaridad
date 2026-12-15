@@ -1,6 +1,5 @@
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
 class EnrollmentMiddleware:
     """
@@ -29,10 +28,7 @@ class EnrollmentMiddleware:
         if user.is_staff or user.is_superuser:
             return self.get_response(request)
 
-        vigente = user.enrollments.filter(
-            active_access=True,
-            expiration_date__gt=timezone.now()
-        ).exists()
+        vigente = user.enrollments.in_effect().exists()
 
         if not vigente:
             return render(request, 'accounts/access_denied.html', status=403)

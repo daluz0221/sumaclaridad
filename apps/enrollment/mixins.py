@@ -26,12 +26,12 @@ class CourseEnrollmentRequiredMixin:
 
             return super().dispatch(request, *args, **kwargs)
 
-        enrollment = Enrollment.objects.filter(
+        enrollment = Enrollment.objects.in_effect().filter(
             user=request.user,
             course=self.course,
         ).first()
 
-        if not enrollment or not enrollment.is_in_effect():
+        if not enrollment:
             return render(request, "accounts/access_denied.html", status=403)
 
         self.enrollment = enrollment
