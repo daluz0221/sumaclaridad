@@ -465,3 +465,70 @@ class PasswordResetMaquetaTests(TestCase):
         self.assertContains(response, 'Este enlace ya no sirve')
         self.assertContains(response, f'href="{reverse("accounts:password_reset")}"')
         self.assertNotContains(response, 'Guardar contraseña')
+
+
+class ProfileMaquetaTests(TestCase):
+    """SPEC 06 · paso 7: perfil con el marcado de la maqueta."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='perfil@test.com',
+            password='Secreta123!',
+            name='Ana María Torres',
+            phone='+57 300 123 4567',
+            position='Jefa de operaciones',
+        )
+        self.course = Course.objects.create(slug='curso-perfil', titulo_es='Suma Claridad')
+        self.client = Client()
+        self.client.login(email='perfil@test.com', password='Secreta123!')
+
+    def _get(self):
+        return self.client.get(reverse('accounts:profile'))
+
+    def test_sin_matricula_muestra_sin_acceso_y_estado_vacio(self):
+        response = self._get()
+        self.assertContains(response, 'Aún no tienes matrícula activa')
+        self.assertContains(response, 'Aún no tienes matrículas.')
+        self.assertNotContains(response, 'Entrar al curso')
+
+    def test_pendiente_de_activacion(self):
+        Enrollment.objects.create(user=self.user, course=self.course)
+        response = self._get()
+        self.assertContains(response, '<span class="badge badge--sin-acceso">Pendiente de activación</span>', html=True)
+        self.assertContains(response, 'Aún no tienes matrícula activa')
+        self.assertNotContains(response, 'Entrar al curso')
+
+    def test_vigente_muestra_fecha_y_entrar_al_curso(self):
+        enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        enrollment.activate()
+        response = self._get()
+        self.assertContains(response, 'badge--vigente')
+        self.assertContains(response, 'Acceso hasta el')
+        self.assertContains(response, reverse('curso:module_list', kwargs={'course_slug': self.course.slug}))
+        self.assertContains(response, 'Entrar al curso')
+
+    def test_caducada_muestra_fecha_de_fin(self):
+        from datetime import datetime
+        from django.utils import timezone
+        enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            active_access=True,
+            expiration_date=timezone.make_aware(datetime(2026, 9, 10, 12, 0)),
+        )
+        response = self._get()
+        self.assertContains(response, 'Tu acceso terminó el 10 sep 2026')
+        self.assertContains(response, 'Sin acceso al curso')
+        self.assertNotContains(response, 'Entrar al curso')
+
+    def test_datos_de_la_cuenta(self):
+        response = self._get()
+        self.assertContains(response, 'Hola, Ana María Torres')
+        self.assertContains(response, '+57 300 123 4567')
+        self.assertContains(response, 'No indicada')
+        self.assertContains(response, 'Texto legal pendiente')
+        self.assertContains(response, f'href="{reverse("accounts:password_reset")}"')
+
+    def test_no_aparece_tu_opinion_ni_idioma(self):
+        response = self._get()
+        self.assertNotContains(response, 'Tu opinión')
+        self.assertNotContains(response, 'Idioma preferido')

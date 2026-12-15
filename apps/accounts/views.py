@@ -82,7 +82,22 @@ class ProfileView(LoginRequiredMixin, TemplateView):
                 'vigente': vigente,
             })
         context['enrollment_items'] = items
+        context.update(self._estado_principal(items))
         return context
+
+    @staticmethod
+    def _estado_principal(items):
+        """
+        Línea de estado del hero (pantalla 06): vigente si hay alguna vigente;
+        si no, caducada (la más reciente); si no, sin acceso.
+        """
+        for item in items:
+            if item['estado'] == 'Vigente':
+                return {'estado_principal': 'vigente', 'estado_fecha': item['enrollment'].expiration_date}
+        caducadas = [i['enrollment'].expiration_date for i in items if i['estado'] == 'Caducada']
+        if caducadas:
+            return {'estado_principal': 'caducada', 'estado_fecha': max(caducadas)}
+        return {'estado_principal': 'sin-acceso', 'estado_fecha': None}
 
 class UserPasswordResetView(PasswordResetView):
     form_class = MaquetaPasswordResetForm

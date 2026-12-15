@@ -1,55 +1,97 @@
 {% extends "base.html" %}
+{% comment %}
+  Pantalla 06 · Perfil (maqueta_sumaclaridad/06-perfil.html).
+  Sin la tarjeta "Tu opinión" (llega con la SPEC 03) ni el idioma preferido (solo español, SPEC 02).
+{% endcomment %}
 {% block title %}Mi cuenta{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<h1>Mi cuenta</h1>
-<div class="card">
-  <ul class="stack">
-    <li><strong>Nombre:</strong> {{ user.name }}</li>
-    <li><strong>Email:</strong> {{ user.email }}</li>
-    <li><strong>Rol:</strong> {{ user.get_role_display }}</li>
-    <li><strong>Consentimiento:</strong> {{ user.accepted_consent }} ({{ user.consent_date }})</li>
-  </ul>
-</div>
-
-<h2>Estado de matrícula</h2>
-{% if enrollment_items %}
-  <div class="table-wrap">
-    <table class="data">
-      <thead>
-        <tr>
-          <th>Curso</th>
-          <th>Estado</th>
-          <th>Activación</th>
-          <th>Caducidad</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for item in enrollment_items %}
-          <tr>
-            <td>{{ item.curso_titulo }}</td>
-            <td>
-              {% if item.estado == "Vigente" %}
-                <span class="badge badge--ok">{{ item.estado }}</span>
-              {% elif item.estado == "Caducada" %}
-                <span class="badge badge--warn">{{ item.estado }}</span>
-              {% else %}
-                <span class="badge badge--muted">{{ item.estado }}</span>
-              {% endif %}
-            </td>
-            <td>{{ item.enrollment.activation_date|default:"—" }}</td>
-            <td>{{ item.enrollment.expiration_date|default:"—" }}</td>
-            <td>
-              {% if item.vigente %}
-                <a href="{% url 'curso:module_list' item.enrollment.course.slug %}">Entrar al curso</a>
-              {% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<section class="page-hero on-dark">
+  <div class="container">
+    <p class="eyebrow">Mi cuenta</p>
+    <h1 class="display display--m">Hola, {{ user.name }}</h1>
+    {% if estado_principal == 'vigente' %}
+      <p class="status-line"><span class="badge badge--vigente">Vigente</span><span>Acceso hasta el {{ estado_fecha|date:"j M Y"|lower }}</span></p>
+    {% elif estado_principal == 'caducada' %}
+      <p class="status-line"><span class="badge badge--caducada">Caducada</span><span>Tu acceso terminó el {{ estado_fecha|date:"j M Y"|lower }}</span></p>
+    {% else %}
+      <p class="status-line"><span class="badge badge--sin-acceso">Sin acceso</span><span>Aún no tienes matrícula activa</span></p>
+    {% endif %}
   </div>
-{% else %}
-  <p class="empty">Aún no tienes matrículas. Cuando el pago se confirme, un administrador activará tu acceso.</p>
-{% endif %}
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<div class="band band--tight band--papel" style="padding-bottom:80px">
+  <div class="container profile">
+
+    <section class="card" aria-labelledby="datos-title">
+      <div class="card__head">
+        <h2 id="datos-title" class="card__title">Datos de la cuenta</h2>
+        <span class="meta">Solo lectura</span>
+      </div>
+      <dl class="data-list">
+        <div><dt>Nombre</dt><dd>{{ user.name }}</dd></div>
+        <div><dt>Email</dt><dd>{{ user.email }}</dd></div>
+        <div><dt>Teléfono</dt><dd>{{ user.phone|default:"No indicado" }}</dd></div>
+        <div><dt>Cargo</dt><dd>{{ user.position|default:"No indicado" }}</dd></div>
+        <div><dt>Empresa</dt><dd>{{ user.company|default:"No indicada" }}</dd></div>
+        <div><dt>Profesión</dt><dd>{{ user.profession|default:"No indicada" }}</dd></div>
+        <div><dt>Consentimiento de datos</dt><dd>
+          {% if user.accepted_consent %}Aceptado el {{ user.consent_date|date:"j M Y"|lower }}{% else %}No aceptado{% endif %}
+          <span class="pending-tag">Texto legal pendiente</span>
+        </dd></div>
+      </dl>
+
+      <div class="settings">
+        <div>
+          <h3 class="settings__title">Contraseña</h3>
+          <p class="meta">Te enviaremos un enlace a tu email para crear una contraseña nueva.</p>
+          <a class="btn btn--outline btn--sm" href="{% url 'accounts:password_reset' %}" style="margin-top:12px">Cambiar contraseña</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="matricula" aria-labelledby="mat-title" style="scroll-margin-top:16px">
+      <div class="card__head">
+        <h2 id="mat-title" class="card__title">Matrícula</h2>
+      </div>
+
+      {% if enrollment_items %}
+        <table class="rtable">
+          <caption class="sr-only">Tus matrículas</caption>
+          <thead>
+            <tr><th scope="col">Curso</th><th scope="col">Estado</th><th scope="col">Activación</th><th scope="col">Caducidad</th><th scope="col"><span class="sr-only">Acción</span></th></tr>
+          </thead>
+          <tbody>
+            {% for item in enrollment_items %}
+              <tr>
+                <td class="rtable__course" data-label="Curso">{{ item.curso_titulo }}</td>
+                <td data-label="Estado">
+                  {% if item.estado == "Vigente" %}<span class="badge badge--vigente">Vigente</span>
+                  {% elif item.estado == "Caducada" %}<span class="badge badge--caducada">Caducada</span>
+                  {% else %}<span class="badge badge--sin-acceso">Pendiente de activación</span>{% endif %}
+                </td>
+                <td data-label="Activación">{{ item.enrollment.activation_date|date:"j M Y"|lower|default:"—" }}</td>
+                <td data-label="Caducidad">{{ item.enrollment.expiration_date|date:"j M Y"|lower|default:"—" }}</td>
+                <td class="rtable__action">
+                  {% if item.vigente %}
+                    <a class="btn btn--primary btn--sm" href="{% url 'curso:module_list' item.enrollment.course.slug %}">Entrar al curso</a>
+                  {% else %}
+                    <span class="meta">Sin acceso al curso</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="empty">
+          <span class="badge badge--sin-acceso">Sin acceso</span>
+          <p>Aún no tienes matrículas. Cuando el pago se confirme, un administrador activará tu acceso.</p>
+        </div>
+      {% endif %}
+    </section>
+
+  </div>
+</div>
 {% endblock %}
