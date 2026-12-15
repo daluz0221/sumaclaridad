@@ -183,10 +183,25 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
         return user
 
 
-class LoginForm(AuthenticationForm):
+class LoginForm(MaquetaFormMixin, AuthenticationForm):
     """AuthenticationForm usa el campo 'username' internamente;
     con USERNAME_FIELD=email, el valor es el correo."""
     username = forms.EmailField(
-        label='Correo electrónico',
-        widget=forms.EmailInput(attrs={'autocomplete': 'email'}),
+        label='Email',
+        widget=forms.EmailInput(attrs={
+            'autocomplete': 'username',
+            'inputmode': 'email',
+            'data-msg-required': 'Escribe tu email.',
+        }),
+        error_messages={'required': 'Escribe tu email.'},
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        password = self.fields['password']
+        password.label = 'Contraseña'
+        password.widget.attrs.update({
+            'autocomplete': 'current-password',
+            'data-msg-required': 'Escribe tu contraseña.',
+        })
+        password.error_messages['required'] = 'Escribe tu contraseña.'

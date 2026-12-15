@@ -1,12 +1,44 @@
 {% extends "base.html" %}
+{% comment %}Pantalla 03 · Ingreso (maqueta_sumaclaridad/03-ingreso.html, estados vacío y error).{% endcomment %}
 {% block title %}Entrar{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<h1>Iniciar sesión</h1>
-<form class="auth-form" method="post" novalidate>
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Entrar</button>
-</form>
-<p><a href="{% url 'accounts:password_reset' %}">¿Olvidaste tu clave?</a></p>
-<p><a href="{% url 'accounts:register' %}">Crear cuenta</a></p>
+<section class="page-hero on-dark">
+  <div class="container container--narrow">
+    <p class="eyebrow">Suma Claridad</p>
+    <h1 class="display display--m">Entrar</h1>
+    <p class="lead">Usa el email y la contraseña con los que te registraste.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<section class="auth">
+  <div class="container container--narrow">
+    <form id="login-form" method="post" novalidate data-validate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+      {% if form.non_field_errors %}
+        <div class="alert" role="alert">
+          <p class="alert__title">No pudimos iniciar sesión</p>
+          <p>El email o la contraseña no son correctos. Revisa los datos e inténtalo de nuevo.</p>
+        </div>
+      {% endif %}
+
+      {% include "partials/error_summary.html" with form=form %}
+      {% include "partials/form_field.html" with field=form.username %}
+      {% include "partials/form_field.html" with field=form.password toggle=True %}
+
+      <div class="auth__row">
+        <a href="{% url 'accounts:password_reset' %}">Olvidé mi contraseña</a>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn--primary btn--block" type="submit">Entrar</button>
+      </div>
+    </form>
+
+    <p class="auth__foot">¿Aún no tienes cuenta? <a href="{% url 'accounts:register' %}">Crear cuenta</a></p>
+  </div>
+</section>
 {% endblock %}

@@ -363,3 +363,49 @@ class RegisterMaquetaTests(TestCase):
                 self.assertContains(response, fragment)
         self.assertNotContains(response, 'Idioma preferido')
         self.assertNotContains(response, 'English')
+
+
+class LoginMaquetaTests(TestCase):
+    """SPEC 06 · paso 4: ingreso con el marcado de la maqueta."""
+
+    def setUp(self):
+        User.objects.create_user(
+            email='entrar@test.com',
+            password='Secreta123!',
+            name='Entrar',
+            phone='3001112233',
+            position='Jefa',
+        )
+
+    def test_contrasena_erronea_muestra_el_aviso(self):
+        response = Client().post(reverse('accounts:login'), {
+            'username': 'entrar@test.com',
+            'password': 'incorrecta',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'No pudimos iniciar sesión')
+        self.assertContains(response, 'El email o la contraseña no son correctos.')
+
+    def test_credenciales_correctas_entran(self):
+        response = Client().post(reverse('accounts:login'), {
+            'username': 'entrar@test.com',
+            'password': 'Secreta123!',
+        })
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+
+    def test_respeta_next(self):
+        response = Client().post(reverse('accounts:login') + '?next=/curso/', {
+            'username': 'entrar@test.com',
+            'password': 'Secreta123!',
+            'next': '/curso/',
+        })
+        self.assertRedirects(response, '/curso/', fetch_redirect_response=False)
+
+    def test_estructura_de_la_maqueta(self):
+        response = Client().get(reverse('accounts:login'))
+        self.assertNotContains(response, 'No pudimos iniciar sesión')
+        for fragment in ['page-hero on-dark', 'site-header--dark', 'autocomplete="current-password"',
+                         'data-toggle-password', 'Olvidé mi contraseña', 'auth__foot']:
+            with self.subTest(fragment=fragment):
+                self.assertContains(response, fragment)
+        self.assertContains(response, 'aria-current="page">Entrar</a>')
