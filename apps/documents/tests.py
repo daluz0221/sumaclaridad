@@ -217,3 +217,110 @@ class PrivateStorageTests(TestCase):
             read_private('../../etc/passwd')
         with self.assertRaises(SuspiciousFileOperation):
             save_private('../fuera.pdf', b'x')
+
+
+class LocalDownloadTests(TestCase):
+    """SPEC 02 · D3b: descargas sin S3 (modo local de desarrollo)."""
+
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.override = override_settings(AWS_S3_BUCKET='', PRIVATE_STORAGE_ROOT=self._tmp.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        self.user = User.objects.create_user(
+            email='local@test.com',
+            password='Secreta123!',
+            name='Ana Local',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.admin = User.objects.create_superuser(
+            email='admin-local@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        )
+        self.course = Course.objects.create(slug='curso-local', titulo_es='Curso Local')
+        self.module = Module.objects.create(course=self.course, slug='unico', titulo_es='Único')
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+
+    def _aprobar_desde_admin(self):
+        self.client.login(email='admin-local@test.com', password='Secreta123!')
+        row = ModuleCompletion.objects.get(enrollment=self.enrollment, module=self.module)
+        response = self.client.post(
+            reverse('admin:enrollment_modulecompletion_changelist'),
+            {'action': 'aprobar', '_selected_action': [row.pk]},
+        )
+        self.client.logout()
+        return response
+
+    def test_aprobar_ultimo_modulo_desde_admin_crea_certificado_local(self):
+        from pathlib import Path
+        response = self._aprobar_desde_admin()
+        self.assertEqual(response.status_code, 302)
+        certificate = Certificate.objects.get(enrollment=self.enrollment)
+        self.assertTrue((Path(self._tmp.name) / certificate.s3_key).is_file())
+
+    def test_descargar_certificado_local_devuelve_pdf(self):
+        self._aprobar_desde_admin()
+        self.client.login(email='local@test.com', password='Secreta123!')
+        response = self.client.get(
+            reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('attachment', response['Content-Disposition'])
+        text = PdfReader(BytesIO(b''.join(response.streaming_content))).pages[0].extract_text()
+        self.assertIn('Ana Local', text)
+
+    def _pdf_resource(self, pdf_ref):
+        resource = Resource.objects.create(
+            module=self.module,
+            tipo=Resource.Tipo.PDF,
+            titulo_es='Guía',
+            pdf_ref=pdf_ref,
+        )
+        return reverse(
+            'curso:pdf_download',
+            kwargs={
+                'course_slug': self.course.slug,
+                'module_slug': self.module.slug,
+                'resource_id': resource.pk,
+            },
+        )
+
+    def test_descargar_pdf_local_lleva_marca_de_agua(self):
+        from apps.documents.storage import save_private
+        save_private('pdfs/curso-local/unico/guia.pdf', _minimal_pdf_bytes())
+        url = self._pdf_resource('pdfs/curso-local/unico/guia.pdf')
+
+        self.client.login(email='local@test.com', password='Secreta123!')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        reader = PdfReader(BytesIO(b''.join(response.streaming_content)))
+        for page in reader.pages:
+            text = page.extract_text() or ''
+            self.assertIn('Ana Local', text)
+            self.assertIn('local@test.com', text)
+            self.assertIn(timezone.localtime().strftime('%Y-%m-%d'), text)
+
+    def test_pdf_local_no_guarda_copia_marcada(self):
+        from pathlib import Path
+        from apps.documents.storage import save_private
+        save_private('pdfs/curso-local/unico/guia.pdf', _minimal_pdf_bytes())
+        url = self._pdf_resource('pdfs/curso-local/unico/guia.pdf')
+        self.client.login(email='local@test.com', password='Secreta123!')
+        self.client.get(url)
+        self.assertFalse((Path(self._tmp.name) / 'tmp').exists())
+
+    def test_pdf_ref_fuera_del_almacenamiento_responde_404(self):
+        url = self._pdf_resource('../../core/settings.py')
+        self.client.login(email='local@test.com', password='Secreta123!')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)

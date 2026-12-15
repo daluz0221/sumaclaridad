@@ -1,4 +1,7 @@
-from django.http import Http404, HttpResponseRedirect
+from io import BytesIO
+
+from django.core.exceptions import SuspiciousFileOperation
+from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import render
 from django.views import View
 from django.utils.text import slugify
@@ -9,8 +12,19 @@ from apps.documents.services import (
     is_s3_pdf_key,
     issue_watermarked_download,
     presigned_download_url,
+    watermark_pdf,
 )
+from apps.documents.storage import read_private, use_local_storage
 from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
+
+def _pdf_attachment(pdf_bytes, filename):
+    return FileResponse(
+        BytesIO(pdf_bytes),
+        as_attachment=True,
+        filename=filename,
+        content_type='application/pdf',
+    )
+
 
 class PdfDownloadView(CourseEnrollmentRequiredMixin, View):
     def get(self, request, course_slug, module_slug, resource_id):
@@ -35,6 +49,16 @@ class PdfDownloadView(CourseEnrollmentRequiredMixin, View):
         ]
         stem = '-'.join(slugify(part) for part in parts if part)
         filename = f'{stem or "recurso"}.pdf'
+
+        if use_local_storage():
+            # Modo local (solo desarrollo): se marca y se entrega sin guardar copia.
+            try:
+                base = read_private(resource.pdf_ref)
+            except SuspiciousFileOperation:
+                raise Http404
+            marked = watermark_pdf(base, request.user.name, request.user.email)
+            return _pdf_attachment(marked, filename)
+
         url = issue_watermarked_download(
             base_key=resource.pdf_ref,
             user=request.user,
@@ -60,5 +84,9 @@ class CertificateDownloadView(CourseEnrollmentRequiredMixin, View):
 
         lang = get_content_language(request.user)
         filename = f'{slugify(self.course.localized_titulo(lang)) or "certificado"}.pdf'
+
+        if use_local_storage():
+            return _pdf_attachment(read_private(certificate.s3_key), filename)
+
         url = presigned_download_url(certificate.s3_key, filename)
         return HttpResponseRedirect(url)
