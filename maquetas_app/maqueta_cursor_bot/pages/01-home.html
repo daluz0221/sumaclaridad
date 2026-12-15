@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inicio — Jefes a Punto (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/layout.css">
+
+</head>
+<body>
+<div class="page-shell">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="site-header" data-unless-demo="sesion|sesion-opiniones">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="../index.html">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html" aria-current="page">Inicio</a>
+<a href="03-ingreso.html">Entrar</a>
+<a href="02-registro.html">Crear cuenta</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<header class="site-header" data-if-demo="sesion|sesion-opiniones" hidden>
+  <div class="wrap site-header__inner">
+    <a class="brand" href="01-home.html?demo=sesion">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html?demo=sesion" aria-current="page">Inicio</a>
+      <a href="07-mis-cursos.html">Curso</a>
+      <a href="06-perfil.html?demo=vigente">Mi cuenta</a>
+      <a href="03-ingreso.html">Salir</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" data-open="false">
+  <div class="menu-sheet__panel">
+    <div class="menu-sheet__top">
+      <h2>Menú</h2>
+      <button type="button" class="menu-sheet__close" data-close-menu aria-label="Cerrar menú">×</button>
+    </div>
+    
+    <ul class="menu-sheet__list">
+        <li><a href="01-home.html"><span class="menu-sheet__dot">•</span><span>Inicio</span></a></li>
+        <li><a href="03-ingreso.html"><span class="menu-sheet__dot">•</span><span>Entrar</span></a></li>
+        <li><a href="02-registro.html"><span class="menu-sheet__dot">•</span><span>Crear cuenta</span></a></li>
+        <li><a href="01-home.html#faq"><span class="menu-sheet__dot">•</span><span>FAQ</span></a></li>
+        </ul>
+  </div>
+</div>
+<main class="page-main" id="contenido">
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div>
+      <p class="meta" style="color:rgba(247,244,238,.7)">Curso virtual</p>
+      <h1 class="hero__title" id="hero-title">Jefes a Punto</h1>
+      <p class="hero__lead">Un espacio editorial para dirigir equipos con claridad: vídeo, texto y materiales descargables, con seis meses de acceso.</p>
+      <div class="btn-row hero__actions" style="margin-top:24px" data-if-demo="default|sin-opiniones">
+        <a class="btn btn--primary" href="02-registro.html">Crear cuenta</a>
+        <a class="btn btn--secondary" href="03-ingreso.html">Entrar</a>
+      </div>
+      <div class="btn-row hero__actions" style="margin-top:24px" data-if-demo="sesion|sesion-opiniones" hidden>
+        <a class="btn btn--primary" href="07-mis-cursos.html">Ir al curso</a>
+        <a class="btn btn--secondary" href="06-perfil.html?demo=vigente">Mi cuenta</a>
+      </div>
+    </div>
+    <div class="placeholder-img placeholder-img--dark" role="img" aria-label="Imagen pendiente del cliente">
+      imagen pendiente del cliente<br><span class="pending-note">fotografía sobria de trabajo en equipo</span>
+    </div>
+  </div>
+</section>
+<div class="paper-tear" aria-hidden="true"></div>
+
+<section class="section" aria-labelledby="about-title">
+  <div class="wrap two-col">
+    <div>
+      <h2 id="about-title">Para quién es</h2>
+      <p>Para profesionales que lideran personas y buscan un recorrido claro, sin candados entre módulos y con materiales que pueden consultar durante seis meses tras la activación.</p>
+    </div>
+    <div>
+      <h3>Qué incluye</h3>
+      <ul>
+        <li>Seis módulos con introducción, vídeo, texto y PDF</li>
+        <li>Acceso vigente durante 6 meses desde la activación</li>
+        <li>Certificado al completar todos los módulos (aprobación del equipo)</li>
+        <li>Interfaz en español e inglés</li>
+      </ul>
+      <p class="meta">El pago se confirma fuera de esta interfaz; aquí no hay precios.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section section--granite" aria-labelledby="steps-title">
+  <div class="wrap">
+    <h2 id="steps-title">Cómo funciona</h2>
+    <div class="steps" role="list">
+      <div class="step" role="listitem"><div class="step__n">1</div><div><strong>Regístrate</strong><p>Crea tu cuenta con tus datos. Crear la cuenta no abre los módulos.</p></div></div>
+      <div class="step" role="listitem"><div class="step__n">2</div><div><strong>Activamos tu acceso</strong><p>Cuando el equipo confirma el pago fuera de la app, un administrador activa tu matrícula.</p></div></div>
+      <div class="step" role="listitem"><div class="step__n">3</div><div><strong>Recorres los módulos</strong><p>Vídeo, texto y PDF en el orden que prefieras.</p></div></div>
+      <div class="step" role="listitem"><div class="step__n">4</div><div><strong>Descargas el certificado</strong><p>Cuando los seis módulos estén marcados como completados.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--dark" aria-labelledby="mods-title">
+  <div class="wrap">
+    <div class="two-col" style="margin-bottom:24px">
+      <h2 id="mods-title">Los seis módulos</h2>
+      <p>Índice informativo. Sin sesión, abrir un módulo te lleva a Entrar.</p>
+    </div>
+<a class="module-row" href="03-ingreso.html">
+      <div class="module-row__num">01</div>
+      <div>
+        <h3 class="module-row__title">Bienvenida e introducción</h3>
+        <p class="meta">contenido pendiente del cliente</p>
+      </div>
+      <p class="meta">Secuencia de lectura sugerida · acceso libre con matrícula</p>
+      <span class="module-row__action" aria-hidden="true">→</span>
+    </a>
+<a class="module-row" href="03-ingreso.html">
+      <div class="module-row__num">02</div>
+      <div>
+        <h3 class="module-row__title">Comunicación con el equipo</h3>
+        <p class="meta">contenido pendiente del cliente</p>
+      </div>
+      <p class="meta">Secuencia de lectura sugerida · acceso libre con matrícula</p>
+      <span class="module-row__action" aria-hidden="true">→</span>
+    </a>
+<a class="module-row" href="03-ingreso.html">
+      <div class="module-row__num">03</div>
+      <div>
+        <h3 class="module-row__title">Delegación efectiva</h3>
+        <p class="meta">contenido pendiente del cliente</p>
+      </div>
+      <p class="meta">Secuencia de lectura sugerida · acceso libre con matrícula</p>
+      <span class="module-row__action" aria-hidden="true">→</span>
+    </a>
+<a class="module-row" href="03-ingreso.html">
+      <div class="module-row__num">04</div>
+      <div>
+        <h3 class="module-row__title">Feedback y conversaciones difíciles</h3>
+        <p class="meta">contenido pendiente del cliente</p>
+      </div>
+      <p class="meta">Secuencia de lectura sugerida · acceso libre con matrícula</p>
+      <span class="module-row__action" aria-hidden="true">→</span>
+    </a>
+<a class="module-row" href="03-ingreso.html">
+      <div class="module-row__num">05</div>
+      <div>
+        <h3 class="module-row__title">Prioridades y gestión del tiempo</h3>
+        <p class="meta">contenido pendiente del cliente</p>
+      </div>
+      <p class="meta">Secuencia de lectura sugerida · acceso libre con matrícula</p>
+      <span class="module-row__action" aria-hidden="true">→</span>
+    </a>
+<a class="module-row" href="03-ingreso.html">
+      <div class="module-row__num">06</div>
+      <div>
+        <h3 class="module-row__title">Cierre y plan de acción</h3>
+        <p class="meta">contenido pendiente del cliente</p>
+      </div>
+      <p class="meta">Secuencia de lectura sugerida · acceso libre con matrícula</p>
+      <span class="module-row__action" aria-hidden="true">→</span>
+    </a>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="op-title" data-if-demo="default|sesion|sesion-opiniones" data-unless-demo="sin-opiniones">
+  <div class="wrap">
+    <h2 id="op-title">Opiniones</h2>
+    <div class="opinions-grid" data-if-demo="default|sesion">
+      <article class="opinion-card">
+        <p class="opinion-card__quote">«Texto de ejemplo — no es una opinión real de alumno.»</p>
+        <p class="meta">Ana R. · Cargo de ejemplo · <span class="badge badge--publicada">Publicada</span></p>
+      </article>
+      <article class="opinion-card">
+        <p class="opinion-card__quote">«Texto de ejemplo — pendiente de contenido del cliente.»</p>
+        <p class="meta">Luis M. · Empresa de ejemplo · <span class="badge badge--publicada">Publicada</span></p>
+      </article>
+    </div>
+    <div class="opinions-grid" data-if-demo="sesion-opiniones" hidden>
+      <article class="opinion-card">
+        <p class="opinion-card__quote">«Texto de ejemplo — sesión iniciada, mismas opiniones públicas.»</p>
+        <p class="meta">Ejemplo · <span class="badge badge--publicada">Publicada</span></p>
+      </article>
+      <article class="opinion-card">
+        <p class="opinion-card__quote">«Texto de ejemplo — segunda opinión aprobada.»</p>
+        <p class="meta">Ejemplo · <span class="badge badge--publicada">Publicada</span></p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section--silk" id="faq" aria-labelledby="faq-title">
+  <div class="wrap">
+    <h2 id="faq-title">Preguntas frecuentes</h2>
+    <p class="meta"><span class="pending-note">redactables</span> Textos de interfaz de ejemplo.</p>
+    <div class="faq">
+      <div class="faq-item" data-open="true">
+        <button type="button" class="faq-item__q" aria-expanded="true"><span>¿Qué incluye el acceso?</span><span aria-hidden="true">−</span></button>
+        <div class="faq-item__a"><p>Seis módulos con vídeo, texto de apoyo y PDF descargables. El vídeo no se descarga; se reproduce en un reproductor embebido.</p></div>
+      </div>
+      <div class="faq-item" data-open="false">
+        <button type="button" class="faq-item__q" aria-expanded="false"><span>¿Cuánto dura el acceso?</span><span aria-hidden="true">+</span></button>
+        <div class="faq-item__a"><p>Seis meses desde la activación de la matrícula por un administrador.</p></div>
+      </div>
+      <div class="faq-item" data-open="false">
+        <button type="button" class="faq-item__q" aria-expanded="false"><span>¿Cómo se activa tras el pago?</span><span aria-hidden="true">+</span></button>
+        <div class="faq-item__a"><p>El pago ocurre fuera de esta app. Cuando el equipo lo confirma, un administrador activa tu acceso. Crear la cuenta no abre los módulos.</p></div>
+      </div>
+      <div class="faq-item" data-open="false">
+        <button type="button" class="faq-item__q" aria-expanded="false"><span>¿Cómo se obtiene el certificado?</span><span aria-hidden="true">+</span></button>
+        <div class="faq-item__a"><p>Cuando un administrador marca los seis módulos como completados, puedes descargar el certificado desde la ficha del curso.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="closing-band" aria-labelledby="close-title">
+  <div class="wrap">
+    <h2 id="close-title">Empieza cuando quieras</h2>
+    <p style="color:rgba(247,244,238,.8)">Regístrate hoy. El equipo activará tu matrícula cuando corresponda.</p>
+    <div data-if-demo="default|sin-opiniones" style="margin-top:20px">
+      <a class="btn btn--primary" href="02-registro.html">Crear cuenta</a>
+    </div>
+    <div data-if-demo="sesion|sesion-opiniones" hidden style="margin-top:20px">
+      <a class="btn btn--primary" href="07-mis-cursos.html">Ir al curso</a>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h3>Jefes a Punto</h3>
+      <p style="color:rgba(247,244,238,.75)">Curso virtual para quienes dirigen equipos. Acceso por matrícula activada tras confirmar el pago fuera de la app.</p>
+    </div>
+    <div>
+      <h3>Legales</h3>
+      <ul>
+        <li><a href="11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad</a></li>
+        <li><a href="11-legal.html?doc=terminos&amp;ambito=latam">Términos</a></li>
+        <li><a href="11-legal.html?doc=consentimiento&amp;ambito=latam">Consentimiento</a></li>
+        <li><a href="01-home.html#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Idioma</h3>
+      <div class="lang-switch" role="group" aria-label="Idioma de la interfaz">
+        <span aria-current="true">ES</span>
+        <a href="#" title="Demostración: el cromo en inglés usaría la misma jerarquía">EN</a>
+      </div>
+      <p class="meta" style="margin-top:12px;color:rgba(247,244,238,.65)">Ámbitos legales: LATAM · España · Estados Unidos</p>
+    </div>
+  </div>
+</footer>
+</div>
+<aside class="demo-panel" aria-label="Panel de demostración">
+  <div class="demo-panel__label">Panel de demostración — no es parte de la UI del alumno</div>
+  <details open>
+    <summary>Estados de Home</summary>
+    <div class="demo-panel__links">
+      <a href="01-home.html?demo=sin-opiniones">Sin opiniones</a>
+<a href="01-home.html">Con 2 opiniones (defecto)</a>
+<a href="01-home.html?demo=sesion">Sesión iniciada</a>
+      <a href="../index.html">← Galería</a>
+    </div>
+  </details>
+</aside>
+<script src="../js/main.js"></script>
+</body>
+</html>

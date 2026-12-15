@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi cuenta — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="perfil" data-nav="account" data-session="user"
+      data-states="sin-matricula:Sin matrícula|vigente:Matrícula vigente|caducada:Matrícula caducada">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main" class="wrap">
+  <div class="pagehead">
+    <div class="statusline">
+      <span class="eyebrow" data-en="My account">Mi cuenta</span>
+      <span data-s="sin-matricula"><span class="badge badge--sin-acceso">Sin acceso</span></span>
+      <span data-s="vigente"><span class="badge badge--vigente">Vigente</span></span>
+      <span data-s="caducada"><span class="badge badge--caducada">Caducada</span></span>
+    </div>
+    <h1 class="h1">Ana Pérez</h1>
+    <p class="meta">Los datos de registro son de solo lectura. Puedes cambiar el idioma y la contraseña.</p>
+  </div>
+
+  <div class="profile">
+
+    <!-- 1. Datos de la cuenta -->
+    <section aria-labelledby="datos-t">
+      <h2 class="h3" id="datos-t" style="margin-bottom:18px" data-en="Account details">Datos de la cuenta</h2>
+      <dl class="dl">
+        <div><dt>Nombre</dt><dd>Ana Pérez (ejemplo)</dd></div>
+        <div><dt>Correo electrónico</dt><dd>ana@ejemplo.com</dd></div>
+        <div><dt>Teléfono</dt><dd>+34 600 123 456</dd></div>
+        <div><dt>Cargo</dt><dd>Directora de equipo</dd></div>
+        <div><dt>Empresa</dt><dd>Empresa Ejemplo S. L.</dd></div>
+        <div><dt>Profesión</dt><dd>Ingeniera industrial</dd></div>
+        <div><dt>Idioma</dt><dd>Español</dd></div>
+        <div><dt>Consentimiento de datos</dt><dd><span data-en="Accepted on September 3, 2026">Aceptado el 3 de septiembre de 2026</span></dd></div>
+      </dl>
+      <div class="profile__row">
+        <fieldset style="border:0;padding:0;margin:0">
+          <legend class="label" style="font-weight:600;font-size:15px;margin-bottom:8px">Idioma preferido</legend>
+          <div class="seg" role="group">
+            <label><input type="radio" name="lang" value="es" checked><span>Español</span></label>
+            <label><input type="radio" name="lang" value="en"><span>English</span></label>
+          </div>
+        </fieldset>
+        <a class="btn btn--ghost btn--sm" href="recuperar.html?estado=paso3" data-en="Change password">Cambiar contraseña</a>
+      </div>
+    </section>
+
+    <!-- 2–3. Matrícula -->
+    <section id="matricula" aria-labelledby="mat-t">
+      <h2 class="h3" id="mat-t" style="margin-bottom:18px" data-en="Enrollment">Matrícula</h2>
+
+      <div class="empty" data-s="sin-matricula">
+        <p>Aún no tienes matrículas. Cuando el pago se confirme, un administrador activará tu acceso.</p>
+      </div>
+
+      <div data-s="vigente caducada">
+        <div class="enroll-head" aria-hidden="true"><span>Curso</span><span>Estado</span><span>Activación</span><span>Caducidad</span><span></span></div>
+        <article class="enroll">
+          <h3 class="enroll__name">Jefes a Punto</h3>
+          <div>
+            <span data-s="vigente"><span class="badge badge--vigente">Vigente</span></span>
+            <span data-s="caducada"><span class="badge badge--caducada">Caducada</span></span>
+          </div>
+          <dl class="enroll__dates">
+            <div><dt>Activación</dt>
+              <dd><span data-s="vigente"><span data-en="September 10, 2026">10 de septiembre de 2026</span></span><span data-s="caducada"><span data-en="February 3, 2026">3 de febrero de 2026</span></span></dd></div>
+            <div><dt>Caducidad</dt>
+              <dd><span data-s="vigente"><span data-en="March 10, 2027">10 de marzo de 2027</span></span><span data-s="caducada"><span data-en="August 3, 2026">3 de agosto de 2026</span></span></dd></div>
+          </dl>
+          <div class="enroll__act">
+            <a class="btn btn--block" data-s="vigente" href="modulos.html?estado=algunos" data-en="Enter the course">Entrar al curso</a>
+            <button class="btn btn--block" data-s="caducada" type="button" aria-disabled="true" disabled>Acceso caducado</button>
+          </div>
+        </article>
+        <p class="note" data-s="caducada" style="margin-top:14px">Tu acceso caducó. Si quieres renovarlo, escribe al equipo; no hay pagos dentro de esta web.</p>
+      </div>
+    </section>
+
+    <!-- 4. Opinión -->
+    <section class="opinion-cta" aria-labelledby="op-t">
+      <div>
+        <h2 class="h3" id="op-t" data-en="Share your opinion">Deja tu opinión</h2>
+        <p class="meta" style="margin:6px 0 0">Se publica en la home cuando el equipo la aprueba.</p>
+      </div>
+      <a class="btn btn--sm" href="opinion.html" data-en="Leave an opinion">Dejar una opinión</a>
+    </section>
+
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

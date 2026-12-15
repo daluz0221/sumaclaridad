@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nueva contraseña — Jefes a Punto (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/layout.css">
+
+</head>
+<body>
+<div class="page-shell">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="../index.html">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html">Inicio</a>
+<a href="03-ingreso.html">Entrar</a>
+<a href="02-registro.html">Crear cuenta</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" data-open="false">
+  <div class="menu-sheet__panel">
+    <div class="menu-sheet__top">
+      <h2>Menú</h2>
+      <button type="button" class="menu-sheet__close" data-close-menu aria-label="Cerrar menú">×</button>
+    </div>
+    
+    <ul class="menu-sheet__list">
+        <li><a href="01-home.html"><span class="menu-sheet__dot">•</span><span>Inicio</span></a></li>
+        <li><a href="03-ingreso.html"><span class="menu-sheet__dot">•</span><span>Entrar</span></a></li>
+        <li><a href="02-registro.html"><span class="menu-sheet__dot">•</span><span>Crear cuenta</span></a></li>
+        <li><a href="01-home.html#faq"><span class="menu-sheet__dot">•</span><span>FAQ</span></a></li>
+        </ul>
+  </div>
+</div>
+<main class="page-main" id="contenido">
+
+<section class="center-page">
+  <div class="wrap-narrow">
+    <div class="page-head" style="padding-top:0"><h1>Nueva contraseña</h1></div>
+    <div class="auth-card">
+    <form class="form" data-demo-form="reset-new" action="#">
+      <div class="field"><label for="pass">Nueva contraseña</label><input id="pass" type="password" autocomplete="new-password" required></div>
+      <div class="field"><label for="pass2">Confirmación</label><input id="pass2" type="password" autocomplete="new-password" required></div>
+      <button class="btn btn--primary btn--block" type="submit">Guardar contraseña</button>
+    </form>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h3>Jefes a Punto</h3>
+      <p style="color:rgba(247,244,238,.75)">Curso virtual para quienes dirigen equipos. Acceso por matrícula activada tras confirmar el pago fuera de la app.</p>
+    </div>
+    <div>
+      <h3>Legales</h3>
+      <ul>
+        <li><a href="11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad</a></li>
+        <li><a href="11-legal.html?doc=terminos&amp;ambito=latam">Términos</a></li>
+        <li><a href="11-legal.html?doc=consentimiento&amp;ambito=latam">Consentimiento</a></li>
+        <li><a href="01-home.html#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Idioma</h3>
+      <div class="lang-switch" role="group" aria-label="Idioma de la interfaz">
+        <span aria-current="true">ES</span>
+        <a href="#" title="Demostración: el cromo en inglés usaría la misma jerarquía">EN</a>
+      </div>
+      <p class="meta" style="margin-top:12px;color:rgba(247,244,238,.65)">Ámbitos legales: LATAM · España · Estados Unidos</p>
+    </div>
+  </div>
+</footer>
+</div>
+<aside class="demo-panel" aria-label="Panel de demostración">
+  <div class="demo-panel__label">Panel de demostración — no es parte de la UI del alumno</div>
+  <details open>
+    <summary>Flujo recuperación</summary>
+    <div class="demo-panel__links">
+      <a href="04a-recuperacion-pedir.html">1. Pedir correo</a>
+<a href="04b-recuperacion-enviado.html">2. Enviado</a>
+<a href="04c-recuperacion-nueva.html">3. Nueva contraseña</a>
+<a href="04d-recuperacion-listo.html">4. Listo</a>
+      <a href="../index.html">← Galería</a>
+    </div>
+  </details>
+</aside>
+<script src="../js/main.js"></script>
+</body>
+</html>

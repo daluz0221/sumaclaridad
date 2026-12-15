@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visor de anchuras — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --papel:#F3EDE2; --silver:#B5B7A9; --tinta:#1A1A1A; --blanco:#F7F4EE; }
+    * { box-sizing: border-box; }
+    body { margin:0; background: var(--silver); font-family:'Poppins',system-ui,sans-serif; color:var(--tinta); min-height:100vh; display:flex; flex-direction:column; }
+    .bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; padding:12px 16px; background:var(--papel); border-bottom:1.5px solid var(--tinta); position:sticky; top:0; z-index:5; }
+    .bar a.back { font-size:14px; font-weight:500; min-height:44px; display:inline-flex; align-items:center; }
+    .bar .seg { display:inline-flex; border:1.5px solid var(--tinta); border-radius:999px; padding:3px; gap:2px; }
+    .bar button { min-height:40px; padding:0 16px; border-radius:999px; border:0; background:none; cursor:pointer; font:inherit; font-size:14px; font-weight:500; }
+    .bar button[aria-pressed="true"] { background:var(--tinta); color:var(--blanco); }
+    .bar .src { font-size:13px; opacity:.75; margin-left:auto; overflow-wrap:anywhere; }
+    .stage { flex:1; display:flex; justify-content:center; padding:24px 12px 48px; overflow:auto; }
+    .frame { background:#fff; border:1.5px solid var(--tinta); border-radius:18px; overflow:hidden; transform-origin: top center; box-shadow: 0 18px 50px rgba(0,0,0,.25); flex:none; }
+    iframe { display:block; border:0; width:100%; height:100%; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a class="back" href="indice.html">← Índice</a>
+    <div class="seg" role="group" aria-label="Anchura">
+      <button data-w="390"  data-h="844"  aria-pressed="false">Mobile 390</button>
+      <button data-w="768"  data-h="1024" aria-pressed="false">Tablet 768</button>
+      <button data-w="1280" data-h="800"  aria-pressed="false">Desktop 1280</button>
+    </div>
+    <span class="src" id="src"></span>
+  </div>
+  <div class="stage" id="stage"><div class="frame" id="frame"><iframe id="f" title="Vista previa de la pantalla"></iframe></div></div>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search);
+  var src = qs.get('src') || 'index.html';
+  // Solo páginas de esta carpeta
+  if (!/^[a-z0-9\-]+\.html(\?[\w=&\-%.]*)?$/i.test(src)) src = 'index.html';
+  var w = parseInt(qs.get('w') || '390', 10);
+  var btns = document.querySelectorAll('[data-w]');
+  var frame = document.getElementById('frame'), f = document.getElementById('f'), stage = document.getElementById('stage');
+  document.getElementById('src').textContent = src;
+  f.src = src;
+  function fit() {
+    var b = Array.prototype.find.call(btns, function (x) { return +x.dataset.w === w; }) || btns[0];
+    w = +b.dataset.w; var h = +b.dataset.h;
+    btns.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    var avail = stage.clientWidth - 24, s = Math.min(1, avail / w);
+    frame.style.width = w + 'px'; frame.style.height = h + 'px';
+    frame.style.transform = 'scale(' + s + ')';
+    frame.style.marginBottom = (-(h * (1 - s))) + 'px';
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { w = +b.dataset.w; fit(); }); });
+  window.addEventListener('resize', fit); fit();
+})();
+</script>
+</body>
+</html>

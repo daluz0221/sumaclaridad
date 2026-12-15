@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Índice de pantallas — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="indice" data-session="anon">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main" class="wrap">
+  <div class="pagehead">
+    <p class="eyebrow">Maqueta HTML · mobile first</p>
+    <h1 class="h1">Índice de pantallas</h1>
+    <p class="lede" style="max-width:60ch">Las 12 pantallas del brief. Cada una se adapta a 390, 768 y 1280 px; usa «Ver en» para compararlas, y los estados para recorrer cada caso.</p>
+  </div>
+
+  <div class="idx-grid" id="grid"></div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  var S = [
+    ['6.1', 'Home pública', 'index.html', [['con-opiniones','Con dos opiniones'],['sin-opiniones','Sin opiniones'],['sesion','Sesión iniciada']]],
+    ['6.2', 'Registro', 'registro.html', [['vacio','Vacío'],['error','Error'],['exito','Éxito']]],
+    ['6.3', 'Ingreso', 'ingreso.html', [['vacio','Vacío'],['error','Credenciales incorrectas']]],
+    ['6.4', 'Recuperación de contraseña', 'recuperar.html', [['paso1','1 · Pedir correo'],['paso2','2 · Enviado'],['paso3','3 · Nueva'],['paso4','4 · Listo']]],
+    ['6.5', 'Acceso denegado', 'acceso-denegado.html', [['sin-acceso','Sin acceso'],['caducada','Caducada']]],
+    ['6.6', 'Perfil', 'perfil.html', [['sin-matricula','Sin matrícula'],['vigente','Vigente'],['caducada','Caducada']]],
+    ['6.7', 'Mis cursos', 'cursos.html', [['con-curso','Con curso'],['vacio','Vacío']]],
+    ['6.8', 'Módulos del curso', 'modulos.html', [['pendientes','Todos pendientes'],['algunos','Algunos completados'],['todos','Los seis completados']]],
+    ['6.9', 'Detalle de módulo', 'modulo.html', [['completo','Recursos completos'],['sin-recursos','Sin vídeo ni PDF'],['completado','Completado'],['staff','Staff · no publicado']]],
+    ['6.10', 'Opinión', 'opinion.html', [['no-enviada','No enviada'],['pendiente','Pendiente'],['publicada','Publicada']]],
+    ['6.11', 'Legales', 'legal.html', [['','Privacidad · LATAM']], 'doc=privacidad&ambito=latam'],
+    ['6.12', 'Curso completado', 'modulos.html', [['todos','Ticket de certificado']]]
+  ];
+  document.getElementById('grid').innerHTML = S.map(function (s) {
+    var base = s[2], extra = s[4] || '';
+    function url(st) { var p = []; if (st) p.push('estado=' + st); if (extra) p.push(extra); return base + (p.length ? '?' + p.join('&') : ''); }
+    var first = url(s[3][0][0]);
+    return '<article class="idx-card"><span class="num">' + s[0] + '</span><h2>' + s[1] + '</h2>' +
+      '<div class="idx-states">' + s[3].map(function (st) { return '<a href="' + url(st[0]) + '">' + st[1] + '</a>'; }).join('') + '</div>' +
+      '<div class="idx-dev"><span>Ver en</span>' +
+      [['390','Mobile'],['768','Tablet'],['1280','Desktop']].map(function (d) {
+        return '<a href="viewer.html?w=' + d[0] + '&src=' + encodeURIComponent(first) + '">' + d[1] + '</a>';
+      }).join(' · ') + '</div></article>';
+  }).join('');
+</script>
+</body>
+</html>

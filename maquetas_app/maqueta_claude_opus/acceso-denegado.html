@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acceso denegado — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="acceso-denegado" data-nav="course" data-session="user" data-header="dark"
+      data-states="sin-acceso:Sin matrícula|caducada:Matrícula caducada">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main">
+  <section class="band band--dark denied torn-b" aria-labelledby="den-title">
+    <div class="wrap denied__in">
+      <p class="eyebrow">
+        <span data-s="sin-acceso">Sin acceso</span>
+        <span data-s="caducada">Acceso caducado</span>
+      </p>
+      <h1 class="display" id="den-title" data-en="Access denied">Acceso denegado</h1>
+      <p class="lede" data-s="sin-acceso" data-en="You don't have an active enrollment yet. Your access opens when our team confirms your payment.">Aún no tienes una matrícula activa. Tu acceso se abre cuando el equipo confirma tu pago.</p>
+      <p class="lede" data-s="caducada" data-en="Your six months of access have ended. Contact our team if you want to renew it.">Tus seis meses de acceso han terminado. Escribe al equipo si quieres renovarlo.</p>
+      <div class="actions">
+        <a class="btn btn--on-dark" href="perfil.html?estado=sin-matricula" data-en="Go to my account">Ir a mi cuenta</a>
+        <a class="btn btn--ghost-dark" href="index.html?estado=sesion" data-en="Back to home">Volver al inicio</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

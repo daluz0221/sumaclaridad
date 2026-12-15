@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detalle de módulo — Jefes a Punto (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/layout.css">
+
+</head>
+<body>
+<div class="page-shell">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="../index.html">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html?demo=sesion">Inicio</a>
+<a href="07-mis-cursos.html" aria-current="page">Curso</a>
+<a href="06-perfil.html?demo=vigente">Mi cuenta</a>
+<a href="03-ingreso.html">Salir</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Módulos" aria-hidden="true" data-open="false">
+  <div class="menu-sheet__panel">
+    <div class="menu-sheet__top">
+      <h2>Módulos</h2>
+      <button type="button" class="menu-sheet__close" data-close-menu aria-label="Cerrar menú">×</button>
+    </div>
+    <p class="meta">Salta a cualquier módulo. El orden es solo una sugerencia de lectura.</p>
+    <ul class="menu-sheet__list"><li><a href="09-modulo.html?mod=bienvenida">
+              <span class="menu-sheet__dot">01</span>
+              <span>Bienvenida e introducción</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=comunicacion" aria-current="page">
+              <span class="menu-sheet__dot">02</span>
+              <span>Comunicación con el equipo</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=delegacion">
+              <span class="menu-sheet__dot">03</span>
+              <span>Delegación efectiva</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=feedback">
+              <span class="menu-sheet__dot">04</span>
+              <span>Feedback y conversaciones difíciles</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=prioridades">
+              <span class="menu-sheet__dot">05</span>
+              <span>Prioridades y gestión del tiempo</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=cierre">
+              <span class="menu-sheet__dot">06</span>
+              <span>Cierre y plan de acción</span>
+            </a></li></ul>
+  </div>
+</div>
+<main class="page-main" id="contenido">
+
+<section class="section">
+  <div class="wrap stack-lg">
+    <div>
+      <p class="breadcrumb"><a href="07-mis-cursos.html">Mis cursos</a> / <a href="08-modulos.html?demo=algunos">Jefes a Punto</a> / Módulo</p>
+      <div class="course-index" aria-label="Índice de módulos"><a href="09-modulo.html?mod=bienvenida">01</a> · <a href="09-modulo.html?mod=comunicacion">02</a> · <a href="09-modulo.html?mod=delegacion">03</a> · <a href="09-modulo.html?mod=feedback">04</a> · <a href="09-modulo.html?mod=prioridades">05</a> · <a href="09-modulo.html?mod=cierre">06</a></div>
+      <p class="meta">Módulo <span id="mod-num">02</span></p>
+      <h1 id="mod-title">Comunicación con el equipo</h1>
+      <p><span class="badge badge--pendiente" data-unless-demo="completado">Pendiente</span>
+         <span class="badge badge--completado" data-if-demo="completado" hidden>Completado</span>
+         <button type="button" class="btn btn--ghost" data-open-menu style="margin-left:8px">Módulos</button></p>
+    </div>
+
+    <div>
+      <h2>Introducción</h2>
+      <p>contenido pendiente del cliente — texto introductorio del módulo. Misma jerarquía prevista para la versión en inglés.</p>
+    </div>
+
+    <div class="video-block" data-unless-demo="sin-video">
+      <h2>Vídeo</h2>
+      <div class="video-frame" role="group" aria-label="Reproductor de vídeo del módulo (placeholder)">
+        <div>
+          <div class="video-frame__play" aria-hidden="true">▶</div>
+          <strong>Comunicación con el equipo</strong>
+          <p class="meta" style="color:rgba(247,244,238,.75);margin:8px auto 0;max-width:36ch">Placeholder 16:9 · embed Vimeo Pro / Bunny · no descargable · sin URL técnica</p>
+        </div>
+      </div>
+    </div>
+    <div class="resource-empty" data-if-demo="sin-video" hidden>Este módulo aún no tiene vídeo publicado.</div>
+
+    <div>
+      <h2>Texto de apoyo</h2>
+      <p>contenido pendiente del cliente — cuerpo largo de lectura. Máximo aproximado de línea ~65 caracteres en desktop.</p>
+      <p>contenido pendiente del cliente — segundo párrafo de ejemplo para mostrar ritmo tipográfico Poppins 16px.</p>
+    </div>
+
+    <div data-unless-demo="sin-pdf">
+      <h2>Materiales PDF</h2>
+      <div class="pdf-list">
+        <div class="pdf-row">
+          <div><strong>Guía rápida — ejemplo</strong><p class="meta">PDF · contenido pendiente del cliente</p></div>
+          <a class="btn btn--secondary" href="#" data-demo-pdf>Descargar</a>
+        </div>
+        <div class="pdf-row">
+          <div><strong>Plantilla de reunión — ejemplo</strong><p class="meta">PDF · contenido pendiente del cliente</p></div>
+          <a class="btn btn--secondary" href="#" data-demo-pdf>Descargar</a>
+        </div>
+        <div class="pdf-row">
+          <div><strong>Checklist — ejemplo</strong><p class="meta">PDF · contenido pendiente del cliente</p></div>
+          <a class="btn btn--secondary" href="#" data-demo-pdf>Descargar</a>
+        </div>
+      </div>
+      <p class="pdf-note">La descarga incluye una marca de agua con tu nombre, tu correo y la fecha.</p>
+    </div>
+    <div class="resource-empty" data-if-demo="sin-pdf" hidden>Este módulo aún no tiene PDF publicados.</div>
+  </div>
+</section>
+<script>
+(function(){
+  const map = {"bienvenida":["01","Bienvenida e introducción"], "comunicacion":["02","Comunicación con el equipo"], "delegacion":["03","Delegación efectiva"], "feedback":["04","Feedback y conversaciones difíciles"], "prioridades":["05","Prioridades y gestión del tiempo"], "cierre":["06","Cierre y plan de acción"]};
+  const mod = new URLSearchParams(location.search).get("mod") || "comunicacion";
+  const pair = map[mod] || map.comunicacion;
+  const num = document.getElementById("mod-num");
+  const title = document.getElementById("mod-title");
+  if (num) num.textContent = pair[0];
+  if (title) title.textContent = pair[1];
+  document.title = pair[1] + " — Jefes a Punto (maqueta)";
+})();
+</script>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h3>Jefes a Punto</h3>
+      <p style="color:rgba(247,244,238,.75)">Curso virtual para quienes dirigen equipos. Acceso por matrícula activada tras confirmar el pago fuera de la app.</p>
+    </div>
+    <div>
+      <h3>Legales</h3>
+      <ul>
+        <li><a href="11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad</a></li>
+        <li><a href="11-legal.html?doc=terminos&amp;ambito=latam">Términos</a></li>
+        <li><a href="11-legal.html?doc=consentimiento&amp;ambito=latam">Consentimiento</a></li>
+        <li><a href="01-home.html#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Idioma</h3>
+      <div class="lang-switch" role="group" aria-label="Idioma de la interfaz">
+        <span aria-current="true">ES</span>
+        <a href="#" title="Demostración: el cromo en inglés usaría la misma jerarquía">EN</a>
+      </div>
+      <p class="meta" style="margin-top:12px;color:rgba(247,244,238,.65)">Ámbitos legales: LATAM · España · Estados Unidos</p>
+    </div>
+  </div>
+</footer>
+</div>
+<aside class="demo-panel" aria-label="Panel de demostración">
+  <div class="demo-panel__label">Panel de demostración — no es parte de la UI del alumno</div>
+  <details open>
+    <summary>Estados del módulo</summary>
+    <div class="demo-panel__links">
+      <a href="09-modulo.html?mod=comunicacion">Recursos completos</a>
+<a href="09-modulo.html?mod=comunicacion&demo=sin-video">Sin vídeo</a>
+<a href="09-modulo.html?mod=comunicacion&demo=sin-pdf">Sin PDF</a>
+<a href="09-modulo.html?mod=comunicacion&demo=completado">Completado</a>
+      <a href="../index.html">← Galería</a>
+    </div>
+  </details>
+</aside>
+<script src="../js/main.js"></script>
+</body>
+</html>

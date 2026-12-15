@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="ingreso" data-nav="login" data-session="anon"
+      data-states="vacio:Vacío|error:Credenciales incorrectas">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<div class="msg msg--error" role="alert" data-s="error"><div class="wrap"><span class="msg__icon" aria-hidden="true">!</span><span>El correo o la contraseña no son correctos.</span></div></div>
+
+<main id="main" class="auth">
+  <div class="wrap">
+    <div class="auth__box">
+      <div class="auth__head">
+        <div class="auth__deco" aria-hidden="true"><i></i><i></i><i></i></div>
+        <h1 class="h1" data-en="Log in">Entrar</h1>
+        <p class="meta" data-en="Use the email you registered with.">Usa el correo con el que te registraste.</p>
+      </div>
+
+      <form class="form" data-next="cursos.html" novalidate>
+        <div class="field">
+          <label for="email" data-en="Email">Correo electrónico</label>
+          <input class="input" id="email" name="email" type="email" autocomplete="username" placeholder="tu@correo.com" required>
+        </div>
+        <div class="field">
+          <label for="pass" data-en="Password">Contraseña</label>
+          <input class="input" id="pass" name="pass" type="password" autocomplete="current-password" required>
+        </div>
+        <div class="auth__links">
+          <a href="recuperar.html" data-en="I forgot my password">Olvidé mi contraseña</a>
+        </div>
+        <button class="btn btn--block" type="submit" data-en="Log in">Entrar</button>
+      </form>
+
+      <p class="auth__alt">¿Aún no tienes cuenta? <a href="registro.html">Crear cuenta</a></p>
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

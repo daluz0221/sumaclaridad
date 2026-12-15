@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Módulos del curso — Jefes a Punto (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/layout.css">
+
+</head>
+<body>
+<div class="page-shell">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="../index.html">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html?demo=sesion">Inicio</a>
+<a href="07-mis-cursos.html" aria-current="page">Curso</a>
+<a href="06-perfil.html?demo=vigente">Mi cuenta</a>
+<a href="03-ingreso.html">Salir</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Módulos" aria-hidden="true" data-open="false">
+  <div class="menu-sheet__panel">
+    <div class="menu-sheet__top">
+      <h2>Módulos</h2>
+      <button type="button" class="menu-sheet__close" data-close-menu aria-label="Cerrar menú">×</button>
+    </div>
+    <p class="meta">Salta a cualquier módulo. El orden es solo una sugerencia de lectura.</p>
+    <ul class="menu-sheet__list"><li><a href="09-modulo.html?mod=bienvenida">
+              <span class="menu-sheet__dot">01</span>
+              <span>Bienvenida e introducción</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=comunicacion">
+              <span class="menu-sheet__dot">02</span>
+              <span>Comunicación con el equipo</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=delegacion">
+              <span class="menu-sheet__dot">03</span>
+              <span>Delegación efectiva</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=feedback">
+              <span class="menu-sheet__dot">04</span>
+              <span>Feedback y conversaciones difíciles</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=prioridades">
+              <span class="menu-sheet__dot">05</span>
+              <span>Prioridades y gestión del tiempo</span>
+            </a></li>
+<li><a href="09-modulo.html?mod=cierre">
+              <span class="menu-sheet__dot">06</span>
+              <span>Cierre y plan de acción</span>
+            </a></li></ul>
+  </div>
+</div>
+<main class="page-main" id="contenido">
+
+<section class="section section--dark" style="padding-bottom:16px">
+  <div class="wrap">
+    <p class="breadcrumb"><a href="07-mis-cursos.html">Mis cursos</a> / Jefes a Punto</p>
+    <h1>Jefes a Punto</h1>
+    <p>Recorre los módulos en el orden que necesites. El administrador marca cada módulo como completado.</p>
+    <p class="meta">Acceso vigente hasta <time datetime="2027-03-15">15 mar 2027</time></p>
+  </div>
+</section>
+<section class="section">
+  <div class="wrap">
+    <div data-if-demo="default|pendientes">
+      
+        <a class="module-row" href="09-modulo.html?mod=bienvenida&amp;demo=completo">
+          <div class="module-row__num">01</div>
+          <div>
+            <h3 class="module-row__title">Bienvenida e introducción</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=comunicacion&amp;demo=completo">
+          <div class="module-row__num">02</div>
+          <div>
+            <h3 class="module-row__title">Comunicación con el equipo</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=delegacion&amp;demo=completo">
+          <div class="module-row__num">03</div>
+          <div>
+            <h3 class="module-row__title">Delegación efectiva</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=feedback&amp;demo=completo">
+          <div class="module-row__num">04</div>
+          <div>
+            <h3 class="module-row__title">Feedback y conversaciones difíciles</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=prioridades&amp;demo=completo">
+          <div class="module-row__num">05</div>
+          <div>
+            <h3 class="module-row__title">Prioridades y gestión del tiempo</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=cierre&amp;demo=completo">
+          <div class="module-row__num">06</div>
+          <div>
+            <h3 class="module-row__title">Cierre y plan de acción</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+      <div style="margin-top:32px">
+        <button class="btn btn--disabled" type="button" aria-disabled="true" disabled>Descargar certificado</button>
+        <p class="meta">Faltan 6 módulos por aprobación del administrador.</p>
+      </div>
+    </div>
+    <div data-if-demo="algunos" hidden>
+      
+        <a class="module-row" href="09-modulo.html?mod=bienvenida&amp;demo=completado">
+          <div class="module-row__num">01</div>
+          <div>
+            <h3 class="module-row__title">Bienvenida e introducción</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=comunicacion&amp;demo=completado">
+          <div class="module-row__num">02</div>
+          <div>
+            <h3 class="module-row__title">Comunicación con el equipo</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=delegacion&amp;demo=completado">
+          <div class="module-row__num">03</div>
+          <div>
+            <h3 class="module-row__title">Delegación efectiva</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=feedback&amp;demo=completo">
+          <div class="module-row__num">04</div>
+          <div>
+            <h3 class="module-row__title">Feedback y conversaciones difíciles</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=prioridades&amp;demo=completo">
+          <div class="module-row__num">05</div>
+          <div>
+            <h3 class="module-row__title">Prioridades y gestión del tiempo</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=cierre&amp;demo=completo">
+          <div class="module-row__num">06</div>
+          <div>
+            <h3 class="module-row__title">Cierre y plan de acción</h3>
+            <div class="module-row__meta"><span class="badge badge--pendiente">Pendiente</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+      <div style="margin-top:32px">
+        <button class="btn btn--disabled" type="button" aria-disabled="true" disabled>Descargar certificado</button>
+        <p class="meta">Faltan 3 módulos por aprobación del administrador.</p>
+      </div>
+    </div>
+    <div data-if-demo="completado" hidden>
+      
+        <a class="module-row" href="09-modulo.html?mod=bienvenida&amp;demo=completado">
+          <div class="module-row__num">01</div>
+          <div>
+            <h3 class="module-row__title">Bienvenida e introducción</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=comunicacion&amp;demo=completado">
+          <div class="module-row__num">02</div>
+          <div>
+            <h3 class="module-row__title">Comunicación con el equipo</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=delegacion&amp;demo=completado">
+          <div class="module-row__num">03</div>
+          <div>
+            <h3 class="module-row__title">Delegación efectiva</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=feedback&amp;demo=completado">
+          <div class="module-row__num">04</div>
+          <div>
+            <h3 class="module-row__title">Feedback y conversaciones difíciles</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=prioridades&amp;demo=completado">
+          <div class="module-row__num">05</div>
+          <div>
+            <h3 class="module-row__title">Prioridades y gestión del tiempo</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+
+        <a class="module-row" href="09-modulo.html?mod=cierre&amp;demo=completado">
+          <div class="module-row__num">06</div>
+          <div>
+            <h3 class="module-row__title">Cierre y plan de acción</h3>
+            <div class="module-row__meta"><span class="badge badge--completado">Completado</span></div>
+          </div>
+          <p class="meta">contenido pendiente del cliente</p>
+          <span class="module-row__action" aria-hidden="true">→</span>
+        </a>
+      <div class="closing-band" style="margin-top:40px;border-radius:18px;padding:40px 24px">
+        <h2>Curso completado</h2>
+        <p style="color:rgba(247,244,238,.8)">Completaste los seis módulos. Descarga tu certificado.</p>
+        <div class="ticket" style="margin-top:24px">
+          <div class="ticket__label">Certificado</div>
+          <div class="ticket__title">Jefes a Punto</div>
+          <div class="ticket__meta">
+            <div>Alumna: María Ejemplo López</div>
+            <div>Curso: Jefes a Punto</div>
+            <div>Emitido: <time datetime="2026-11-08">8 nov 2026</time></div>
+          </div>
+          <div class="ticket__dash"></div>
+          <button class="btn btn--primary" type="button" data-demo-download>Descargar certificado</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h3>Jefes a Punto</h3>
+      <p style="color:rgba(247,244,238,.75)">Curso virtual para quienes dirigen equipos. Acceso por matrícula activada tras confirmar el pago fuera de la app.</p>
+    </div>
+    <div>
+      <h3>Legales</h3>
+      <ul>
+        <li><a href="11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad</a></li>
+        <li><a href="11-legal.html?doc=terminos&amp;ambito=latam">Términos</a></li>
+        <li><a href="11-legal.html?doc=consentimiento&amp;ambito=latam">Consentimiento</a></li>
+        <li><a href="01-home.html#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Idioma</h3>
+      <div class="lang-switch" role="group" aria-label="Idioma de la interfaz">
+        <span aria-current="true">ES</span>
+        <a href="#" title="Demostración: el cromo en inglés usaría la misma jerarquía">EN</a>
+      </div>
+      <p class="meta" style="margin-top:12px;color:rgba(247,244,238,.65)">Ámbitos legales: LATAM · España · Estados Unidos</p>
+    </div>
+  </div>
+</footer>
+</div>
+<aside class="demo-panel" aria-label="Panel de demostración">
+  <div class="demo-panel__label">Panel de demostración — no es parte de la UI del alumno</div>
+  <details open>
+    <summary>Estados del curso</summary>
+    <div class="demo-panel__links">
+      <a href="08-modulos.html?demo=pendientes">Todos pendientes</a>
+<a href="08-modulos.html?demo=algunos">Algunos completados</a>
+<a href="08-modulos.html?demo=completado">Seis completados + ticket</a>
+<a href="12-curso-completado.html">Pantalla 6.12 dedicada</a>
+      <a href="../index.html">← Galería</a>
+    </div>
+  </details>
+</aside>
+<script src="../js/main.js"></script>
+</body>
+</html>

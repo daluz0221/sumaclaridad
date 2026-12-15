@@ -66,11 +66,6 @@ class Enrollment(models.Model):
             self.expiration_date = self.calculate_expiration_date(self.activation_date)
         elif self.active_access and self.activation_date and not self.expiration_date:
             self.expiration_date = self.calculate_expiration_date(self.activation_date)
-        
-        is_new_activation = (
-            self.active_access
-            and self.pk is not None
-        )
 
         previous_active = False
         if self.pk:

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perfil — Jefes a Punto (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/layout.css">
+
+</head>
+<body>
+<div class="page-shell">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="../index.html">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html?demo=sesion">Inicio</a>
+<a href="07-mis-cursos.html">Curso</a>
+<a href="06-perfil.html?demo=vigente" aria-current="page">Mi cuenta</a>
+<a href="03-ingreso.html">Salir</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" data-open="false">
+  <div class="menu-sheet__panel">
+    <div class="menu-sheet__top">
+      <h2>Menú</h2>
+      <button type="button" class="menu-sheet__close" data-close-menu aria-label="Cerrar menú">×</button>
+    </div>
+    
+    <ul class="menu-sheet__list">
+        <li><a href="01-home.html?demo=sesion"><span class="menu-sheet__dot">•</span><span>Inicio</span></a></li>
+        <li><a href="07-mis-cursos.html"><span class="menu-sheet__dot">•</span><span>Curso</span></a></li>
+        <li><a href="06-perfil.html?demo=vigente"><span class="menu-sheet__dot">•</span><span>Mi cuenta</span></a></li>
+        <li><a href="03-ingreso.html"><span class="menu-sheet__dot">•</span><span>Salir</span></a></li>
+        </ul>
+  </div>
+</div>
+<main class="page-main" id="contenido">
+
+<section class="section">
+  <div class="wrap stack-lg">
+    <div class="page-head" style="padding:0">
+      <h1>Mi cuenta</h1>
+      <p>Datos de tu perfil y estado de matrícula.</p>
+    </div>
+
+    <div>
+      <h2>Datos de la cuenta</h2>
+      <dl class="profile-dl">
+        <div><dt>Nombre</dt><dd>María Ejemplo López</dd></div>
+        <div><dt>Email</dt><dd>maria.ejemplo@correo.example</dd></div>
+        <div><dt>Teléfono</dt><dd>+57 310 555 0101</dd></div>
+        <div><dt>Cargo</dt><dd>Jefa de operaciones</dd></div>
+        <div><dt>Empresa</dt><dd>Empresa de ejemplo</dd></div>
+        <div><dt>Profesión</dt><dd>Administración</dd></div>
+        <div><dt>Idioma preferido</dt><dd>Español</dd></div>
+        <div><dt>Fecha de consentimiento</dt><dd><time datetime="2026-09-12">12 sep 2026</time></dd></div>
+      </dl>
+      <form class="form" data-demo-form="idioma" style="margin-top:20px;max-width:480px">
+        <div class="field">
+          <label for="idioma">Cambiar idioma</label>
+          <select id="idioma" name="idioma">
+            <option value="es" selected>Español</option>
+            <option value="en">English</option>
+          </select>
+          <p class="hint">Único dato editable en esta versión de la interfaz (además del flujo de contraseña).</p>
+        </div>
+        <button class="btn btn--secondary" type="submit">Guardar idioma</button>
+        <p class="form-summary form-summary--ok" id="idioma-ok" hidden></p>
+      </form>
+      <p class="meta" style="margin-top:12px"><a href="04a-recuperacion-pedir.html">Cambiar contraseña</a></p>
+    </div>
+
+    <div>
+      <h2>Matrícula</h2>
+      <div data-if-demo="sin-matricula|default">
+        <div class="empty-state">
+          <p><strong>Aún no tienes matrículas.</strong> Cuando el pago se confirme, un administrador activará tu acceso.</p>
+          <p class="meta">No hay botón de pago en esta interfaz.</p>
+        </div>
+      </div>
+      <div data-if-demo="vigente" hidden>
+        <article class="enroll-card">
+          <div class="module-row__meta">
+            <strong>Jefes a Punto</strong>
+            <span class="badge badge--vigente">Vigente</span>
+          </div>
+          <p class="meta">Activación: <time datetime="2026-09-15">15 sep 2026</time> · Caduca: <time datetime="2027-03-15">15 mar 2027</time></p>
+          <a class="btn btn--primary" href="08-modulos.html?demo=algunos">Entrar al curso</a>
+        </article>
+      </div>
+      <div data-if-demo="caducada" hidden>
+        <article class="enroll-card">
+          <div class="module-row__meta">
+            <strong>Jefes a Punto</strong>
+            <span class="badge badge--caducada">Caducada</span>
+          </div>
+          <p class="meta">Activación: <time datetime="2025-08-01">1 ago 2025</time> · Caducó: <time datetime="2026-02-01">1 feb 2026</time></p>
+          <p class="meta">Para renovar, contacta al equipo fuera de la app.</p>
+        </article>
+      </div>
+    </div>
+
+    <div>
+      <h2>Opinión</h2>
+      <a class="btn btn--secondary" href="10-opinion.html">Dejar una opinión</a>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h3>Jefes a Punto</h3>
+      <p style="color:rgba(247,244,238,.75)">Curso virtual para quienes dirigen equipos. Acceso por matrícula activada tras confirmar el pago fuera de la app.</p>
+    </div>
+    <div>
+      <h3>Legales</h3>
+      <ul>
+        <li><a href="11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad</a></li>
+        <li><a href="11-legal.html?doc=terminos&amp;ambito=latam">Términos</a></li>
+        <li><a href="11-legal.html?doc=consentimiento&amp;ambito=latam">Consentimiento</a></li>
+        <li><a href="01-home.html#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Idioma</h3>
+      <div class="lang-switch" role="group" aria-label="Idioma de la interfaz">
+        <span aria-current="true">ES</span>
+        <a href="#" title="Demostración: el cromo en inglés usaría la misma jerarquía">EN</a>
+      </div>
+      <p class="meta" style="margin-top:12px;color:rgba(247,244,238,.65)">Ámbitos legales: LATAM · España · Estados Unidos</p>
+    </div>
+  </div>
+</footer>
+</div>
+<aside class="demo-panel" aria-label="Panel de demostración">
+  <div class="demo-panel__label">Panel de demostración — no es parte de la UI del alumno</div>
+  <details open>
+    <summary>Estados de matrícula</summary>
+    <div class="demo-panel__links">
+      <a href="06-perfil.html?demo=sin-matricula">Sin matrícula</a>
+<a href="06-perfil.html?demo=vigente">Vigente</a>
+<a href="06-perfil.html?demo=caducada">Caducada</a>
+      <a href="../index.html">← Galería</a>
+    </div>
+  </details>
+</aside>
+<script src="../js/main.js"></script>
+</body>
+</html>

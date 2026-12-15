@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recuperar contraseña — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="recuperar" data-nav="login" data-session="anon"
+      data-states="paso1:1 · Pedir correo|paso2:2 · Correo enviado|paso3:3 · Nueva contraseña|paso4:4 · Listo">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main" class="auth">
+  <div class="wrap">
+    <div class="auth__box">
+
+      <div class="flow" aria-hidden="true">
+        <i class="on"></i>
+        <i class="on" data-s="paso2 paso3 paso4"></i><i data-s="paso1"></i>
+        <i class="on" data-s="paso3 paso4"></i><i data-s="paso1 paso2"></i>
+        <i class="on" data-s="paso4"></i><i data-s="paso1 paso2 paso3"></i>
+      </div>
+
+      <!-- 1. Pedir correo -->
+      <section data-s="paso1" aria-labelledby="p1">
+        <div class="auth__head">
+          <h1 class="h1" id="p1" data-en="Recover your password">Recuperar contraseña</h1>
+          <p class="measure" data-en="Enter your email and we will send you a link to create a new password.">Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.</p>
+        </div>
+        <form class="form" data-next="recuperar.html?estado=paso2" novalidate>
+          <div class="field">
+            <label for="email" data-en="Email">Correo electrónico</label>
+            <input class="input" id="email" type="email" autocomplete="email" placeholder="tu@correo.com" required>
+          </div>
+          <button class="btn btn--block" type="submit" data-en="Send link">Enviar enlace</button>
+        </form>
+        <p class="auth__alt"><a href="ingreso.html">← Volver a entrar</a></p>
+      </section>
+
+      <!-- 2. Aviso (no confirma si la cuenta existe) -->
+      <section data-s="paso2" aria-labelledby="p2">
+        <div class="panel-ok">
+          <div class="panel-ok__ico" aria-hidden="true">✉</div>
+          <h1 class="h1" id="p2" style="font-size:44px" data-en="Check your inbox">Revisa tu correo</h1>
+          <p class="measure" data-en="If that email is registered, we have sent you a link to create a new password. It may take a few minutes.">Si ese correo está registrado, te hemos enviado un enlace para crear una contraseña nueva. Puede tardar unos minutos.</p>
+          <a class="btn btn--block" href="ingreso.html" data-en="Back to log in">Volver a entrar</a>
+          <a href="recuperar.html?estado=paso3" class="meta">Maqueta: ir al paso 3 (abrir el enlace del correo)</a>
+        </div>
+      </section>
+
+      <!-- 3. Nueva contraseña -->
+      <section data-s="paso3" aria-labelledby="p3">
+        <div class="auth__head">
+          <h1 class="h1" id="p3" data-en="New password">Nueva contraseña</h1>
+          <p class="measure" data-en="Choose a password with at least 8 characters.">Elige una contraseña de al menos 8 caracteres.</p>
+        </div>
+        <form class="form" data-next="recuperar.html?estado=paso4" novalidate>
+          <div class="field">
+            <label for="np" data-en="New password">Nueva contraseña</label>
+            <input class="input" id="np" type="password" autocomplete="new-password" required>
+            <p class="help">Mínimo 8 caracteres.</p>
+          </div>
+          <div class="field">
+            <label for="np2" data-en="Confirm new password">Confirmar nueva contraseña</label>
+            <input class="input" id="np2" type="password" autocomplete="new-password" required>
+          </div>
+          <button class="btn btn--block" type="submit" data-en="Save password">Guardar contraseña</button>
+        </form>
+      </section>
+
+      <!-- 4. Listo -->
+      <section data-s="paso4" aria-labelledby="p4">
+        <div class="panel-ok">
+          <div class="panel-ok__ico" aria-hidden="true">✓</div>
+          <h1 class="h1" id="p4" style="font-size:44px" data-en="All set">Listo</h1>
+          <p class="measure" data-en="Your password has been changed. You can now log in with it.">Tu contraseña ha cambiado. Ya puedes entrar con ella.</p>
+          <a class="btn btn--block" href="ingreso.html" data-en="Log in">Entrar</a>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

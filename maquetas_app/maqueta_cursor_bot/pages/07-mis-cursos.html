@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis cursos — Jefes a Punto (maqueta)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/tokens.css">
+<link rel="stylesheet" href="../css/base.css">
+<link rel="stylesheet" href="../css/components.css">
+<link rel="stylesheet" href="../css/layout.css">
+
+</head>
+<body>
+<div class="page-shell">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="../index.html">Jefes a Punto</a>
+    <nav class="nav-desktop" aria-label="Principal">
+      <a href="01-home.html?demo=sesion">Inicio</a>
+<a href="07-mis-cursos.html" aria-current="page">Curso</a>
+<a href="06-perfil.html?demo=vigente">Mi cuenta</a>
+<a href="03-ingreso.html">Salir</a>
+    </nav>
+    <button type="button" class="menu-toggle" data-open-menu aria-haspopup="dialog" aria-controls="menu-sheet">Menú</button>
+  </div>
+</header>
+<div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label="Menú" aria-hidden="true" data-open="false">
+  <div class="menu-sheet__panel">
+    <div class="menu-sheet__top">
+      <h2>Menú</h2>
+      <button type="button" class="menu-sheet__close" data-close-menu aria-label="Cerrar menú">×</button>
+    </div>
+    
+    <ul class="menu-sheet__list">
+        <li><a href="01-home.html?demo=sesion"><span class="menu-sheet__dot">•</span><span>Inicio</span></a></li>
+        <li><a href="07-mis-cursos.html"><span class="menu-sheet__dot">•</span><span>Curso</span></a></li>
+        <li><a href="06-perfil.html?demo=vigente"><span class="menu-sheet__dot">•</span><span>Mi cuenta</span></a></li>
+        <li><a href="03-ingreso.html"><span class="menu-sheet__dot">•</span><span>Salir</span></a></li>
+        </ul>
+  </div>
+</div>
+<main class="page-main" id="contenido">
+
+<section class="section">
+  <div class="wrap stack-lg">
+    <div class="page-head" style="padding:0">
+      <h1>Mis cursos</h1>
+      <p>Los módulos se recorren en cualquier orden; el número solo sugiere una secuencia de lectura.</p>
+    </div>
+    <div data-unless-demo="vacio">
+      <article class="course-card">
+        <div class="placeholder-img" style="min-height:140px;border-radius:12px" role="img" aria-label="Imagen pendiente del cliente">imagen pendiente del cliente</div>
+        <h2>Jefes a Punto</h2>
+        <p>Curso virtual para personas que dirigen equipos. Vídeo, texto y PDF por módulo. <span class="pending-note">descripción breve de ejemplo</span></p>
+        <a class="btn btn--primary" href="08-modulos.html?demo=algunos">Ver módulos</a>
+      </article>
+    </div>
+    <div class="empty-state" data-if-demo="vacio" hidden>
+      <p>No hay cursos publicados para tu matrícula.</p>
+      <a href="06-perfil.html?demo=sin-matricula">Ir al perfil</a>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div>
+      <h3>Jefes a Punto</h3>
+      <p style="color:rgba(247,244,238,.75)">Curso virtual para quienes dirigen equipos. Acceso por matrícula activada tras confirmar el pago fuera de la app.</p>
+    </div>
+    <div>
+      <h3>Legales</h3>
+      <ul>
+        <li><a href="11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad</a></li>
+        <li><a href="11-legal.html?doc=terminos&amp;ambito=latam">Términos</a></li>
+        <li><a href="11-legal.html?doc=consentimiento&amp;ambito=latam">Consentimiento</a></li>
+        <li><a href="01-home.html#faq">FAQ</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Idioma</h3>
+      <div class="lang-switch" role="group" aria-label="Idioma de la interfaz">
+        <span aria-current="true">ES</span>
+        <a href="#" title="Demostración: el cromo en inglés usaría la misma jerarquía">EN</a>
+      </div>
+      <p class="meta" style="margin-top:12px;color:rgba(247,244,238,.65)">Ámbitos legales: LATAM · España · Estados Unidos</p>
+    </div>
+  </div>
+</footer>
+</div>
+<aside class="demo-panel" aria-label="Panel de demostración">
+  <div class="demo-panel__label">Panel de demostración — no es parte de la UI del alumno</div>
+  <details open>
+    <summary>Estados</summary>
+    <div class="demo-panel__links">
+      <a href="07-mis-cursos.html">Con curso</a>
+<a href="07-mis-cursos.html?demo=vacio">Vacío</a>
+      <a href="../index.html">← Galería</a>
+    </div>
+  </details>
+</aside>
+<script src="../js/main.js"></script>
+</body>
+</html>

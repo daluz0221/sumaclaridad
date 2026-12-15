@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Módulos — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="modulos" data-nav="course" data-session="user" data-header="dark"
+      data-states="pendientes:Todos pendientes|algunos:Algunos completados|todos:Los seis completados">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main">
+  <section class="band band--dark courseidx torn-b" style="padding-top:8px" aria-labelledby="course-title">
+    <div class="wrap">
+
+      <nav class="crumbs" aria-label="Migas de pan">
+        <ol><li><a href="cursos.html">Mis cursos</a></li><li aria-current="page">Jefes a Punto</li></ol>
+      </nav>
+
+      <div class="pagehead pagehead--dark" style="padding-top:20px">
+        <h1 class="display" id="course-title" style="font-size:clamp(52px,15vw,84px)">Jefes a Punto</h1>
+        <p class="lede" data-en="Six modules to communicate, delegate, give feedback and organize priorities with your team.">Seis módulos para comunicarte, delegar, dar feedback y ordenar prioridades con tu equipo.</p>
+        <div class="statusline">
+          <span class="badge badge--vigente">Vigente</span>
+          <span>Acceso vigente hasta <strong data-en="March 10, 2027">10 de marzo de 2027</strong></span>
+        </div>
+        <div class="progress">
+          <span id="prog-text"></span>
+          <span class="progress__bar" aria-hidden="true"><i id="prog-bar"></i></span>
+        </div>
+      </div>
+
+      <ul class="mlist" id="module-list" aria-label="Módulos del curso"></ul>
+
+      <!-- Certificado: se habilita solo cuando los seis módulos están completados -->
+      <div class="certbox">
+        <div data-s="pendientes algunos">
+          <a class="btn btn--block" role="link" aria-disabled="true" aria-describedby="missing" tabindex="0" style="min-width:260px"><span data-en="Download certificate">Descargar certificado</span></a>
+        </div>
+        <p class="certbox__note" id="missing" data-s="pendientes algunos"></p>
+
+        <div data-s="todos">
+          <a class="btn btn--on-dark btn--block" href="#certificado" style="min-width:260px"><span data-en="Download certificate">Descargar certificado</span></a>
+        </div>
+        <p class="certbox__note" data-s="todos">Los seis módulos están completados. Tu certificado está disponible.</p>
+      </div>
+
+      <p class="meta" style="margin-top:28px;max-width:60ch">El equipo marca cada módulo como completado. Tú no puedes marcarlo desde aquí.</p>
+    </div>
+  </section>
+
+  <!-- 6.12 Curso completado -->
+  <section class="band done" id="certificado" data-s="todos" aria-labelledby="done-title" style="padding-bottom:calc(var(--band-pad) + 20px)">
+    <span class="done__tag">Imagen pendiente del cliente</span>
+    <div class="wrap">
+      <h2 class="display" id="done-title" data-en="Course completed">Curso completado</h2>
+      <div class="ticket">
+        <div class="ticket__top"><span>Certificado de finalización</span><span>N.º JP-0001 (ejemplo)</span></div>
+        <p class="meta" style="margin:0">Se certifica que</p>
+        <p class="ticket__name">Ana Pérez</p>
+        <p class="meta" style="margin:0">ha completado el curso</p>
+        <p class="ticket__course">Jefes a Punto · 6 módulos</p>
+        <p class="meta" style="margin:0">Emitido el <span data-en="November 8, 2026">8 de noviembre de 2026</span></p>
+        <div class="ticket__bars" aria-hidden="true"></div>
+      </div>
+      <a class="btn btn--on-dark" href="#certificado"><span data-en="Download certificate">Descargar certificado</span></a>
+    </div>
+  </section>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/paginas.js"></script>
+</body>
+</html>

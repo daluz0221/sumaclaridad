@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Módulo — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="modulo" data-nav="course" data-session="user"
+      data-states="completo:Recursos completos|sin-recursos:Sin vídeo ni PDF|completado:Módulo completado|staff:Staff · no publicado">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main" class="wrap">
+
+  <nav class="crumbs" aria-label="Migas de pan">
+    <ol><li><a href="cursos.html">Mis cursos</a></li><li><a href="modulos.html">Jefes a Punto</a></li><li aria-current="page"><span data-fill="title"></span></li></ol>
+  </nav>
+
+  <!-- Índice horizontal (solo desktop; en mobile se usa la lámina «Módulos») -->
+  <div class="modidx" id="modidx" style="margin-top:10px"></div>
+
+  <header class="modhead">
+    <div class="modhead__t">
+      <span class="modhead__n" data-fill="n" aria-hidden="true"></span>
+      <div class="modhead__ttl">
+        <h1 class="h1" data-fill="title"></h1>
+        <div class="statusline">
+          <span data-s="completo sin-recursos staff"><span class="badge badge--pendiente">Pendiente</span></span>
+          <span data-s="completado"><span class="badge badge--completado">Completado</span></span>
+          <span data-s="staff"><span class="badge badge--no-publicado">No publicado</span></span>
+          <button type="button" class="btn btn--ghost btn--sm" data-open-sheet="modulos" aria-haspopup="dialog">Módulos</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="mod-body">
+
+    <!-- 1. Introducción -->
+    <section class="mod-sec" aria-labelledby="s-intro">
+      <h2 id="s-intro" data-en="Introduction">Introducción</h2>
+      <p class="mod-intro">Introducción del módulo.</p>
+      <p><span class="pending">Contenido pendiente del cliente</span></p>
+    </section>
+
+    <!-- 2. Vídeo -->
+    <section class="mod-sec" aria-labelledby="s-video">
+      <h2 id="s-video" data-en="Video">Vídeo</h2>
+
+      <div data-s="completo completado staff">
+        <div class="video" role="group" aria-label="Reproductor de vídeo del módulo">
+          <span class="video__tag">Reproductor embebido · sin descarga</span>
+          <button type="button" class="video__play" aria-label="Reproducir vídeo"><svg viewBox="0 0 30 30" fill="currentColor" aria-hidden="true"><path d="M6 3l22 12L6 27z"/></svg></button>
+          <div class="video__bar" aria-hidden="true"><span>0:00</span><span class="video__track"><i></i></span><span>24:30</span></div>
+        </div>
+        <div class="video-cap"><strong>Vídeo del módulo</strong><span class="meta">Controles nativos del reproductor</span></div>
+      </div>
+
+      <p class="mod-empty" data-s="sin-recursos">Este módulo aún no tiene vídeo.</p>
+    </section>
+
+    <!-- 3. Texto de apoyo -->
+    <section class="mod-sec" aria-labelledby="s-texto">
+      <h2 id="s-texto" data-en="Support text">Texto de apoyo</h2>
+      <div class="measure">
+        <p><span class="pending">Contenido pendiente del cliente</span></p>
+        <p>Aquí va el texto de apoyo del módulo: lectura complementaria al vídeo, en columna ancha y con una medida de línea cercana a 65 caracteres para que se lea cómodo en el teléfono.</p>
+        <p>El cuerpo largo real lo redacta el cliente; esta maqueta solo reserva el espacio y la jerarquía.</p>
+      </div>
+    </section>
+
+    <!-- 4. PDF -->
+    <section class="mod-sec" aria-labelledby="s-pdf">
+      <h2 id="s-pdf" data-en="PDF resources">Recursos en PDF</h2>
+
+      <div data-s="completo completado staff">
+        <ul class="pdflist">
+          <li class="pdfrow"><span class="pdfrow__t"><span class="pdfrow__ico" aria-hidden="true">PDF</span><span class="pdfrow__name">Guía del módulo</span></span><a class="btn btn--secondary btn--sm" href="#" aria-label="Descargar Guía del módulo"><span data-en="Download">Descargar</span></a></li>
+          <li class="pdfrow"><span class="pdfrow__t"><span class="pdfrow__ico" aria-hidden="true">PDF</span><span class="pdfrow__name">Plantilla de trabajo</span></span><a class="btn btn--secondary btn--sm" href="#" aria-label="Descargar Plantilla de trabajo"><span data-en="Download">Descargar</span></a></li>
+          <li class="pdfrow"><span class="pdfrow__t"><span class="pdfrow__ico" aria-hidden="true">PDF</span><span class="pdfrow__name">Resumen para imprimir</span></span><a class="btn btn--secondary btn--sm" href="#" aria-label="Descargar Resumen para imprimir"><span data-en="Download">Descargar</span></a></li>
+        </ul>
+        <p class="note" data-en="Your download includes a watermark with your name, your email and the date.">La descarga incluye una marca de agua con tu nombre, tu correo y la fecha.</p>
+      </div>
+
+      <p class="mod-empty" data-s="sin-recursos">Aún no hay PDF para este módulo.</p>
+    </section>
+
+    <!-- 5. Navegación entre módulos -->
+    <nav class="modnav" aria-label="Navegación entre módulos">
+      <a class="btn btn--ghost" id="nav-prev" href="#">← <span data-en="Previous">Anterior</span></a>
+      <button type="button" class="btn" data-open-sheet="modulos" aria-haspopup="dialog" data-en="Modules">Módulos</button>
+      <a class="btn btn--ghost" id="nav-next" href="#"><span data-en="Next">Siguiente</span> →</a>
+    </nav>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/paginas.js"></script>
+</body>
+</html>

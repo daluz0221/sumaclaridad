@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mis cursos — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="cursos" data-nav="course" data-session="user"
+      data-states="con-curso:Con un curso|vacio:Sin cursos">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<main id="main" class="wrap">
+  <div class="pagehead">
+    <h1 class="h1" data-en="My courses">Mis cursos</h1>
+    <p class="lede" data-en="You can go through the modules in any order.">Los módulos se recorren en cualquier orden.</p>
+  </div>
+
+  <div style="padding-bottom:96px">
+    <article class="coursecard" data-s="con-curso">
+      <div class="ph"><span>Imagen pendiente del cliente</span></div>
+      <div class="coursecard__b">
+        <span><span class="badge badge--vigente">Vigente</span></span>
+        <h2 class="h3">Jefes a Punto</h2>
+        <p class="measure" data-en="Six modules to communicate, delegate, give feedback and organize priorities with your team.">Seis módulos para comunicarte, delegar, dar feedback y ordenar prioridades con tu equipo.</p>
+        <p class="meta">Acceso vigente hasta <span data-en="March 10, 2027">10 de marzo de 2027</span></p>
+        <div><a class="btn" href="modulos.html?estado=algunos" aria-label="Ver módulos de Jefes a Punto" data-en="View modules">Ver módulos</a></div>
+      </div>
+    </article>
+
+    <div class="empty" data-s="vacio">
+      <p>No hay cursos publicados para tu matrícula.</p>
+      <p style="margin:12px 0 0"><a href="perfil.html#matricula"><strong>Ir a mi cuenta</strong></a></p>
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

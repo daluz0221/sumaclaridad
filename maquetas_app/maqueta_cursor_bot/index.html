@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galería de revisión — Jefes a Punto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/layout.css">
+<style>
+  .gallery-hero { padding: 48px 0 24px; }
+  .gallery-grid { display: grid; gap: 16px; padding-bottom: 80px; }
+  .gallery-card {
+    background: var(--blanco-roto); border: 1px solid rgba(181,183,169,.55);
+    border-radius: 16px; padding: 20px; display: grid; gap: 10px;
+  }
+  .gallery-card h2 { font-size: 1.4rem; margin: 0; }
+  .gallery-card .states { display: flex; flex-wrap: wrap; gap: 8px; }
+  .gallery-card .states a {
+    font-size: 13px; padding: 8px 12px; border-radius: 999px;
+    background: var(--papel); border: 1px solid var(--silver); text-decoration: none; min-height: 40px;
+    display: inline-flex; align-items: center;
+  }
+  @media (min-width: 768px) { .gallery-grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1280px) { .gallery-grid { grid-template-columns: 1fr 1fr 1fr; } }
+  .frame-hint { font-size: 13px; color: var(--tinta-suave); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="gallery-hero">
+    <p class="meta">Maqueta estática · mobile-first 390×844 · tablet 768×1024 · desktop 1280×800 (max 1120)</p>
+    <h1>Jefes a Punto</h1>
+    <p>Índice de revisión de las 12 pantallas del brief. Cada página incluye un <strong>panel de demostración</strong> (barra oscura con borde dorado) separado de la UI del alumno, con enlaces a todos los estados.</p>
+    <p class="frame-hint">Tipografía display: <strong>Bodoni Moda</strong> (sustituto de Erotique). UI: Poppins. Ver README.md.</p>
+    <p><a class="btn btn--secondary" href="README.md">Leer guía de archivos y estados</a></p>
+  </header>
+
+  <section class="gallery-grid" aria-label="Pantallas">
+    <article class="gallery-card">
+      <p class="meta">6.1</p>
+      <h2>Home pública</h2>
+      <a class="btn btn--primary" href="pages/01-home.html">Abrir</a>
+      <div class="states">
+        <a href="pages/01-home.html?demo=sin-opiniones">Sin opiniones</a>
+        <a href="pages/01-home.html">Con 2 opiniones</a>
+        <a href="pages/01-home.html?demo=sesion">Sesión iniciada</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.2</p>
+      <h2>Registro</h2>
+      <a class="btn btn--primary" href="pages/02-registro.html">Abrir</a>
+      <div class="states">
+        <a href="pages/02-registro.html">Vacío</a>
+        <a href="pages/02-registro.html?demo=error">Errores</a>
+        <a href="pages/06-perfil.html?demo=sin-matricula">Éxito → perfil</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.3</p>
+      <h2>Ingreso</h2>
+      <a class="btn btn--primary" href="pages/03-ingreso.html">Abrir</a>
+      <div class="states">
+        <a href="pages/03-ingreso.html">Vacío</a>
+        <a href="pages/03-ingreso.html?demo=error">Credenciales incorrectas</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.4</p>
+      <h2>Recuperación (4 pasos)</h2>
+      <div class="states">
+        <a href="pages/04a-recuperacion-pedir.html">1. Pedir correo</a>
+        <a href="pages/04b-recuperacion-enviado.html">2. Enviado</a>
+        <a href="pages/04c-recuperacion-nueva.html">3. Nueva</a>
+        <a href="pages/04d-recuperacion-listo.html">4. Listo</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.5</p>
+      <h2>Acceso denegado</h2>
+      <a class="btn btn--primary" href="pages/05-acceso-denegado.html">Abrir</a>
+      <div class="states">
+        <a href="pages/05-acceso-denegado.html">Sin acceso</a>
+        <a href="pages/05-acceso-denegado.html?demo=caducada">Caducado</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.6</p>
+      <h2>Perfil</h2>
+      <a class="btn btn--primary" href="pages/06-perfil.html?demo=sin-matricula">Abrir</a>
+      <div class="states">
+        <a href="pages/06-perfil.html?demo=sin-matricula">Sin matrícula</a>
+        <a href="pages/06-perfil.html?demo=vigente">Vigente</a>
+        <a href="pages/06-perfil.html?demo=caducada">Caducada</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.7</p>
+      <h2>Mis cursos</h2>
+      <a class="btn btn--primary" href="pages/07-mis-cursos.html">Abrir</a>
+      <div class="states">
+        <a href="pages/07-mis-cursos.html">Con curso</a>
+        <a href="pages/07-mis-cursos.html?demo=vacio">Vacío</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.8 / 6.12</p>
+      <h2>Módulos + certificado</h2>
+      <a class="btn btn--primary" href="pages/08-modulos.html?demo=algunos">Abrir</a>
+      <div class="states">
+        <a href="pages/08-modulos.html?demo=pendientes">Todos pendientes</a>
+        <a href="pages/08-modulos.html?demo=algunos">Algunos</a>
+        <a href="pages/08-modulos.html?demo=completado">Completado + ticket</a>
+        <a href="pages/12-curso-completado.html">Cierre 6.12</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.9</p>
+      <h2>Detalle de módulo</h2>
+      <a class="btn btn--primary" href="pages/09-modulo.html?mod=comunicacion">Abrir</a>
+      <div class="states">
+        <a href="pages/09-modulo.html?mod=comunicacion">Completo</a>
+        <a href="pages/09-modulo.html?demo=sin-video">Sin vídeo</a>
+        <a href="pages/09-modulo.html?demo=sin-pdf">Sin PDF</a>
+        <a href="pages/09-modulo.html?demo=completado">Completado</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.10</p>
+      <h2>Opinión</h2>
+      <a class="btn btn--primary" href="pages/10-opinion.html">Abrir</a>
+      <div class="states">
+        <a href="pages/10-opinion.html">No enviada</a>
+        <a href="pages/10-opinion.html?demo=pendiente">En revisión</a>
+        <a href="pages/10-opinion.html?demo=publicada">Publicada</a>
+      </div>
+    </article>
+
+    <article class="gallery-card">
+      <p class="meta">6.11</p>
+      <h2>Legales</h2>
+      <a class="btn btn--primary" href="pages/11-legal.html?doc=privacidad&amp;ambito=latam">Abrir</a>
+      <div class="states">
+        <a href="pages/11-legal.html?doc=privacidad&amp;ambito=latam">Privacidad LATAM</a>
+        <a href="pages/11-legal.html?doc=terminos&amp;ambito=es">Términos ES</a>
+        <a href="pages/11-legal.html?doc=consentimiento&amp;ambito=us">Consentimiento US</a>
+      </div>
+    </article>
+  </section>
+</main>
+</body>
+</html>

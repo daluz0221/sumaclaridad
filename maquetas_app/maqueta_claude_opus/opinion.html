@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dejar una opinión — Jefes a Punto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/paginas.css">
+</head>
+<body data-page="opinion" data-nav="account" data-session="user"
+      data-states="no-enviada:No enviada|pendiente:Pendiente de revisión|publicada:Publicada">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div id="site-header"></div>
+
+<div class="msg msg--ok" role="status" data-s="pendiente"><div class="wrap"><span class="msg__icon" aria-hidden="true">✓</span><span>Gracias. Tu opinión quedó en revisión.</span></div></div>
+
+<main id="main" class="auth">
+  <div class="wrap">
+    <div class="auth__box" style="max-width:640px">
+
+      <nav class="crumbs" aria-label="Migas de pan">
+        <ol><li><a href="perfil.html">Mi cuenta</a></li><li aria-current="page">Opinión</li></ol>
+      </nav>
+
+      <div class="auth__head" style="margin-top:14px">
+        <h1 class="h1" data-en="Your opinion">Tu opinión</h1>
+        <p class="measure" data-en="Tell other people what the course gave you. We publish it on the home page once the team approves it.">Cuéntale a otras personas qué te aportó el curso. La publicamos en la home cuando el equipo la apruebe.</p>
+      </div>
+
+      <!-- Última opinión -->
+      <section class="lastop" data-s="pendiente publicada" aria-labelledby="last-t">
+        <div class="optop">
+          <h2 class="h3" id="last-t" style="font-size:20px;font-family:var(--sans);font-weight:600">Tu última opinión</h2>
+          <span data-s="pendiente"><span class="badge badge--en-revision">En revisión</span></span>
+          <span data-s="publicada"><span class="badge badge--publicada">Publicada</span></span>
+        </div>
+        <p class="lastop__text">“Pasé de acumular tareas a repartirlas con criterio. Los PDF los uso en mis reuniones de equipo.”</p>
+        <p class="meta" data-s="pendiente">Estamos revisándola. No puedes enviar otra hasta que se resuelva.</p>
+        <p class="meta" data-s="publicada">Ya aparece en la home. Si quieres, puedes escribir una nueva más abajo.</p>
+      </section>
+
+      <!-- Formulario: no disponible mientras hay una en revisión -->
+      <form class="form" data-s="no-enviada publicada" data-next="opinion.html?estado=pendiente" novalidate>
+        <div class="field">
+          <label for="op-text"><span data-s="no-enviada">Escribe tu opinión</span><span data-s="publicada">Escribir una nueva opinión</span></label>
+          <textarea class="input" id="op-text" name="op" maxlength="600" aria-describedby="op-help op-count"></textarea>
+          <div class="optop" style="margin:0">
+            <p class="help" id="op-help" style="margin:0">Entre 2 y 4 frases. Usaremos tu nombre y cargo.</p>
+            <p class="counter" id="op-count" aria-live="polite">0 / 600</p>
+          </div>
+        </div>
+        <button class="btn btn--block" type="submit" data-en="Send opinion">Enviar opinión</button>
+      </form>
+
+      <div data-s="pendiente">
+        <button class="btn btn--block" type="button" aria-disabled="true" disabled>Enviar opinión</button>
+        <p class="note">Podrás enviar otra cuando el equipo resuelva esta.</p>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<div id="site-footer"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script src="js/paginas.js"></script>
+</body>
+</html>
