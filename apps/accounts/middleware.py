@@ -1,5 +1,7 @@
-from django.shortcuts import redirect, render
+from django.shortcuts import redirect
 from django.urls import reverse
+
+from apps.enrollment.access import render_access_denied
 
 class EnrollmentMiddleware:
     """
@@ -31,6 +33,6 @@ class EnrollmentMiddleware:
         vigente = user.enrollments.in_effect().exists()
 
         if not vigente:
-            return render(request, 'accounts/access_denied.html', status=403)
+            return render_access_denied(request)
         
         return self.get_response(request)

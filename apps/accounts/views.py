@@ -12,6 +12,7 @@ from django.contrib.auth.views import (
 from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, RedirectView, TemplateView
 from apps.catalog.i18n import get_content_language
+from apps.enrollment.access import access_denied_context
 
 from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
 
@@ -103,6 +104,11 @@ class UserPasswordResetCompleteView(PasswordResetCompleteView):
 
 class AccessDeniedView(TemplateView):
     template_name = 'accounts/access_denied.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(access_denied_context(self.request.user))
+        return context
 
     def get(self, request, *args, **kwargs):
         response = super().get(request, *args, **kwargs)

@@ -12,6 +12,10 @@ class EnrollmentQuerySet(models.QuerySet):
         """Regla única de matrícula vigente: acceso activo y sin caducar."""
         return self.filter(active_access=True, expiration_date__gt=timezone.now())
 
+    def expired(self):
+        """Complemento de in_effect(): acceso activo cuya fecha de caducidad ya pasó."""
+        return self.filter(active_access=True, expiration_date__lte=timezone.now())
+
 
 class Enrollment(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='enrollments')

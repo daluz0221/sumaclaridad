@@ -1,9 +1,37 @@
 {% extends "base.html" %}
-{% block title %}Acceso denegado{% endblock %}
+{% comment %}
+  Pantalla 05 · Acceso denegado (maqueta_sumaclaridad/05-acceso-denegado.html).
+  Contexto (apps/enrollment/access.py): motivo = 'sin-acceso' | 'caducada', caducada_desde.
+  Sin motivo (403 de apps/documents/views.py, certificado no disponible): solo título y botones (hasta la SPEC 06b).
+{% endcomment %}
+{% block title %}Acceso no disponible{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<div class="card">
-  <h1>Acceso denegado</h1>
-  <p>No tienes una matrícula activa y vigente para entrar al curso.</p>
-  <p><a class="btn" href="{% url 'accounts:profile' %}">Volver a Mi cuenta</a></p>
-</div>
+<section class="denied finale on-dark" aria-labelledby="denied-title">
+  <div class="finale__media" aria-hidden="true"></div>
+  <div class="container container--text denied__inner" style="text-align:left">
+    <p class="eyebrow" style="margin:0">Curso · Suma Claridad</p>
+    <h1 id="denied-title" class="display display--l">Acceso no disponible</h1>
+
+    {% if motivo == 'caducada' %}
+      <p class="status-line" style="margin:0">
+        <span class="badge badge--caducada">Caducada</span>
+        <span class="meta">Desde el {{ caducada_desde|date:"j M Y"|lower }}</span>
+      </p>
+      <p class="lead">Tu acceso al curso caducó el {{ caducada_desde|date:"j \d\e F \d\e Y" }}, al cumplirse los seis meses desde la activación.</p>
+    {% elif motivo == 'sin-acceso' %}
+      <p class="status-line" style="margin:0">
+        <span class="badge badge--sin-acceso">Sin acceso</span>
+        <span class="meta">Aún no hay matrícula activa</span>
+      </p>
+      <p class="lead">Tu cuenta todavía no tiene una matrícula activa. Cuando el equipo confirme el pago, un administrador activará tu acceso.</p>
+    {% endif %}
+
+    <div class="btn-row">
+      <a class="btn btn--light" href="{% url 'accounts:profile' %}#matricula">Ir a mi cuenta</a>
+      <a class="btn btn--outline-light" href="{% url 'root' %}">Volver al inicio</a>
+    </div>
+  </div>
+</section>
 {% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="exhibicion" %}{% endblock %}

@@ -1,5 +1,6 @@
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404
 from apps.catalog.models import Course
+from apps.enrollment.access import render_access_denied
 from apps.enrollment.models import Enrollment
 
 class CourseEnrollmentRequiredMixin:
@@ -32,7 +33,7 @@ class CourseEnrollmentRequiredMixin:
         ).first()
 
         if not enrollment:
-            return render(request, "accounts/access_denied.html", status=403)
+            return render_access_denied(request, course=self.course)
 
         self.enrollment = enrollment
         return super().dispatch(request, *args, **kwargs)

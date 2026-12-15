@@ -344,6 +344,15 @@ class EnrollmentInEffectQuerySetTests(TestCase):
         ids = list(Enrollment.objects.in_effect().values_list('id', flat=True))
         self.assertEqual(ids, [vigente.id])
 
+    def test_expired_solo_incluye_activas_caducadas(self):
+        self._enrollment('vigente@test.com', True, self.now + relativedelta(months=1))
+        self._enrollment('inactiva@test.com', False, self.now - relativedelta(days=1))
+        caducada = self._enrollment('caducada@test.com', True, self.now - relativedelta(days=1))
+        self._enrollment('sin-fecha@test.com', True, None)
+
+        ids = list(Enrollment.objects.expired().values_list('id', flat=True))
+        self.assertEqual(ids, [caducada.id])
+
     def test_in_effect_coincide_con_is_in_effect(self):
         self._enrollment('vigente@test.com', True, self.now + relativedelta(months=1))
         self._enrollment('inactiva@test.com', False, self.now + relativedelta(months=1))
@@ -424,3 +433,65 @@ class CertificateLanguageTests(TestCase):
         row.save()
 
         self.assertEqual(Certificate.objects.get(enrollment=enrollment).idioma, 'es')
+
+
+class AccessDeniedMaquetaTests(TestCase):
+    """SPEC 06 · paso 6: acceso denegado con las variantes de la maqueta."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='denegado@test.com',
+            password='Secreta123!',
+            name='Denegado',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.course = Course.objects.create(slug='curso-denegado', titulo_es='Curso')
+        self.client = Client()
+        self.client.login(email='denegado@test.com', password='Secreta123!')
+
+    def test_sin_matricula_muestra_sin_acceso(self):
+        response = self.client.get(reverse('curso:home'))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'badge--sin-acceso', status_code=403)
+        self.assertContains(response, 'Aún no hay matrícula activa', status_code=403)
+        self.assertNotContains(response, 'badge--caducada', status_code=403)
+
+    def test_matricula_sin_activar_tambien_es_sin_acceso(self):
+        Enrollment.objects.create(user=self.user, course=self.course)
+        response = self.client.get(reverse('curso:home'))
+        self.assertContains(response, 'badge--sin-acceso', status_code=403)
+
+    def test_matricula_caducada_muestra_caducada_y_fecha(self):
+        from datetime import datetime
+        enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        expired_on = timezone.make_aware(datetime(2026, 9, 10, 12, 0))
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            active_access=True,
+            activation_date=expired_on - relativedelta(months=6),
+            expiration_date=expired_on,
+        )
+        response = self.client.get(reverse('curso:home'))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'badge--caducada', status_code=403)
+        self.assertContains(response, 'Desde el 10 sep 2026', status_code=403)
+        self.assertContains(response, 'caducó el 10 de septiembre de 2026', status_code=403)
+
+    def test_mixin_por_curso_usa_la_matricula_de_ese_curso(self):
+        from datetime import datetime
+        enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            active_access=True,
+            expiration_date=timezone.make_aware(datetime(2026, 9, 10, 12, 0)),
+        )
+        otro = Course.objects.create(slug='otro-curso', titulo_es='Otro')
+        Enrollment.objects.create(user=self.user, course=otro).activate()
+        response = self.client.get(reverse('curso:module_list', kwargs={'course_slug': self.course.slug}))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'badge--caducada', status_code=403)
+
+    def test_pagina_access_denied_directa_responde_403(self):
+        response = self.client.get(reverse('accounts:access_denied'))
+        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, 'Acceso no disponible', status_code=403)
+        self.assertContains(response, 'badge--sin-acceso', status_code=403)
