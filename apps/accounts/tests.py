@@ -143,3 +143,48 @@ class SoloEspanolUITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'Idioma')
         self.assertNotContains(response, 'English')
+
+
+class RootRedirectTests(TestCase):
+    """SPEC 02 · D6: '/' redirige según la sesión."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='root@test.com',
+            password='Secreta123!',
+            name='Root',
+            phone='3001112233',
+            position='Analista',
+        )
+        self.course = Course.objects.create(slug='curso-root', titulo_es='Curso')
+
+    def test_sin_sesion_va_a_login(self):
+        response = Client().get('/')
+        self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
+
+    def test_con_matricula_vigente_va_al_curso(self):
+        Enrollment.objects.create(user=self.user, course=self.course).activate()
+        client = Client()
+        client.login(email='root@test.com', password='Secreta123!')
+        response = client.get('/')
+        self.assertRedirects(response, reverse('curso:home'), fetch_redirect_response=False)
+
+    def test_con_sesion_sin_matricula_vigente_va_al_perfil(self):
+        Enrollment.objects.create(user=self.user, course=self.course)  # sin activar
+        client = Client()
+        client.login(email='root@test.com', password='Secreta123!')
+        response = client.get('/')
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+
+    def test_staff_va_al_curso(self):
+        User.objects.create_superuser(
+            email='admin-root@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        )
+        client = Client()
+        client.login(email='admin-root@test.com', password='Secreta123!')
+        response = client.get('/')
+        self.assertRedirects(response, reverse('curso:home'), fetch_redirect_response=False)
