@@ -1,0 +1,13 @@
+{% comment %}
+  Resumen de errores de la maqueta (SPEC 06). Visible desde el servidor con 2 o más errores de campo;
+  con 0 o 1 queda oculto y lo reutiliza la validación del navegador (static/js/app.js).
+  Uso: {% include "partials/error_summary.html" with form=form %}
+{% endcomment %}
+{% with items=form.error_items %}
+<div class="alert" data-error-summary tabindex="-1" role="alert"{% if items|length < 2 %} hidden{% endif %}>
+  <p class="alert__title">{% if items|length >= 2 %}Revisa {{ items|length }} campos antes de continuar{% else %}Revisa los campos antes de continuar{% endif %}</p>
+  <ul>
+    {% if items|length >= 2 %}{% for field_id, message in items %}<li><a href="#{{ field_id }}">{{ message }}</a></li>{% endfor %}{% endif %}
+  </ul>
+</div>
+{% endwith %}

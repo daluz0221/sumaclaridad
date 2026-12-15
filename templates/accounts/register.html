@@ -1,11 +1,62 @@
 {% extends "base.html" %}
-{% block title %}Registro{% endblock %}
+{% comment %}Pantalla 02 · Registro (maqueta_sumaclaridad/02-registro.html, estados vacío y error).{% endcomment %}
+{% block title %}Crear cuenta{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<h1>Crear cuenta</h1>
-<form class="auth-form" method="post" novalidate>
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">Registrarme</button>
-</form>
-<p><a href="{% url 'accounts:login' %}">¿Ya tienes cuenta? Entrar</a></p>
+<section class="page-hero on-dark">
+  <div class="container container--narrow">
+    <p class="eyebrow">Suma Claridad</p>
+    <h1 class="display display--m">Crear cuenta</h1>
+    <p class="lead">Regístrate con tus datos. Podrás entrar al curso cuando se active tu matrícula.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<section class="auth">
+  <div class="container container--narrow">
+    <form id="register-form" method="post" novalidate data-validate>
+      {% csrf_token %}
+      {% include "partials/error_summary.html" with form=form %}
+
+      {% include "partials/form_field.html" with field=form.name %}
+      {% include "partials/form_field.html" with field=form.email %}
+
+      {% with prefix=form.phone_prefix number=form.phone_number %}
+      <div class="field{% if prefix.errors or number.errors %} field--error{% endif %}">
+        <label for="{{ number.id_for_label }}">Teléfono</label>
+        <div class="phone">
+          {{ prefix }}
+          {{ number }}
+        </div>
+        <p class="field__help" id="{{ number.auto_id }}_helptext">{{ number.help_text }}</p>
+        {% if prefix.errors %}<p class="field__error" id="{{ prefix.auto_id }}_error">{{ prefix.errors|join:" " }}</p>{% endif %}
+        {% if number.errors %}<p class="field__error" id="{{ number.auto_id }}_error">{{ number.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+
+      {% include "partials/form_field.html" with field=form.position %}
+      {% include "partials/form_field.html" with field=form.company optional=True %}
+      {% include "partials/form_field.html" with field=form.profession optional=True %}
+      {% include "partials/form_field.html" with field=form.password1 toggle=True %}
+      {% include "partials/form_field.html" with field=form.password2 %}
+
+      {% with consent=form.accepted_consent %}
+      <div class="field{% if consent.errors %} field--error{% endif %}">
+        <label class="check" for="{{ consent.id_for_label }}">
+          {{ consent }}
+          <span>Acepto el tratamiento de mis datos según el texto de consentimiento. <span class="optional">(obligatorio)</span>
+            <span class="pending-tag">Texto legal pendiente</span></span>
+        </label>
+        {% if consent.errors %}<p class="field__error" id="{{ consent.auto_id }}_error">{{ consent.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+
+      <div class="form-actions">
+        <button class="btn btn--primary btn--block" type="submit">Registrarme</button>
+      </div>
+      <p class="note note--box">El acceso al curso se activa cuando el equipo confirma el pago. Crear la cuenta no abre los módulos.</p>
+    </form>
+    <p class="auth__foot">¿Ya tienes cuenta? <a href="{% url 'accounts:login' %}">Entrar</a></p>
+  </div>
+</section>
 {% endblock %}

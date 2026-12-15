@@ -150,6 +150,7 @@ Cada paso deja la app funcional y los tests en verde.
    - Partials `templates/partials/form_field.html` (label, "(opcional)", ayuda, error con `aria-invalid` y `aria-describedby`) y `templates/partials/error_summary.html` (visible con 2 o más errores).
    - `RegisterForm`: etiquetas y ayudas de la maqueta, `phone_prefix` + `phone_number`, consentimiento sin enlace con "texto legal pendiente".
    - Cambiar `User.phone` a 30 caracteres y crear la migración `0003`.
+   - Ajuste durante la implementación: crear `apps/enrollment/migrations/0003_alter_modulecompletion_options.py`. Es la migración pendiente de la Semana 4 (`verbose_name` de `ModuleCompletion`); sin ella `makemigrations --check` falla. No cambia el esquema.
    - `templates/accounts/register.html` con la estructura de la pantalla 02 (cabecera oscura, `page-hero`, `tear`, nota final y enlace "¿Ya tienes cuenta? Entrar").
    - Tras registrarse: login automático, redirección al perfil y mensaje "Cuenta creada correctamente".
    - Tests nuevos:
@@ -248,6 +249,7 @@ Cada paso deja la app funcional y los tests en verde.
 - **Sí:** consentimiento sin enlace y con "texto legal pendiente" hasta la SPEC 05, como indica el brief de diseño.
 - **Sí:** tras registrarse, perfil + mensaje "Cuenta creada correctamente" (flujo actual). El panel de éxito de la maqueta se descarta.
 - **Sí:** sin secciones que dependan de backend inexistente: "Tu opinión", enlaces legales, FAQ, ámbito legal.
+- **Sí:** incluir aquí la migración pendiente de `enrollment` (`verbose_name` de `ModuleCompletion`, Semana 4). Es de una línea, no toca el esquema y permite cumplir `makemigrations --check`. Se decidió en el paso 3.
 - **Sí:** las pantallas del curso heredan la base nueva y cargan `app.css` hasta la SPEC 06b, para no romperlas.
 - **Sí:** acceso denegado con dos variantes (sin acceso / caducada), calculadas en `apps/enrollment/access.py`.
 - **Sí:** una matrícula sin activar se muestra como "Pendiente de activación" con la insignia `badge--sin-acceso`. La maqueta no tiene ese estado y es el más cercano.

@@ -41,7 +41,8 @@ class UserModelTests(TestCase):
         payload = {
             'email': 'nuevo@test.com',
             'name': 'Nuevo',
-            'phone': '3001112233',
+            'phone_prefix': '+57',
+            'phone_number': '3001112233',
             'position': 'Analista',
             'company': '',
             'profession': '',
@@ -59,7 +60,8 @@ class UserModelTests(TestCase):
         payload = {
             'email': 'ok@test.com',
             'name': 'Ok User',
-            'phone': '3001112233',
+            'phone_prefix': '+57',
+            'phone_number': '3001112233',
             'position': 'Analista',
             'company': 'ACME',
             'profession': '',
@@ -118,7 +120,8 @@ class SoloEspanolUITests(TestCase):
         payload = {
             'email': 'es@test.com',
             'name': 'Usuario',
-            'phone': '3001112233',
+            'phone_prefix': '+57',
+            'phone_number': '3001112233',
             'position': 'Analista',
             'prefer_language': 'en',  # campo ya no existe en el form: se ignora
             'password1': 'Secreta123!',
@@ -285,3 +288,78 @@ class SiteChromeTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'css/app.css')
         self.assertContains(response, 'css/styles.css')
+
+
+class RegisterMaquetaTests(TestCase):
+    """SPEC 06 · paso 3: registro con el marcado de la maqueta."""
+
+    def _payload(self, **overrides):
+        data = {
+            'name': 'Ana María Torres',
+            'email': 'ana@empresa.com',
+            'phone_prefix': '+57',
+            'phone_number': '300 123 4567',
+            'position': 'Jefa de operaciones',
+            'company': '',
+            'profession': '',
+            'password1': 'Claridad2026!',
+            'password2': 'Claridad2026!',
+            'accepted_consent': True,
+        }
+        data.update(overrides)
+        return data
+
+    def _register(self, **overrides):
+        return Client().post(reverse('accounts:register'), self._payload(**overrides))
+
+    def test_compone_indicativo_y_numero(self):
+        self._register()
+        self.assertEqual(User.objects.get(email='ana@empresa.com').phone, '+57 300 123 4567')
+
+    def test_puerto_rico_guarda_mas_uno(self):
+        self._register(phone_prefix='+1-pr', phone_number='787 555 0101')
+        self.assertEqual(User.objects.get(email='ana@empresa.com').phone, '+1 787 555 0101')
+
+    def test_otro_pais_guarda_el_numero_tal_cual(self):
+        self._register(phone_prefix='otro', phone_number='+44 7700 900123')
+        self.assertEqual(User.objects.get(email='ana@empresa.com').phone, '+44 7700 900123')
+
+    def test_sin_indicativo_marca_error_en_el_campo(self):
+        response = self._register(phone_prefix='')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('phone_prefix', response.context['form'].errors)
+        self.assertContains(response, 'id="id_phone_prefix_error"')
+        self.assertFalse(User.objects.filter(email='ana@empresa.com').exists())
+
+    def test_email_repetido_muestra_field_error(self):
+        self._register()
+        response = self._register()
+        self.assertContains(response, 'field--error')
+        self.assertContains(response, 'Este email ya tiene una cuenta')
+        self.assertContains(response, 'aria-invalid="true"')
+
+    def test_dos_errores_muestran_el_resumen(self):
+        response = self._register(email='', accepted_consent='')
+        html = response.content.decode()
+        self.assertIn('Revisa 2 campos antes de continuar', html)
+        self.assertIn('href="#id_email"', html)
+
+    def test_un_error_no_muestra_el_resumen(self):
+        response = self._register(accepted_consent='')
+        self.assertContains(response, 'data-error-summary tabindex="-1" role="alert" hidden')
+
+    def test_exito_lleva_al_perfil_con_mensaje(self):
+        client = Client()
+        response = client.post(reverse('accounts:register'), self._payload(), follow=True)
+        self.assertEqual(response.resolver_match.url_name, 'profile')
+        self.assertContains(response, 'Cuenta creada correctamente.')
+        self.assertContains(response, 'sysmsg--success')
+
+    def test_estructura_de_la_maqueta_sin_idioma(self):
+        response = Client().get(reverse('accounts:register'))
+        for fragment in ['page-hero on-dark', 'site-header--dark', 'class="phone"',
+                         'Texto legal pendiente', 'note note--box', 'data-validate']:
+            with self.subTest(fragment=fragment):
+                self.assertContains(response, fragment)
+        self.assertNotContains(response, 'Idioma preferido')
+        self.assertNotContains(response, 'English')
