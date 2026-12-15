@@ -15,11 +15,6 @@ class RegisterForm(UserCreationForm):
     position = forms.CharField(label='Cargo', max_length=255)
     company = forms.CharField(label='Empresa', max_length=255, required=False)
     profession = forms.CharField(label='Profesión', max_length=255, required=False)
-    prefer_language = forms.ChoiceField(
-        label='Idioma preferido',
-        choices=User.Idioma.choices,
-        initial=User.Idioma.ES,
-    )
     accepted_consent = forms.BooleanField(
         label='Acepto el tratamiento de datos personales',
         required=True,
@@ -30,7 +25,7 @@ class RegisterForm(UserCreationForm):
 
     class Meta:
         model = User
-        fields = ['email', 'name', 'phone', 'position', 'company', 'profession', 'prefer_language', 'accepted_consent']
+        fields = ['email', 'name', 'phone', 'position', 'company', 'profession', 'accepted_consent']
 
     def save(self, commit=True):
         user = super().save(commit=False)

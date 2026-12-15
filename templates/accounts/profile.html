@@ -7,7 +7,6 @@
     <li><strong>Nombre:</strong> {{ user.name }}</li>
     <li><strong>Email:</strong> {{ user.email }}</li>
     <li><strong>Rol:</strong> {{ user.get_role_display }}</li>
-    <li><strong>Idioma:</strong> {{ user.get_prefer_language_display }}</li>
     <li><strong>Consentimiento:</strong> {{ user.accepted_consent }} ({{ user.consent_date }})</li>
   </ul>
 </div>

@@ -45,7 +45,6 @@ class UserModelTests(TestCase):
             'position': 'Analista',
             'company': '',
             'profession': '',
-            'prefer_language': 'es',
             'password1': 'Secreta123!',
             'password2': 'Secreta123!',
             # sin accepted_consent
@@ -64,7 +63,6 @@ class UserModelTests(TestCase):
             'position': 'Analista',
             'company': 'ACME',
             'profession': '',
-            'prefer_language': 'es',
             'password1': 'Secreta123!',
             'password2': 'Secreta123!',
             'accepted_consent': True,
@@ -106,3 +104,42 @@ class UserModelTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Vigente')
         self.assertContains(response, 'Jefes a Punto')
+
+class SoloEspanolUITests(TestCase):
+    """SPEC 02 · D5: la interfaz del alumno no muestra el inglés."""
+
+    def test_registro_no_muestra_selector_de_idioma(self):
+        response = Client().get(reverse('accounts:register'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'prefer_language')
+        self.assertNotContains(response, 'English')
+
+    def test_registro_ignora_idioma_enviado_y_guarda_espanol(self):
+        payload = {
+            'email': 'es@test.com',
+            'name': 'Usuario',
+            'phone': '3001112233',
+            'position': 'Analista',
+            'prefer_language': 'en',  # campo ya no existe en el form: se ignora
+            'password1': 'Secreta123!',
+            'password2': 'Secreta123!',
+            'accepted_consent': True,
+        }
+        response = Client().post(reverse('accounts:register'), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(User.objects.get(email='es@test.com').prefer_language, 'es')
+
+    def test_perfil_no_muestra_idioma(self):
+        User.objects.create_user(
+            email='perfil@test.com',
+            password='Secreta123!',
+            name='Perfil',
+            phone='3001112233',
+            position='Analista',
+        )
+        client = Client()
+        client.login(email='perfil@test.com', password='Secreta123!')
+        response = client.get(reverse('accounts:profile'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Idioma')
+        self.assertNotContains(response, 'English')
