@@ -351,3 +351,48 @@ class EnrollmentInEffectQuerySetTests(TestCase):
         en_queryset = set(Enrollment.objects.in_effect().values_list('id', flat=True))
         por_instancia = {e.id for e in Enrollment.objects.all() if e.is_in_effect()}
         self.assertEqual(en_queryset, por_instancia)
+
+
+class ModuleCreatedSignalTests(TestCase):
+    """SPEC 02 · D4: el signal post_save de Module crea los avances."""
+
+    def setUp(self):
+        self.course = Course.objects.create(slug='curso-signal', titulo_es='Curso')
+        self.user = User.objects.create_user(
+            email='signal@test.com',
+            password='Secreta123!',
+            name='Alumno',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+
+    def test_crear_modulo_crea_un_avance_pendiente(self):
+        module = Module.objects.create(course=self.course, slug='nuevo', titulo_es='Nuevo')
+        rows = ModuleCompletion.objects.filter(enrollment=self.enrollment, module=module)
+        self.assertEqual(rows.count(), 1)
+        self.assertEqual(rows.get().estado, ModuleCompletion.Estado.PENDIENTE)
+
+    def test_editar_modulo_no_duplica_avances(self):
+        module = Module.objects.create(course=self.course, slug='nuevo', titulo_es='Nuevo')
+        module.titulo_es = 'Nuevo editado'
+        module.save()
+        self.assertEqual(
+            ModuleCompletion.objects.filter(enrollment=self.enrollment, module=module).count(),
+            1,
+        )
+
+    def test_matricula_no_vigente_no_recibe_avance(self):
+        otro = User.objects.create_user(
+            email='inactivo@test.com',
+            password='Secreta123!',
+            name='Inactivo',
+            phone='3001234567',
+            position='Jefe',
+        )
+        inactiva = Enrollment.objects.create(user=otro, course=self.course)
+        module = Module.objects.create(course=self.course, slug='nuevo', titulo_es='Nuevo')
+        self.assertFalse(
+            ModuleCompletion.objects.filter(enrollment=inactiva, module=module).exists()
+        )
