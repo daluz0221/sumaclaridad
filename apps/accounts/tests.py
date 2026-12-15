@@ -188,3 +188,35 @@ class RootRedirectTests(TestCase):
         client.login(email='admin-root@test.com', password='Secreta123!')
         response = client.get('/')
         self.assertRedirects(response, reverse('curso:home'), fetch_redirect_response=False)
+
+
+class MaquetaStaticAssetsTests(TestCase):
+    """SPEC 06 · paso 1: CSS y fuentes de la maqueta disponibles como estáticos."""
+
+    FONT_FILES = [
+        'bodoni-moda-normal-latin.woff2',
+        'bodoni-moda-normal-latin-ext.woff2',
+        'bodoni-moda-italic-latin.woff2',
+        'bodoni-moda-italic-latin-ext.woff2',
+        'poppins-400-latin.woff2',
+        'poppins-400-latin-ext.woff2',
+        'poppins-600-latin.woff2',
+        'poppins-600-latin-ext.woff2',
+    ]
+
+    def test_css_de_la_maqueta_y_fuentes_se_encuentran(self):
+        from django.contrib.staticfiles import finders
+        for path in ['css/styles.css', 'css/fonts.css'] + [f'fonts/{f}' for f in self.FONT_FILES]:
+            with self.subTest(path=path):
+                self.assertIsNotNone(finders.find(path))
+
+    def test_fonts_css_solo_referencia_archivos_locales(self):
+        import re
+        from django.contrib.staticfiles import finders
+        css = open(finders.find('css/fonts.css'), encoding='utf-8').read()
+        urls = re.findall(r'url\(([^)]+)\)', css)
+        self.assertTrue(urls)
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertTrue(url.startswith('../fonts/'))
+                self.assertIsNotNone(finders.find(url.replace('../', '')))
