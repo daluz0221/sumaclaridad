@@ -33,6 +33,15 @@ class CourseAdmin(admin.ModelAdmin):
     list_filter = ('is_published',)
     search_fields = ('titulo_es', 'titulo_en', 'slug')
     prepopulated_fields = {'slug': ('titulo_es',)}
+    fields = (
+        'slug',
+        'titulo_es',
+        'titulo_en',
+        'descripcion_es',
+        'descripcion_en',
+        'image',
+        'is_published',
+    )
     inlines = [ModuleInline]
 
 

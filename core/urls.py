@@ -18,10 +18,12 @@ from django.contrib import admin
 from django.urls import path, include
 
 from apps.accounts.views import RootRedirectView
+from core.media import serve_public_media
 
 urlpatterns = [
     path('', RootRedirectView.as_view(), name='root'),
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('curso/', include('apps.enrollment.urls')),
+    path('media/public/<path:path>', serve_public_media, name='public_media'),
 ]

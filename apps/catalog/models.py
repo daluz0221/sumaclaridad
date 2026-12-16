@@ -25,6 +25,11 @@ class Course(TranslatableMixin, models.Model):
         default=True,
         help_text='Si está desmarcado, el alumno no lo ve en /curso/.',
     )
+    image = models.ImageField(
+        upload_to='public/courses/',
+        blank=True,
+        help_text='Imagen de la tarjeta del curso y de la portada de curso completado.',
+    )
 
     class Meta:
         ordering = ['titulo_es']

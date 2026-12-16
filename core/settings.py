@@ -208,6 +208,10 @@ AWS_S3_SIGNED_URL_TTL = int(os.getenv('AWS_S3_SIGNED_URL_TTL', '120'))
 MEDIA_ROOT = BASE_DIR / 'media'
 PRIVATE_STORAGE_ROOT = MEDIA_ROOT / 'private'
 
+# Imágenes públicas (Course.image) en media/public/. Solo se sirven con DEBUG=True
+# (core/media.py); en producción irán a S3 (pendientes para afinar, punto 6).
+MEDIA_URL = '/media/'
+
 if not DEBUG and not AWS_S3_BUCKET:
     raise ImproperlyConfigured(
         'AWS_S3_BUCKET es obligatorio con DEBUG=False: el almacenamiento local '

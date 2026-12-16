@@ -91,3 +91,60 @@ class ContentLanguageTests(TestCase):
         user = self._user('es')
         user.prefer_language = 'fr'
         self.assertEqual(get_content_language(user), 'es')
+
+
+def _png_bytes():
+    from io import BytesIO
+
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new('RGB', (4, 4), (138, 142, 115)).save(buffer, format='PNG')
+    return buffer.getvalue()
+
+
+class CourseImageTests(TestCase):
+    def setUp(self):
+        import tempfile
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        override = override_settings(MEDIA_ROOT=self._tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def _course_with_image(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        course = Course.objects.create(slug='con-imagen', titulo_es='Con imagen')
+        course.image = SimpleUploadedFile('portada.png', _png_bytes(), content_type='image/png')
+        course.save()
+        return course
+
+    def test_imagen_se_guarda_bajo_public_courses(self):
+        course = self._course_with_image()
+        self.assertTrue(course.image.name.startswith('public/courses/'))
+        self.assertTrue(course.image.url.startswith('/media/public/courses/'))
+
+    def test_imagen_publica_se_sirve_con_debug(self):
+        course = self._course_with_image()
+        with override_settings(DEBUG=True):
+            response = self.client.get(course.image.url)
+        response.close()  # FileResponse deja el archivo abierto (Windows no lo borra)
+        self.assertEqual(response.status_code, 200)
+
+    def test_imagen_publica_no_se_sirve_sin_debug(self):
+        course = self._course_with_image()
+        with override_settings(DEBUG=False):
+            response = self.client.get(course.image.url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_media_private_no_tiene_url(self):
+        import os
+
+        os.makedirs(os.path.join(self._tmp.name, 'private'), exist_ok=True)
+        with open(os.path.join(self._tmp.name, 'private', 'secreto.pdf'), 'wb') as f:
+            f.write(b'%PDF-1.4')
+        with override_settings(DEBUG=True):
+            response = self.client.get('/media/private/secreto.pdf')
+        self.assertEqual(response.status_code, 404)
