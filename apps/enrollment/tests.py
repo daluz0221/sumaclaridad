@@ -747,3 +747,99 @@ class ModulosMaquetaTests(TestCase):
         )
         self.client.force_login(staff)
         self.assertContains(self.client.get(self.url), 'badge--no-publicado', count=1)
+
+
+class DetalleModuloMaquetaTests(TestCase):
+    """SPEC 06b, paso 6: pantalla 09 Detalle de módulo (estructura y contenido)."""
+
+    def setUp(self):
+        from apps.catalog.models import Resource
+
+        self.user = User.objects.create_user(
+            email='det@test.com', password='Secreta123!', name='Ana Torres',
+            phone='3001112233', position='Jefa',
+        )
+        self.course = Course.objects.create(slug='curso', titulo_es='Suma Claridad')
+        self.mods = [
+            Module.objects.create(
+                course=self.course, slug=f'm{n}', order=n, titulo_es=f'Módulo {n}',
+                intro_es=f'Intro del módulo {n}',
+            )
+            for n in range(1, 4)
+        ]
+        Resource.objects.create(
+            module=self.mods[1], tipo=Resource.Tipo.TEXTO, order=1,
+            titulo_es='Ideas clave', texto_es='Primer párrafo.\n\nSegundo párrafo.',
+        )
+        Resource.objects.create(
+            module=self.mods[1], tipo=Resource.Tipo.TEXTO, order=2,
+            titulo_es='Preguntas', texto_es='¿Qué delegas?',
+        )
+        Resource.objects.create(
+            module=self.mods[1], tipo=Resource.Tipo.PDF, order=3,
+            titulo_es='Guía', pdf_ref='pending://guia',
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        self.client.login(email='det@test.com', password='Secreta123!')
+
+    def _get(self, module):
+        return self.client.get(reverse(
+            'curso:module_detail',
+            kwargs={'course_slug': 'curso', 'module_slug': module.slug},
+        ))
+
+    def test_aprobado_muestra_aviso_y_completado(self):
+        ModuleCompletion.objects.filter(
+            enrollment=self.enrollment, module=self.mods[1],
+        ).update(estado=ModuleCompletion.Estado.APROBADO)
+        response = self._get(self.mods[1])
+        self.assertContains(response, 'El equipo marcó este módulo como completado.')
+        self.assertContains(response, 'badge--completado')
+        self.assertNotContains(response, 'no tienes que hacer nada aquí')
+
+    def test_pendiente_muestra_insignia_y_nota_del_alumno(self):
+        response = self._get(self.mods[1])
+        self.assertContains(response, 'badge--pendiente')
+        self.assertContains(response, 'no tienes que hacer nada aquí')
+        self.assertNotContains(response, 'El equipo marcó este módulo como completado.')
+        self.assertContains(response, '<title>02 · Módulo 2 · Suma Claridad</title>', html=False)
+        self.assertNotContains(response, 'css/app.css')
+
+    def test_varios_textos_en_un_solo_prose_con_h3(self):
+        html = self._get(self.mods[1]).content.decode()
+        self.assertEqual(html.count('class="prose"'), 1)
+        prose = html.split('class="prose"', 1)[1].split('</div>', 1)[0]
+        self.assertIn('<h3>Ideas clave</h3>', prose)
+        self.assertIn('<h3>Preguntas</h3>', prose)
+        self.assertIn('<p>Primer párrafo.</p>', prose)
+        self.assertIn('<p>Segundo párrafo.</p>', prose)
+
+    def test_pdf_sin_configurar_y_modulo_sin_video(self):
+        response = self._get(self.mods[1])
+        self.assertContains(response, 'Aún no disponible')
+        self.assertNotContains(response, '>Descargar</a>', html=False)
+        self.assertContains(response, 'Este módulo todavía no tiene vídeo.')
+
+    def test_modulo_sin_recursos_muestra_estados_vacios(self):
+        response = self._get(self.mods[0])
+        self.assertContains(response, 'Este módulo todavía no tiene vídeo.')
+        self.assertContains(response, 'Este módulo todavía no tiene documentos PDF.')
+
+    def test_primer_modulo_no_tiene_anterior(self):
+        response = self._get(self.mods[0])
+        self.assertNotContains(response, '← Anterior')
+        self.assertContains(response, 'Siguiente →')
+        ultimo = self._get(self.mods[2])
+        self.assertContains(ultimo, '← Anterior')
+        self.assertNotContains(ultimo, 'Siguiente →')
+
+    def test_hoja_con_todos_los_modulos_y_el_actual_marcado(self):
+        html = self._get(self.mods[1]).content.decode()
+        hoja = html.split('id="modules-sheet"', 1)[1]
+        self.assertEqual(hoja.count('class="sheet-mod"'), 3)
+        self.assertEqual(hoja.count('aria-current="page"'), 1)
+        actual = hoja.split('aria-current="page"', 1)[1].split('</a>', 1)[0]
+        self.assertIn('Estás aquí', actual)
+        self.assertIn('Módulo 2', actual)
+        self.assertIn('data-sheet-open="modules-sheet"', html)

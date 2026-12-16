@@ -1,79 +1,142 @@
 {% extends "base.html" %}
-{% load static %}
-{# CSS heredado hasta la SPEC 06b #}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
-{% block title %}{{ module_titulo }}{% endblock %}
+{% comment %}
+  Pantalla 09 · Detalle de módulo (maqueta_sumaclaridad/09-modulo.html).
+  Contexto (ModuleDetailView): num, completado, no_publicado, module_intro, video_item,
+  texto_items, pdf_items, prev_item, next_item, sheet_items, course_titulo.
+{% endcomment %}
+{% block title %}{{ num }} · {{ module_titulo }}{% endblock %}
 {% block content %}
-<p class="crumb">
-  <a href="{% url 'curso:module_list' course.slug %}">← {{ course_titulo }}</a>
-</p>
-<h1>{{ module_titulo }}</h1>
+{% if completado %}
+  <div class="sysmsg sysmsg--success" role="status">
+    <div class="container sysmsg__inner">
+      <span class="sysmsg__icon" aria-hidden="true">✓</span>
+      <p class="sysmsg__text">El equipo marcó este módulo como completado.</p>
+    </div>
+  </div>
+{% endif %}
 
-<section class="card stack">
-  <h2>Introducción</h2>
-  {% if module_intro %}
-    <p>{{ module_intro|linebreaksbr }}</p>
-  {% else %}
-    <p class="muted">Sin introducción todavía.</p>
-  {% endif %}
-</section>
+<div class="container">
+  <header class="mod-head">
+    <span class="mod-head__num" aria-hidden="true">{{ num }}</span>
+    <h1 class="display display--m"><span class="sr-only">Módulo {{ num }}: </span>{{ module_titulo }}</h1>
+    <div class="mod-head__badges">
+      {% if completado %}<span class="badge badge--completado">Completado</span>{% else %}<span class="badge badge--pendiente">Pendiente</span>{% endif %}
+      {% if no_publicado %}<span class="badge badge--no-publicado">No publicado</span>{% endif %}
+    </div>
+    {% if no_publicado %}
+      <p class="meta">Vista de staff: este módulo aún no es visible para los alumnos.</p>
+    {% elif not completado %}
+      <p class="meta">El equipo del curso marca el módulo como completado; no tienes que hacer nada aquí.</p>
+    {% endif %}
+  </header>
 
-<section>
-  <h2>Vídeos</h2>
-  {% for item in video_items %}
-    <article class="card">
-      <h3>{{ item.titulo }}</h3>
-      {% if item.embed_url %}
-        <div class="video-embed">
+  <section class="mod-section" aria-labelledby="intro-title">
+    <h2 id="intro-title" class="mod-section__title">Introducción</h2>
+    {% if module_intro %}
+      <p class="lead">{{ module_intro|linebreaksbr }}</p>
+    {% else %}
+      <p class="mod-empty">Este módulo todavía no tiene introducción.</p>
+    {% endif %}
+  </section>
+
+  <section class="mod-section" aria-labelledby="video-title">
+    <h2 id="video-title" class="mod-section__title">Vídeo</h2>
+    {% if video_item and video_item.embed_url %}
+      <figure class="video">
+        <div class="video__frame">
           <iframe
-            src="{{ item.embed_url }}"
-            title="{{ item.titulo }}"
+            src="{{ video_item.embed_url }}"
+            title="{{ video_item.titulo }}"
             loading="lazy"
             referrerpolicy="strict-origin-when-cross-origin"
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowfullscreen>
-          </iframe>
+            allowfullscreen
+            style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+        </div>
+        <figcaption class="video__caption">
+          <p class="video__title">{{ video_item.titulo }} · Vídeo del módulo</p>
+          <p class="meta" style="margin:0">Solo reproducción en línea</p>
+        </figcaption>
+      </figure>
+    {% else %}
+      <p class="mod-empty">Este módulo todavía no tiene vídeo.</p>
+    {% endif %}
+  </section>
+
+  <div class="mod-body">
+    <section class="mod-section mod-section--text" aria-labelledby="text-title">
+      <h2 id="text-title" class="mod-section__title">Texto de apoyo</h2>
+      {% if texto_items %}
+        <div class="prose">
+          {% for item in texto_items %}
+            <h3>{{ item.titulo }}</h3>
+            {% if item.texto %}{{ item.texto|linebreaks }}{% endif %}
+          {% endfor %}
         </div>
       {% else %}
-        <div class="placeholder">Vídeo aún no configurado (falta id de Bunny).</div>
+        <p class="mod-empty">Este módulo todavía no tiene texto de apoyo.</p>
       {% endif %}
-    </article>
-  {% empty %}
-    <p class="empty">No hay vídeos en este módulo.</p>
-  {% endfor %}
-</section>
+    </section>
 
-<section>
-  <h2>Texto</h2>
-  {% for item in texto_items %}
-    <article class="card">
-      <h3>{{ item.titulo }}</h3>
-      {% if item.texto %}
-        <p>{{ item.texto|linebreaksbr }}</p>
-      {% endif %}
-    </article>
-  {% empty %}
-    <p class="empty">No hay texto adicional.</p>
-  {% endfor %}
-</section>
-
-<section>
-  <h2>PDFs</h2>
-  {% for item in pdf_items %}
-    <article class="card">
-      <h3>{{ item.titulo }}</h3>
-      {% if item.descargable %}
-        <p>
-          <a class="btn" href="{% url 'curso:pdf_download' course.slug module.slug item.resource.id %}">
-            Descargar
-          </a>
-        </p>
+    <section class="mod-section mod-section--pdf" aria-labelledby="pdf-title">
+      <h2 id="pdf-title" class="mod-section__title">Documentos <small>PDF</small></h2>
+      {% if pdf_items %}
+        <ul class="pdf-list">
+          {% for item in pdf_items %}
+            <li class="pdf-row">
+              <span class="pdf-row__icon" aria-hidden="true">PDF</span>
+              <div class="pdf-row__info">
+                <p class="pdf-row__title">{{ item.titulo }}</p>
+                {% if not item.descargable %}<p class="meta">Aún no disponible</p>{% endif %}
+              </div>
+              {% if item.descargable %}
+                <a class="btn btn--outline btn--sm" href="{% url 'curso:pdf_download' course.slug module.slug item.resource.id %}" aria-label="Descargar {{ item.titulo }}, PDF">Descargar</a>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="note">La descarga incluye una marca de agua con tu nombre, tu correo y la fecha.</p>
       {% else %}
-        <p class="muted">PDF aún no configurado (falta key de S3).</p>
+        <p class="mod-empty">Este módulo todavía no tiene documentos PDF.</p>
       {% endif %}
-    </article>
-  {% empty %}
-    <p class="empty">No hay PDFs en este módulo.</p>
-  {% endfor %}
-</section>
+    </section>
+  </div>
+
+  <nav class="pager" aria-label="Otros módulos">
+    {% if prev_item %}
+      <a class="pager__link" href="{% url 'curso:module_detail' course.slug prev_item.module.slug %}">
+        <span class="pager__dir">← Anterior</span>
+        <span class="pager__title">{{ prev_item.num }} · {{ prev_item.titulo }}</span>
+      </a>
+    {% endif %}
+    {% if next_item %}
+      <a class="pager__link pager__link--next" href="{% url 'curso:module_detail' course.slug next_item.module.slug %}">
+        <span class="pager__dir">Siguiente →</span>
+        <span class="pager__title">{{ next_item.num }} · {{ next_item.titulo }}</span>
+      </a>
+    {% endif %}
+    <button type="button" class="btn btn--outline pager__all" data-sheet-open="modules-sheet" aria-controls="modules-sheet" aria-expanded="false">Ver todos los módulos</button>
+  </nav>
+</div>
+
+<div class="sheet sheet--modules" id="modules-sheet" role="dialog" aria-modal="true" aria-label="Módulos del curso" hidden>
+  <div class="sheet__paper">
+    <div class="sheet__inner sheet__inner--left">
+      <button type="button" class="sheet__close" data-sheet-close aria-label="Cerrar índice de módulos">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+      <p class="sheet__divider"><span>{{ course_titulo }}</span></p>
+      <p class="sheet__sub">{{ sheet_items|length }} módulo{{ sheet_items|length|pluralize }}, en el orden que prefieras</p>
+      <ul class="sheet-mods">
+        {% for item in sheet_items %}
+          <li><a class="sheet-mod" href="{% url 'curso:module_detail' course.slug item.module.slug %}"{% if item.actual %} aria-current="page"{% endif %}>
+            <span class="sheet-mod__num" aria-hidden="true">{{ item.num }}</span>
+            <span class="sheet-mod__title">{% if item.actual %}<span class="sheet-mod__here">Estás aquí</span>{% endif %}<span class="sr-only">Módulo {{ item.num }}: </span>{{ item.titulo }}</span>
+            <span class="status-dot{% if item.completado %} status-dot--done{% endif %}">{% if item.completado %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endif %}<span class="sr-only">{% if item.completado %}Completado{% else %}Pendiente{% endif %}</span></span>
+          </a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
 {% endblock %}
