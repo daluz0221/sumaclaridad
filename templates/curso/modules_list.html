@@ -1,35 +1,108 @@
 {% extends "base.html" %}
-{% load static %}
-{# CSS heredado hasta la SPEC 06b #}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
+{% comment %}
+  Pantalla 08 · Módulos del curso (maqueta_sumaclaridad/08-modulos.html).
+  Pantalla 12 · Curso completado: estado "todos completados" de la 08 (sección finale).
+  Contexto (CourseModuleListView): module_items [{module, titulo, num, completado, no_publicado}],
+  completed_count, module_count, missing_count, certificate_ready, course_image_url,
+  course_titulo_inicio, course_titulo_final.
+{% endcomment %}
 {% block title %}{{ course_titulo }}{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<p class="crumb"><a href="{% url 'curso:home' %}">← Mis cursos</a></p>
-<h1>{{ course_titulo }}</h1>
-{% if course_descripcion %}
-  <p class="lede">{{ course_descripcion }}</p>
-{% endif %}
-{% if enrollment %}
-  <p class="muted">Acceso vigente hasta {{ enrollment.expiration_date }}.</p>
-{% endif %}
+<section class="band band--dark on-dark" style="padding-top:0" aria-labelledby="course-title">
+  <div class="container">
+    <div class="course-hero">
+      <nav aria-label="Miga de pan">
+        <ol class="crumbs">
+          <li><a href="{% url 'curso:home' %}">Mis cursos</a></li>
+          <li><span aria-current="page">{{ course_titulo }}</span></li>
+        </ol>
+      </nav>
+      <div class="course-hero__grid">
+        <div>
+          <h1 id="course-title" class="display display--xl">{% if course_titulo_inicio %}{{ course_titulo_inicio }} {% endif %}<span class="w600">{{ course_titulo_final }}</span></h1>
+        </div>
+        <div class="course-hero__aside">
+          {% if course_descripcion %}<p style="margin:0">{{ course_descripcion }}</p>{% endif %}
+          {% if enrollment and enrollment.is_in_effect %}
+            <p class="access-line"><span class="badge badge--vigente">Vigente</span><span>Acceso vigente hasta el {{ enrollment.expiration_date|date:"j M Y"|lower }}</span></p>
+          {% endif %}
+          <div class="progress">
+            <p class="progress__label"><strong>{{ completed_count }} de {{ module_count }}</strong> módulos completados</p>
+            <div class="progress__bar" role="progressbar" aria-label="Módulos del curso" aria-valuemin="0" aria-valuemax="{{ module_count }}" aria-valuenow="{{ completed_count }}">
+              <span style="--p:{% widthratio completed_count module_count 100 %}%"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="sr-only">Módulos</h2>
+    {% if module_items %}
+      <ol class="module-list">
+        {% for item in module_items %}
+          <li class="module-row">
+            <a class="module-row__link" href="{% url 'curso:module_detail' course.slug item.module.slug %}" aria-label="Módulo {{ item.num }}: {{ item.titulo }}. {% if item.completado %}Completado{% else %}Pendiente{% endif %}{% if item.no_publicado %}. No publicado{% endif %}">
+              <span class="module-row__num" aria-hidden="true">{{ item.num }}</span>
+              <span class="module-row__head" aria-hidden="true">
+                <span class="module-row__title">{{ item.titulo }}</span>
+                <span class="module-row__sub">Módulo {{ item.num }}</span>
+              </span>
+              <span class="module-row__text" aria-hidden="true">Introducción, vídeo, texto de apoyo y PDF.</span>
+              <span class="module-row__badge" aria-hidden="true">
+                {% if item.completado %}<span class="badge badge--completado">Completado</span>{% else %}<span class="badge badge--pendiente">Pendiente</span>{% endif %}
+                {% if item.no_publicado %}<span class="badge badge--no-publicado">No publicado</span>{% endif %}
+              </span>
+              <span class="circle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M7.5 16.5l9-9M9 7.5h7.5V15"/></svg></span>
+            </a>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="meta" style="margin-top:18px">El estado «Completado» lo marca el equipo del curso.</p>
+    {% else %}
+      <p class="mod-empty">Este curso aún no tiene módulos publicados.</p>
+    {% endif %}
+
+    {% if not certificate_ready %}
+      <div class="cert-locked" aria-labelledby="cert-title">
+        <div>
+          <h2 id="cert-title" class="cert-locked__title">Certificado</h2>
+          <p id="cert-help" style="margin-top:8px"><strong>{% if missing_count == 1 %}Falta 1 módulo por aprobación del equipo.{% elif missing_count > 1 %}Faltan {{ missing_count }} módulos por aprobación del equipo.{% else %}Faltan módulos por aprobación del equipo.{% endif %}</strong> El certificado se habilita cuando todos los módulos estén marcados como completados.</p>
+        </div>
+        <button class="btn" type="button" disabled aria-describedby="cert-help">Descargar certificado</button>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
 {% if certificate_ready %}
-  <p class="certificate-banner">
-    <a class="btn" href="{% url 'curso:certificate_download' course.slug %}">Descargar certificado</a>
-  </p>
-{% endif %}
-<h2>Módulos</h2>
-{% if module_items %}
-  <ol class="module-list">
-    {% for item in module_items %}
-      <li>
-        <a href="{% url 'curso:module_detail' course.slug item.module.slug %}">
-          <span class="module-list__num">{{ item.module.order }}</span>
-          <span>{{ item.titulo }}</span>
-        </a>
-      </li>
-    {% endfor %}
-  </ol>
-{% else %}
-  <p class="empty">Este curso aún no tiene módulos publicados.</p>
+  <section class="finale finale--granite" aria-labelledby="done-title">
+    {% if course_image_url %}
+      <div class="finale__media" aria-hidden="true" style="background:url('{{ course_image_url }}') center / cover no-repeat"></div>
+    {% else %}
+      <div class="finale__media" aria-hidden="true"></div>
+      <p class="ph-tag" aria-hidden="true">Fotografía pendiente del cliente</p>
+    {% endif %}
+    <div class="container finale__inner">
+      <p class="eyebrow" style="margin:0">{{ course_titulo }} · {{ module_count }} de {{ module_count }}</p>
+      <h2 id="done-title" class="display display--xl display--fit">Curso <span class="w600">completado</span></h2>
+      <div class="ticket-wrap">
+        <div class="ticket">
+          <div class="ticket__main">
+            <p class="eyebrow" style="margin:0">Certificado</p>
+            <p class="ticket__name">{{ user.name }}</p>
+            <p class="ticket__divider"><span aria-hidden="true">✦</span></p>
+            <p class="ticket__course">{{ course_titulo }}</p>
+            <p class="meta" style="margin:0">{{ module_count }} módulo{{ module_count|pluralize }} completado{{ module_count|pluralize }}</p>
+          </div>
+          <div class="ticket__stub">
+            <a class="btn btn--primary btn--block" href="{% url 'curso:certificate_download' course.slug %}">Descargar certificado</a>
+            <p class="meta" style="margin:0">Archivo PDF con tu nombre.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 {% endif %}
 {% endblock %}
+{% block footer %}{% if certificate_ready %}{% include "partials/footer.html" with from="granite" %}{% else %}{% include "partials/footer.html" with from="exhibicion" %}{% endif %}{% endblock %}

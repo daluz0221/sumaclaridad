@@ -110,6 +110,10 @@ class CourseModuleListView(CourseEnrollmentRequiredMixin, ListView):
         context['module_count'] = len(module_items)
         context['missing_count'] = len(module_items) - completed_count
         context['course_image_url'] = _image_url(self.course)
+        # La maqueta pone la última palabra del título en peso 600 («Suma <600>Claridad</600>»).
+        inicio, _, final = context['course_titulo'].rpartition(' ')
+        context['course_titulo_inicio'] = inicio
+        context['course_titulo_final'] = final
         context['certificate_ready'] = bool(
             self.enrollment
             and self.enrollment.is_in_effect()

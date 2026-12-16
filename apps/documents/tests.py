@@ -134,10 +134,15 @@ class CertificateDownloadTests(TestCase):
         self.enrollment.activate()
         self.url = reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
 
-    def test_pendiente_responde_403(self):
+    def test_pendiente_redirige_al_listado(self):
+        # SPEC 06b: el certificado no disponible redirige a la pantalla 08 (antes, 403).
         self.client.login(email='cert-dl@test.com', password='Secreta123!')
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 403)
+        self.assertRedirects(
+            response,
+            reverse('curso:module_list', kwargs={'course_slug': self.course.slug}),
+            fetch_redirect_response=False,
+        )
 
     @override_settings(AWS_S3_BUCKET='test-bucket')
     @patch('apps.documents.views.presigned_download_url', return_value='https://signed.example/cert.pdf')
@@ -170,7 +175,12 @@ class CertificateDownloadTests(TestCase):
         )
         self.client.login(email='cert-dl@test.com', password='Secreta123!')
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 403)
+        # SPEC 06b: redirige a la pantalla 08 en vez de 403; no se entrega el PDF.
+        self.assertRedirects(
+            response,
+            reverse('curso:module_list', kwargs={'course_slug': self.course.slug}),
+            fetch_redirect_response=False,
+        )
 
 class PrivateStorageTests(TestCase):
     """SPEC 02 · D3a: almacenamiento privado con respaldo local."""

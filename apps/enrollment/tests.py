@@ -300,8 +300,10 @@ class ModuleApprovalTests(TestCase):
     def test_listado_muestra_el_boton_solo_con_todos_aprobados(self):
         self.client.login(email='cert@test.com', password='Secreta123!')
         url = reverse('curso:module_list', kwargs={'course_slug': self.course.slug})
+        cert_url = reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
         response = self.client.get(url)
-        self.assertNotContains(response, 'Descargar certificado')
+        # SPEC 06b: sin todos aprobados el botón aparece deshabilitado (cert-locked), sin enlace.
+        self.assertNotContains(response, cert_url)
 
         ModuleCompletion.objects.filter(enrollment=self.enrollment).update(
             estado=ModuleCompletion.Estado.APROBADO,
@@ -670,3 +672,78 @@ class MisCursosMaquetaTests(TestCase):
         self.assertContains(response, 'Sin cursos')
         self.assertContains(response, 'Ir a mi cuenta')
         self.assertNotContains(response, 'class="course-card"')
+
+
+class ModulosMaquetaTests(TestCase):
+    """SPEC 06b, paso 5: pantallas 08 Módulos y 12 Curso completado."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='mod@test.com', password='Secreta123!', name='Ana María Torres',
+            phone='3001112233', position='Jefa',
+        )
+        self.course = Course.objects.create(slug='curso', titulo_es='Suma Claridad')
+        self.mods = [
+            Module.objects.create(course=self.course, slug=f'm{n}', order=n, titulo_es=f'Módulo {n}')
+            for n in range(1, 7)
+        ]
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        self.client.login(email='mod@test.com', password='Secreta123!')
+        self.url = reverse('curso:module_list', kwargs={'course_slug': 'curso'})
+        self.cert_url = reverse('curso:certificate_download', kwargs={'course_slug': 'curso'})
+
+    def _set(self, modules, estado):
+        ModuleCompletion.objects.filter(
+            enrollment=self.enrollment, module__in=modules,
+        ).update(estado=estado)
+
+    def test_progreso_y_certificado_bloqueado(self):
+        self._set(self.mods[:3], ModuleCompletion.Estado.APROBADO)
+        response = self.client.get(self.url)
+        self.assertContains(response, '<strong>3 de 6</strong> módulos completados', html=False)
+        self.assertContains(response, 'Faltan 3 módulos por aprobación del equipo.')
+        self.assertContains(response, 'class="cert-locked"')
+        self.assertContains(response, 'aria-valuenow="3"')
+        self.assertContains(response, '<span class="w600">Claridad</span>', html=False)
+        self.assertNotContains(response, 'Curso <span class="w600">completado</span>', html=False)
+        self.assertNotContains(response, 'css/app.css')
+
+    def test_falta_un_modulo_en_singular(self):
+        self._set(self.mods[:5], ModuleCompletion.Estado.APROBADO)
+        self.assertContains(self.client.get(self.url), 'Falta 1 módulo por aprobación del equipo.')
+
+    def test_rechazado_se_muestra_como_pendiente(self):
+        self._set(self.mods, ModuleCompletion.Estado.RECHAZADO)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'badge--pendiente', count=6)
+        self.assertNotContains(response, 'badge--completado')
+        self.assertNotContains(response, 'Rechazado')
+
+    def test_todos_aprobados_muestra_curso_completado(self):
+        self._set(self.mods, ModuleCompletion.Estado.APROBADO)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Curso <span class="w600">completado</span>', html=False)
+        self.assertContains(response, 'Ana María Torres')
+        self.assertContains(response, 'Suma Claridad · 6 de 6')
+        self.assertContains(response, f'href="{self.cert_url}"')
+        self.assertContains(response, 'Fotografía pendiente del cliente')
+        self.assertNotContains(response, 'class="cert-locked"')
+
+    def test_certificado_no_disponible_redirige_con_aviso(self):
+        self._set(self.mods[:2], ModuleCompletion.Estado.APROBADO)
+        response = self.client.get(self.cert_url)
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertContains(self.client.get(self.url), 'El certificado aún no está disponible.')
+
+    def test_staff_ve_no_publicado_y_alumno_no(self):
+        Module.objects.create(
+            course=self.course, slug='oculto', order=7, titulo_es='Oculto', is_published=False,
+        )
+        self.assertNotContains(self.client.get(self.url), 'No publicado')
+        staff = User.objects.create_user(
+            email='st@test.com', password='Secreta123!', name='Staff',
+            phone='3000000000', position='Admin', is_staff=True,
+        )
+        self.client.force_login(staff)
+        self.assertContains(self.client.get(self.url), 'badge--no-publicado', count=1)

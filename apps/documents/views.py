@@ -1,8 +1,9 @@
 from io import BytesIO
 
+from django.contrib import messages
 from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import redirect
 from django.views import View
 from django.utils.text import slugify
 
@@ -68,6 +69,11 @@ class PdfDownloadView(CourseEnrollmentRequiredMixin, View):
         return HttpResponseRedirect(url)
 
 class CertificateDownloadView(CourseEnrollmentRequiredMixin, View):
+    def _not_available(self, request):
+        # SPEC 06b: en vez de un 403, vuelve a la pantalla 08, que explica qué falta.
+        messages.warning(request, 'El certificado aún no está disponible.')
+        return redirect('curso:module_list', course_slug=self.course.slug)
+
     def get(self, request, course_slug):
         enrollment = self.enrollment
         allowed = (
@@ -76,11 +82,11 @@ class CertificateDownloadView(CourseEnrollmentRequiredMixin, View):
             and enrollment.all_modules_approved()
         )
         if not allowed:
-            return render(request, 'accounts/access_denied.html', status=403)
+            return self._not_available(request)
 
         certificate = enrollment.issue_certificate_if_ready()
         if certificate is None or not certificate.s3_key:
-            return render(request, 'accounts/access_denied.html', status=403)
+            return self._not_available(request)
 
         lang = get_content_language(request.user)
         filename = f'{slugify(self.course.localized_titulo(lang)) or "certificado"}.pdf'

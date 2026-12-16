@@ -64,11 +64,17 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-15
 - **Situación actual:** `Enrollment.all_modules_approved()` (`apps/enrollment/models.py`) compara los `ModuleCompletion` aprobados con `self.course.modules.count()`, que incluye los módulos con `is_published=False`. `issue_certificate_if_ready()` y `certificate_ready` (en `CourseModuleListView`) dependen de ese método. Un alumno que aprobó todos los módulos que puede ver no recibe el certificado si el curso tiene algún módulo sin publicar, y no tiene forma de saber por qué.
 - **Lo que se quiere:** corregir el comportamiento para que el certificado se entregue al aprobar todos los módulos **publicados**. Los módulos sin publicar no cuentan.
+- **Requisito añadido por el usuario (2026-12-15): un curso sin módulos no se puede publicar.** Debe tener como mínimo 1 módulo para poder publicarse y mostrarse en Mis cursos (pantalla 07).
+  - **Situación actual:** nada lo impide. Un curso publicado sin módulos aparece en 07 con "0 módulos" y su pantalla 08 muestra "0 de 0" con el certificado bloqueado, porque `all_modules_approved()` devuelve `False` con 0 módulos.
+  - **Lo que se quiere:** validarlo en el admin al marcar `Course.is_published`, con un mensaje claro (por ejemplo: "Un curso necesita al menos un módulo para publicarse."). Así el caso de 0 módulos deja de llegar al alumno y el certificado nunca queda bloqueado por esa razón.
 - **Preguntas a resolver cuando se haga la spec:**
+  - ¿El mínimo es 1 módulo **publicado** o 1 módulo cualquiera? (Recomendación: publicado. Es coherente con contar solo los módulos publicados para el certificado y con lo que ve el alumno.)
+  - ¿Qué pasa si un curso ya publicado se queda sin módulos (se borra o se despublica el último)? Opciones: (a) impedir esa acción mientras el curso esté publicado, (b) despublicar el curso automáticamente y avisar al admin.
+  - ¿Se valida también en el inline de módulos del curso (mismo formulario que `is_published`), igual que la regla del vídeo de la SPEC 06b?
+  - ¿Qué se hace con los cursos ya publicados sin módulos al desplegar: se revisan a mano o se despublican con una migración de datos?
   - Si un módulo se publica después de emitido el certificado, ¿el certificado sigue siendo válido? (Recomendación: sí; el certificado no se revoca.)
   - Si se despublica un módulo y con eso un alumno pasa a tener todos los publicados aprobados, ¿se emite el certificado automáticamente (señal al guardar `Module`) o en la siguiente aprobación?
   - ¿Hace falta un comando de management para revisar las matrículas existentes y emitir los certificados que ya correspondan?
-  - ¿Un curso sin módulos publicados sigue sin permitir certificado? (Hoy, con 0 módulos, devuelve `False`.)
   - ¿Va como spec propia o junto con otra del curso?
 - **Spec:** sin asignar.
 
