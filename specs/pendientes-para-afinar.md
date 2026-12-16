@@ -57,3 +57,17 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se aplica lo mismo a recuperar contraseña con la sesión iniciada?
   - ¿Va junto con la Home pública (SPEC 05) o en una spec propia?
 - **Spec:** sin asignar.
+
+## 5. El certificado exige aprobar también los módulos no publicados
+
+- **Origen:** SPEC 06b (riesgo detectado al diseñar el progreso de la pantalla 08).
+- **Fecha:** 2026-12-15
+- **Situación actual:** `Enrollment.all_modules_approved()` (`apps/enrollment/models.py`) compara los `ModuleCompletion` aprobados con `self.course.modules.count()`, que incluye los módulos con `is_published=False`. `issue_certificate_if_ready()` y `certificate_ready` (en `CourseModuleListView`) dependen de ese método. Un alumno que aprobó todos los módulos que puede ver no recibe el certificado si el curso tiene algún módulo sin publicar, y no tiene forma de saber por qué.
+- **Lo que se quiere:** corregir el comportamiento para que el certificado se entregue al aprobar todos los módulos **publicados**. Los módulos sin publicar no cuentan.
+- **Preguntas a resolver cuando se haga la spec:**
+  - Si un módulo se publica después de emitido el certificado, ¿el certificado sigue siendo válido? (Recomendación: sí; el certificado no se revoca.)
+  - Si se despublica un módulo y con eso un alumno pasa a tener todos los publicados aprobados, ¿se emite el certificado automáticamente (señal al guardar `Module`) o en la siguiente aprobación?
+  - ¿Hace falta un comando de management para revisar las matrículas existentes y emitir los certificados que ya correspondan?
+  - ¿Un curso sin módulos publicados sigue sin permitir certificado? (Hoy, con 0 módulos, devuelve `False`.)
+  - ¿Va como spec propia o junto con otra del curso?
+- **Spec:** sin asignar.
