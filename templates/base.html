@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Inicio{% endblock %} · Suma Claridad</title>
   <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
-  {% comment %}CSS heredado (solo pantallas del curso hasta la SPEC 06b): va antes para que la maqueta prevalezca.{% endcomment %}
+  {% comment %}CSS adicional de una página, si alguna lo necesita: va antes para que la maqueta prevalezca.{% endcomment %}
   {% block extra_css %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   <script src="{% static 'js/app.js' %}" defer></script>

@@ -891,3 +891,49 @@ class VideoPosterMaquetaTests(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'Este módulo todavía no tiene vídeo.')
         self.assertNotContains(response, 'data-video-play')
+
+
+class SinAppCssTests(TestCase):
+    """SPEC 06b, paso 8: app.css ya no existe y ninguna página lo carga."""
+
+    def test_el_archivo_no_existe(self):
+        from django.contrib.staticfiles import finders
+
+        self.assertIsNone(finders.find('css/app.css'))
+
+    def test_ninguna_pagina_de_curso_ni_de_cuenta_lo_carga(self):
+        user = User.objects.create_user(
+            email='css@test.com', password='Secreta123!', name='Ana Torres',
+            phone='3001112233', position='Jefa',
+        )
+        course = Course.objects.create(slug='curso', titulo_es='Suma Claridad')
+        Module.objects.create(course=course, slug='m1', order=1, titulo_es='M1')
+
+        anonimas = [
+            reverse('accounts:login'),
+            reverse('accounts:register'),
+            reverse('accounts:password_reset'),
+        ]
+        for url in anonimas:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, 'app.css')
+
+        self.client.login(email='css@test.com', password='Secreta123!')
+        denegada = self.client.get(reverse('curso:home'))  # sin matrícula: 403
+        self.assertEqual(denegada.status_code, 403)
+        self.assertNotContains(denegada, 'app.css', status_code=403)
+
+        Enrollment.objects.create(user=user, course=course).activate()
+        con_sesion = [
+            reverse('accounts:profile'),
+            reverse('curso:home'),
+            reverse('curso:module_list', args=['curso']),
+            reverse('curso:module_detail', args=['curso', 'm1']),
+        ]
+        for url in con_sesion:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, 'app.css')
