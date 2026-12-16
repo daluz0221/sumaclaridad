@@ -5,7 +5,7 @@ from apps.catalog.i18n import get_content_language
 from apps.catalog.models import Course, Module, Resource
 
 from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
-from apps.enrollment.models import Enrollment
+from apps.enrollment.models import Enrollment, ModuleCompletion
 
 from apps.documents.services import is_s3_pdf_key
 from apps.media_video.services import build_embed_url
@@ -18,6 +18,38 @@ def _published(qs, user):
         return qs
     
     return qs.filter(is_published=True)
+
+def _num(module):
+    """Número de módulo con dos cifras: order 3 → '03'."""
+    return f'{module.order:02d}'
+
+def _approved_module_ids(enrollment):
+    """Módulos aprobados. 'pendiente' y 'rechazado' cuentan como pendientes."""
+    if not enrollment:
+        return set()
+    return set(
+        enrollment.module_completions.filter(
+            estado=ModuleCompletion.Estado.APROBADO,
+        ).values_list('module_id', flat=True)
+    )
+
+def _module_entries(course, user, lang, enrollment):
+    """Módulos visibles para el usuario, en orden, con su estado para la maqueta."""
+    approved = _approved_module_ids(enrollment)
+    modules = _published(course.modules.all(), user)
+    return [
+        {
+            'module': module,
+            'titulo': module.localized_titulo(lang),
+            'num': _num(module),
+            'completado': module.pk in approved,
+            'no_publicado': not module.is_published,
+        }
+        for module in modules
+    ]
+
+def _image_url(course):
+    return course.image.url if course.image else None
 
 class CursoHomeView(TemplateView):
     template_name = 'curso/home.html'
@@ -36,12 +68,19 @@ class CursoHomeView(TemplateView):
             ).values_list('course_id', flat=True)
             courses = Course.objects.filter(pk__in=course_ids)
             courses = _published(courses, user)
+        enrollments = {
+            e.course_id: e
+            for e in Enrollment.objects.in_effect().filter(user=user)
+        }
         labeled = []
         for course in courses:
             labeled.append({
                 'course': course,
                 'titulo': course.localized_titulo(lang),
                 'descripcion': course.localized_descripcion(lang),
+                'image_url': _image_url(course),
+                'module_count': _published(course.modules.all(), user).count(),
+                'enrollment': enrollments.get(course.pk),
             })
 
         context['courses'] = labeled
@@ -64,13 +103,13 @@ class CourseModuleListView(CourseEnrollmentRequiredMixin, ListView):
         context['enrollment'] = self.enrollment
         context['course_titulo'] = self.course.localized_titulo(lang)
         context['course_descripcion'] = self.course.localized_descripcion(lang)
-        labeled_modules = []
-        for module in context['modules']:
-            labeled_modules.append({
-                'module': module,
-                'titulo': module.localized_titulo(lang),
-            })
-        context['module_items'] = labeled_modules
+        module_items = _module_entries(self.course, self.request.user, lang, self.enrollment)
+        completed_count = sum(1 for item in module_items if item['completado'])
+        context['module_items'] = module_items
+        context['completed_count'] = completed_count
+        context['module_count'] = len(module_items)
+        context['missing_count'] = len(module_items) - completed_count
+        context['course_image_url'] = _image_url(self.course)
         context['certificate_ready'] = bool(
             self.enrollment
             and self.enrollment.is_in_effect()
@@ -122,4 +161,22 @@ class ModuleDetailView(CourseEnrollmentRequiredMixin, DetailView):
         context['video_items'] = pack(context['videos'])
         context['texto_items'] = pack(context['textos'])
         context['pdf_items'] = pack(context['pdfs'])
+
+        # Un solo vídeo: el publicado. El staff sin vídeo publicado ve el primero por order.
+        videos = context['videos']
+        published_videos = [v for v in videos if v.is_published]
+        video = published_videos[0] if published_videos else (videos[0] if videos else None)
+        context['video_item'] = pack([video])[0] if video else None
+
+        entries = _module_entries(self.course, self.request.user, lang, self.enrollment)
+        index = next(i for i, e in enumerate(entries) if e['module'].pk == self.object.pk)
+        current = entries[index]
+        context['num'] = current['num']
+        context['completado'] = current['completado']
+        context['no_publicado'] = current['no_publicado']
+        context['prev_item'] = entries[index - 1] if index > 0 else None
+        context['next_item'] = entries[index + 1] if index + 1 < len(entries) else None
+        context['sheet_items'] = [
+            {**entry, 'actual': i == index} for i, entry in enumerate(entries)
+        ]
         return context

@@ -495,3 +495,125 @@ class AccessDeniedMaquetaTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertContains(response, 'Acceso no disponible', status_code=403)
         self.assertContains(response, 'badge--sin-acceso', status_code=403)
+
+
+class CursoContextoMaquetaTests(TestCase):
+    """SPEC 06b, paso 3: datos de las vistas para las pantallas 07, 08 y 09."""
+
+    def setUp(self):
+        from apps.catalog.models import Resource
+
+        self.user = User.objects.create_user(
+            email='ctx@test.com', password='Secreta123!', name='Ana Torres',
+            phone='3001112233', position='Jefa',
+        )
+        self.course = Course.objects.create(slug='curso', titulo_es='Suma Claridad')
+        self.mods = [
+            Module.objects.create(
+                course=self.course, slug=f'm{n}', order=n, titulo_es=f'Módulo {n}',
+            )
+            for n in range(1, 7)
+        ]
+        self.oculto = Module.objects.create(
+            course=self.course, slug='oculto', order=7, titulo_es='Oculto', is_published=False,
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        # Se aprueban por update() para no emitir el certificado (no es lo que se prueba).
+        for module in self.mods[:3]:
+            ModuleCompletion.objects.filter(
+                enrollment=self.enrollment, module=module,
+            ).update(estado=ModuleCompletion.Estado.APROBADO)
+        ModuleCompletion.objects.filter(
+            enrollment=self.enrollment, module=self.mods[3],
+        ).update(estado=ModuleCompletion.Estado.RECHAZADO)
+
+        # Vídeo no publicado con menor order que el publicado.
+        Resource.objects.create(
+            module=self.mods[0], tipo=Resource.Tipo.VIDEO, order=1,
+            titulo_es='Borrador de vídeo', is_published=False,
+        )
+        Resource.objects.create(
+            module=self.mods[0], tipo=Resource.Tipo.VIDEO, order=2,
+            titulo_es='Vídeo publicado', is_published=True,
+        )
+        self.client.login(email='ctx@test.com', password='Secreta123!')
+
+    def _detail(self, module):
+        return self.client.get(reverse(
+            'curso:module_detail',
+            kwargs={'course_slug': self.course.slug, 'module_slug': module.slug},
+        ))
+
+    def _list(self):
+        return self.client.get(
+            reverse('curso:module_list', kwargs={'course_slug': self.course.slug}),
+        )
+
+    def test_home_trae_imagen_numero_de_modulos_y_matricula(self):
+        item = self.client.get(reverse('curso:home')).context['courses'][0]
+        self.assertIsNone(item['image_url'])
+        self.assertEqual(item['module_count'], 6)
+        self.assertEqual(item['enrollment'], self.enrollment)
+
+    def test_aprobado_es_completado_y_rechazado_no(self):
+        items = {i['module'].slug: i for i in self._list().context['module_items']}
+        self.assertTrue(items['m1']['completado'])
+        self.assertFalse(items['m4']['completado'])  # rechazado
+        self.assertFalse(items['m5']['completado'])  # pendiente
+        self.assertEqual(items['m1']['num'], '01')
+
+    def test_contadores_del_listado(self):
+        context = self._list().context
+        self.assertEqual(context['completed_count'], 3)
+        self.assertEqual(context['module_count'], 6)
+        self.assertEqual(context['missing_count'], 3)
+        self.assertIsNone(context['course_image_url'])
+
+    def test_anterior_y_siguiente_en_los_extremos(self):
+        primero = self._detail(self.mods[0]).context
+        self.assertIsNone(primero['prev_item'])
+        self.assertEqual(primero['next_item']['module'], self.mods[1])
+        ultimo = self._detail(self.mods[5]).context
+        self.assertEqual(ultimo['prev_item']['module'], self.mods[4])
+        self.assertIsNone(ultimo['next_item'])
+
+    def test_hoja_marca_el_modulo_actual(self):
+        context = self._detail(self.mods[2]).context
+        self.assertEqual(context['num'], '03')
+        self.assertTrue(context['completado'])
+        actuales = [i['module'] for i in context['sheet_items'] if i['actual']]
+        self.assertEqual(actuales, [self.mods[2]])
+        self.assertEqual(len(context['sheet_items']), 6)
+
+    def test_video_item_es_el_publicado(self):
+        context = self._detail(self.mods[0]).context
+        self.assertEqual(context['video_item']['titulo'], 'Vídeo publicado')
+
+    def test_modulo_sin_video_da_video_item_none(self):
+        self.assertIsNone(self._detail(self.mods[1]).context['video_item'])
+
+    def test_staff_ve_no_publicado(self):
+        staff = User.objects.create_user(
+            email='staff@test.com', password='Secreta123!', name='Staff',
+            phone='3000000000', position='Admin', is_staff=True,
+        )
+        self.client.force_login(staff)
+        items = {i['module'].slug: i for i in self._list().context['module_items']}
+        self.assertTrue(items['oculto']['no_publicado'])
+        self.assertFalse(items['m1']['no_publicado'])
+        self.assertFalse(items['m1']['completado'])  # staff sin matrícula
+        context = self._detail(self.oculto).context
+        self.assertTrue(context['no_publicado'])
+
+    def test_staff_sin_video_publicado_ve_el_primero(self):
+        from apps.catalog.models import Resource
+
+        Resource.objects.filter(module=self.mods[0]).update(is_published=False)
+        staff = User.objects.create_user(
+            email='staff2@test.com', password='Secreta123!', name='Staff',
+            phone='3000000000', position='Admin', is_staff=True,
+        )
+        self.client.force_login(staff)
+        context = self._detail(self.mods[0]).context
+        self.assertEqual(context['video_item']['titulo'], 'Borrador de vídeo')
