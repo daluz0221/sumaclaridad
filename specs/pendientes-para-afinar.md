@@ -103,3 +103,47 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Cómo se pasan a S3 las imágenes subidas en local antes del go-live: se vuelven a subir a mano o con un comando?
   - ¿Va junto con la SPEC 08 (producción) o en una spec propia antes del go-live?
 - **Spec:** sin asignar.
+
+## 7. Barra del curso en el detalle de módulo (pantalla 09)
+
+- **Origen:** SPEC 06b (paso 9, verificación visual).
+- **Fecha:** 2026-12-15
+- **Situación actual:** `templates/curso/module_detail.html` no tiene la barra `course-bar` de `maqueta_sumaclaridad/09-modulo.html`. En la maqueta está fuera de `<main>`, entre la cabecera y el contenido, y no se incluyó en la SPEC 06b. Hoy en la 09 se llega a los demás módulos con el paginador y con el botón "Ver todos los módulos".
+- **Lo que se quiere:** añadir la barra de la maqueta:
+  - `course-bar`, fija al hacer scroll;
+  - migas `crumbs`: "{curso}" (enlace a la 08) / "Módulo {NN}";
+  - botón "Módulos" (`course-bar__btn`, `data-sheet-open="modules-sheet"`) que abre la misma hoja de módulos;
+  - índice horizontal `module-index` (visible desde 1024 px) con cada módulo, su número, su título, el check `module-index__done` si está completado y `aria-current="page"` en el actual.
+- **Datos:** ya existen en `ModuleDetailView` (`sheet_items`: módulo, título, número, completado y actual). No hace falta cambiar la vista.
+- **Preguntas a resolver cuando se haga la spec:**
+  - `.module-index__list` usa `grid-template-columns: repeat(6, 1fr)` en `styles.css`. Con más o menos de 6 módulos (por ejemplo, 7 en la vista de staff), ¿se acepta que parta en dos filas, o se pide a la maqueta una regla que se adapte al número de módulos? (`styles.css` no se edita en Django.)
+  - ¿Se mantiene "Ver todos los módulos" en el paginador, además del botón "Módulos" de la barra, como en la maqueta?
+- **Spec:** sin asignar.
+
+## 8. Aviso de curso completado en la pantalla 08
+
+- **Origen:** SPEC 06b (paso 9, verificación visual).
+- **Fecha:** 2026-12-15
+- **Situación actual:** con todos los módulos aprobados, `templates/curso/modules_list.html` muestra la sección "Curso completado" (pantalla 12), pero no el aviso que la maqueta pone arriba de la página. En `maqueta_sumaclaridad/08-modulos.html` está fuera de `<main>` (estado `todos`) y no se incluyó en la SPEC 06b.
+- **Lo que se quiere:** mostrar el aviso de la maqueta cuando `certificate_ready` es verdadero:
+  - `sysmsg sysmsg--success` con el icono ✓ y el texto "Completaste los {N} módulos. Tu certificado ya está disponible." (cifra dinámica, como el resto de contadores de la SPEC 06b);
+  - botón de cerrar `sysmsg__close` con `data-dismiss` y `aria-label="Cerrar mensaje"` (el comportamiento ya existe en `static/js/app.js`).
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿El aviso se muestra siempre que el curso está completado, o solo la primera vez (habría que guardar que el alumno ya lo vio o lo cerró)?
+  - ¿Cerrar el aviso es solo para esa visita (JS) o se recuerda entre visitas?
+  - ¿Va junto con el punto 7 en una spec "ajustes de maqueta del curso"?
+- **Spec:** sin asignar.
+
+## 9. Comprobar en un navegador el vídeo de la 09 con JavaScript desactivado
+
+- **Origen:** SPEC 06b (verificación de los criterios de aceptación, criterio "Con JS desactivado, el vídeo de 09 se puede reproducir").
+- **Fecha:** 2026-12-15
+- **Tipo:** pendiente de comprobación (no de desarrollo).
+- **Situación actual:** el criterio solo está comprobado con un test automático (`VideoPosterMaquetaTests.test_el_iframe_solo_esta_dentro_de_noscript`): el único iframe de Bunny está dentro de `<noscript>`, después del póster y del botón de play, con `position:absolute; inset:0`. No se pudo comprobar en un navegador real: la extensión Claude in Chrome se desconectó y Chrome headless no genera capturas ni vuelca el DOM con JavaScript desactivado.
+- **Cómo comprobarlo:**
+  1. Arrancar la app (`docker compose up`) con `BUNNY_LIBRARY_ID` y `BUNNY_TOKEN_SECURITY_KEY` configurados, y un módulo con un vídeo publicado con `video_ref` válido.
+  2. En Chrome: DevTools → Ctrl+Shift+P → "Disable JavaScript".
+  3. Abrir la pantalla 09 de ese módulo con un alumno con matrícula vigente.
+  4. **Se espera:** el reproductor de Bunny ocupa el marco del vídeo (tapa el póster y el botón de play) y el vídeo se reproduce.
+- **Si falla:** corregir en `templates/curso/module_detail.html` (por ejemplo, ocultar el póster y el botón sin JS) y volver a comprobar.
+- **Spec:** sin asignar.

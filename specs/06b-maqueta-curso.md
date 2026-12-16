@@ -1,6 +1,6 @@
 # SPEC 06b — Maqueta: pantallas del curso
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02, SPEC 06
 > **Fecha:** 2026-12-15
 > **Objetivo:** Aplicar la maqueta a las pantallas del curso (07 Mis cursos, 08 Módulos, 09 Detalle de módulo y 12 Curso completado) y retirar `static/css/app.css`.
@@ -55,6 +55,7 @@ Versión de la maqueta usada como referencia: la misma de la SPEC 06 (commit `de
 - 11 Legales, FAQ y ámbito legal (SPEC 05).
 - Corregir la regla del certificado para que solo cuente los módulos publicados (`specs/pendientes-para-afinar.md`, punto 5).
 - Páginas 404/500 personalizadas (`specs/pendientes-para-afinar.md`, punto 2).
+- Barra del curso (`course-bar` + `module-index`) de la 09 y aviso de curso completado de la 08: están fuera de `<main>` en la maqueta y se detectaron en el paso 9 (`specs/pendientes-para-afinar.md`, puntos 7 y 8).
 - Lo simulado de la maqueta: barra "Estado de maqueta", presets, `data-completed`, chip "Maqueta · embed…", `pending-tag` y `skeleton`.
 
 ---
@@ -226,32 +227,32 @@ Cada paso deja la app funcional y los tests en verde.
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes y existe `apps/catalog/migrations/0005_course_image.py`.
-- [ ] `static/css/app.css` no existe y ninguna página renderizada lo referencia.
-- [ ] `static/css/styles.css` sigue siendo idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
-- [ ] Con `DEBUG=True`, una imagen subida en `Course.image` se ve en la tarjeta de 07 y como fondo en la portada de 12.
-- [ ] Sin imagen, 07 muestra "Imagen pendiente del cliente" y 12 muestra "Fotografía pendiente del cliente".
-- [ ] `/media/private/...` responde 404.
-- [ ] En el admin, publicar un segundo vídeo en un módulo muestra "Este módulo ya tiene un vídeo publicado («…»). Desactívalo primero si quieres publicar este." y no guarda. Lo mismo desde el inline del módulo.
-- [ ] Un segundo vídeo sin publicar se guarda sin error.
-- [ ] 07 muestra una `course-card` por curso vigente con "Ver módulos". Sin cursos muestra "Sin cursos" y "Ir a mi cuenta".
-- [ ] 08 muestra "{n} de {total} módulos completados" con los números reales y una fila por módulo con su insignia.
-- [ ] Un módulo rechazado aparece como "Pendiente" en 08 y 09.
-- [ ] Con módulos sin aprobar, 08 muestra `cert-locked` con el botón deshabilitado y "Faltan {n} módulos por aprobación del equipo." ("Falta 1 módulo…" si queda uno).
-- [ ] Con todos los módulos aprobados, 08 muestra "Curso completado", el nombre del alumno y "Descargar certificado", que descarga el PDF.
-- [ ] `/curso/<curso>/certificado/` sin certificado disponible redirige a la 08 con "El certificado aún no está disponible.".
-- [ ] 09 aprobado muestra el aviso "El equipo marcó este módulo como completado." y la insignia "Completado".
-- [ ] En 09, el vídeo muestra póster y play; al pulsar play se carga el reproductor de Bunny en el mismo lugar.
-- [ ] Con JS desactivado, el vídeo de 09 se puede reproducir.
-- [ ] En 09, varios textos aparecen en un solo bloque "Texto de apoyo", cada uno con su título como subtítulo.
-- [ ] En 09, el paginador no muestra "Anterior" en el primer módulo ni "Siguiente" en el último.
-- [ ] A 390 px, "Ver todos los módulos" abre la hoja con el módulo actual marcado; Escape la cierra y el foco vuelve al botón.
-- [ ] El staff ve "No publicado" en los módulos sin publicar (08 y 09) y la nota "Vista de staff" en 09. El alumno nunca los ve.
-- [ ] Ningún texto de 07, 08 o 09 dice "seis" ni "6" fijos: los contadores salen de los datos.
-- [ ] Las capturas de Django y de la maqueta de 07, 08, 12 y 09 a 390, 768 y 1280 px no tienen diferencias de estructura (mismo orden de bloques, mismos componentes). Solo varían los textos de ejemplo y lo simulado.
-- [ ] `specs/pendientes-para-afinar.md` tiene el punto 6, "Todas las imágenes de la web, administrables y en S3", y su "Situación actual" coincide con lo implementado.
-- [ ] El README ya no dice que las pantallas del curso cargan `app.css`.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes y existe `apps/catalog/migrations/0005_course_image.py`.
+- [x] `static/css/app.css` no existe y ninguna página renderizada lo referencia.
+- [x] `static/css/styles.css` sigue siendo idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
+- [x] Con `DEBUG=True`, una imagen subida en `Course.image` se ve en la tarjeta de 07 y como fondo en la portada de 12.
+- [x] Sin imagen, 07 muestra "Imagen pendiente del cliente" y 12 muestra "Fotografía pendiente del cliente".
+- [x] `/media/private/...` responde 404.
+- [x] En el admin, publicar un segundo vídeo en un módulo muestra "Este módulo ya tiene un vídeo publicado («…»). Desactívalo primero si quieres publicar este." y no guarda. Lo mismo desde el inline del módulo.
+- [x] Un segundo vídeo sin publicar se guarda sin error.
+- [x] 07 muestra una `course-card` por curso vigente con "Ver módulos". Sin cursos muestra "Sin cursos" y "Ir a mi cuenta".
+- [x] 08 muestra "{n} de {total} módulos completados" con los números reales y una fila por módulo con su insignia.
+- [x] Un módulo rechazado aparece como "Pendiente" en 08 y 09.
+- [x] Con módulos sin aprobar, 08 muestra `cert-locked` con el botón deshabilitado y "Faltan {n} módulos por aprobación del equipo." ("Falta 1 módulo…" si queda uno).
+- [x] Con todos los módulos aprobados, 08 muestra "Curso completado", el nombre del alumno y "Descargar certificado", que descarga el PDF.
+- [x] `/curso/<curso>/certificado/` sin certificado disponible redirige a la 08 con "El certificado aún no está disponible.".
+- [x] 09 aprobado muestra el aviso "El equipo marcó este módulo como completado." y la insignia "Completado".
+- [x] En 09, el vídeo muestra póster y play; al pulsar play se carga el reproductor de Bunny en el mismo lugar.
+- [x] Con JS desactivado, el vídeo de 09 se puede reproducir. Comprobado solo con test automático (el iframe va dentro de `<noscript>`); la comprobación en navegador queda en `specs/pendientes-para-afinar.md`, punto 9.
+- [x] En 09, varios textos aparecen en un solo bloque "Texto de apoyo", cada uno con su título como subtítulo.
+- [x] En 09, el paginador no muestra "Anterior" en el primer módulo ni "Siguiente" en el último.
+- [x] A 390 px, "Ver todos los módulos" abre la hoja con el módulo actual marcado; Escape la cierra y el foco vuelve al botón.
+- [x] El staff ve "No publicado" en los módulos sin publicar (08 y 09) y la nota "Vista de staff" en 09. El alumno nunca los ve.
+- [x] Ningún texto de 07, 08 o 09 dice "seis" ni "6" fijos: los contadores salen de los datos.
+- [x] Las capturas de Django y de la maqueta de 07, 08, 12 y 09 a 390, 768 y 1280 px no tienen diferencias de estructura (mismo orden de bloques, mismos componentes). Solo varían los textos de ejemplo y lo simulado. Excepto la barra del curso de la 09 y el aviso de curso completado de la 08 (pendientes, puntos 7 y 8).
+- [x] `specs/pendientes-para-afinar.md` tiene el punto 6, "Todas las imágenes de la web, administrables y en S3", y su "Situación actual" coincide con lo implementado.
+- [x] El README ya no dice que las pantallas del curso cargan `app.css`.
 
 ---
 
@@ -284,6 +285,7 @@ Cada paso deja la app funcional y los tests en verde.
 - **Sí:** borrar `static/css/app.css`. `styles.css` queda como único CSS de diseño.
 - **Sí:** texto fijo "Introducción, vídeo, texto de apoyo y PDF." en cada fila de la 08, como en la maqueta. `Module` no tiene un resumen propio.
 - **Sí:** verificación visual con Claude in Chrome a 390, 768 y 1280 px, además de los tests.
+- **No:** añadir en esta spec la barra del curso de la 09 ni el aviso de curso completado de la 08. Se detectaron en la verificación visual (paso 9), porque en la maqueta están fuera de `<main>`. Decisión del usuario (2026-12-15): anotarlos en pendientes (puntos 7 y 8). El criterio de las capturas se da por cumplido sin esos dos elementos.
 
 ---
 
@@ -296,6 +298,7 @@ Cada paso deja la app funcional y los tests en verde.
 | Ya existen módulos con dos vídeos publicados | La validación solo actúa al guardar. La vista muestra el primero por `order`. Revisar en el admin tras desplegar |
 | Las imágenes no se sirven con `DEBUG=False` | Hoy producción ya exige S3 (SPEC 02). Las imágenes en S3 quedan en pendientes, punto 6, antes del go-live |
 | El iframe de Bunny no rellena `video__frame` sin una regla CSS | `style` en línea (`position:absolute; inset:0; width:100%; height:100%; border:0`). Se comprueba en el paso 9 |
+| El vídeo de 09 con JS desactivado no se comprobó en un navegador real (solo con test) | Anotado en `specs/pendientes-para-afinar.md`, punto 9, con los pasos para comprobarlo |
 | El autoplay al pulsar play lo bloquea algún navegador | El iframe carga igualmente; el alumno pulsa play en el reproductor de Bunny |
 
 ---

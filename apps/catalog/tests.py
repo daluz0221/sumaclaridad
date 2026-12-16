@@ -107,7 +107,10 @@ class CourseImageTests(TestCase):
     def setUp(self):
         import tempfile
 
-        self._tmp = tempfile.TemporaryDirectory()
+        # FileResponse deja abierto el archivo servido: en Windows el directorio temporal no se
+        # puede borrar mientras tanto. No se llama a response.close(), porque dispara
+        # request_finished y cierra la conexión a la base de datos (rompe los tests con Postgres).
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         override = override_settings(MEDIA_ROOT=self._tmp.name)
         override.enable()
@@ -130,7 +133,6 @@ class CourseImageTests(TestCase):
         course = self._course_with_image()
         with override_settings(DEBUG=True):
             response = self.client.get(course.image.url)
-        response.close()  # FileResponse deja el archivo abierto (Windows no lo borra)
         self.assertEqual(response.status_code, 200)
 
     def test_imagen_publica_no_se_sirve_sin_debug(self):
