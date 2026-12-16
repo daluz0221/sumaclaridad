@@ -1,4 +1,11 @@
+from django.core.exceptions import ValidationError
 from django.db import models
+
+
+VIDEO_YA_PUBLICADO = (
+    'Este módulo ya tiene un vídeo publicado («{titulo}»). '
+    'Desactívalo primero si quieres publicar este.'
+)
 
 
 class TranslatableMixin:
@@ -122,3 +129,31 @@ class Resource(TranslatableMixin, models.Model):
 
     def localized_texto(self, lang='es'):
         return self.pick('texto', lang)
+
+    def is_published_video(self):
+        return self.tipo == self.Tipo.VIDEO and self.is_published
+
+    def was_published_video(self):
+        """True si en la base de datos ya es un vídeo publicado."""
+        if not self.pk:
+            return False
+        return Resource.objects.filter(
+            pk=self.pk, tipo=self.Tipo.VIDEO, is_published=True,
+        ).exists()
+
+    def clean(self):
+        super().clean()
+        # En el inline del módulo valida el formset, que ve todas las filas a la vez.
+        if getattr(self, '_video_rule_in_formset', False):
+            return
+        # Solo se valida al publicar: un vídeo ya publicado puede editarse aunque
+        # existan duplicados anteriores a esta regla.
+        if not self.is_published_video() or not self.module_id or self.was_published_video():
+            return
+        current = Resource.objects.filter(
+            module_id=self.module_id, tipo=self.Tipo.VIDEO, is_published=True,
+        ).exclude(pk=self.pk).first()
+        if current:
+            raise ValidationError({
+                'is_published': VIDEO_YA_PUBLICADO.format(titulo=current.titulo_es),
+            })

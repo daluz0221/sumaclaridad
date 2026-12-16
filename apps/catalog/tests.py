@@ -148,3 +148,118 @@ class CourseImageTests(TestCase):
         with override_settings(DEBUG=True):
             response = self.client.get('/media/private/secreto.pdf')
         self.assertEqual(response.status_code, 404)
+
+
+class UnVideoPublicadoPorModuloTests(TestCase):
+    FIELDS = ['tipo', 'order', 'titulo_es', 'video_ref', 'is_published']
+
+    def setUp(self):
+        course = Course.objects.create(slug='c', titulo_es='C')
+        self.module = Module.objects.create(course=course, slug='m', order=1, titulo_es='M')
+        self.actual = Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.VIDEO, order=1,
+            titulo_es='Vídeo actual', is_published=True,
+        )
+
+    def _video(self, titulo, publicado):
+        return Resource(
+            module=self.module, tipo=Resource.Tipo.VIDEO, order=2,
+            titulo_es=titulo, is_published=publicado,
+        )
+
+    # --- Resource.clean() (formulario individual del admin) ---
+
+    def test_segundo_video_no_publicado_se_guarda(self):
+        video = self._video('Borrador', publicado=False)
+        video.full_clean()
+        video.save()
+        self.assertEqual(self.module.resources.filter(tipo='video').count(), 2)
+
+    def test_publicar_segundo_video_da_error_con_titulo_del_actual(self):
+        from django.core.exceptions import ValidationError
+
+        video = self._video('Nuevo', publicado=True)
+        with self.assertRaises(ValidationError) as ctx:
+            video.full_clean()
+        mensaje = ctx.exception.message_dict['is_published'][0]
+        self.assertIn('«Vídeo actual»', mensaje)
+        self.assertIn('Desactívalo primero', mensaje)
+
+    def test_desactivar_el_actual_y_publicar_otro_funciona(self):
+        self.actual.is_published = False
+        self.actual.full_clean()
+        self.actual.save()
+        video = self._video('Nuevo', publicado=True)
+        video.full_clean()
+        video.save()
+        self.assertEqual(
+            self.module.resources.filter(tipo='video', is_published=True).get(), video,
+        )
+
+    def test_otros_tipos_publicados_no_cuentan(self):
+        pdf = Resource(module=self.module, tipo=Resource.Tipo.PDF, order=3, titulo_es='P')
+        pdf.full_clean()
+
+    # --- Formset del inline del módulo ---
+
+    def _formset(self, filas):
+        from django.forms import inlineformset_factory
+
+        from apps.catalog.admin import ResourceInlineFormSet
+
+        FormSet = inlineformset_factory(
+            Module, Resource, formset=ResourceInlineFormSet, fields=self.FIELDS, extra=0,
+        )
+        existentes = list(self.module.resources.all())
+        data = {
+            'resources-TOTAL_FORMS': str(len(filas)),
+            'resources-INITIAL_FORMS': str(len(existentes)),
+            'resources-MIN_NUM_FORMS': '0',
+            'resources-MAX_NUM_FORMS': '1000',
+        }
+        for i, fila in enumerate(filas):
+            if i < len(existentes):
+                data[f'resources-{i}-id'] = str(existentes[i].pk)
+            data[f'resources-{i}-module'] = str(self.module.pk)
+            data[f'resources-{i}-tipo'] = fila.get('tipo', 'video')
+            data[f'resources-{i}-order'] = str(i + 1)
+            data[f'resources-{i}-titulo_es'] = fila['titulo']
+            if fila.get('publicado'):
+                data[f'resources-{i}-is_published'] = 'on'
+        return FormSet(data, instance=self.module)
+
+    def test_inline_publicar_segundo_video_da_error(self):
+        formset = self._formset([
+            {'titulo': 'Vídeo actual', 'publicado': True},
+            {'titulo': 'Nuevo', 'publicado': True},
+        ])
+        self.assertFalse(formset.is_valid())
+        self.assertIn('«Vídeo actual»', formset.forms[1].errors['is_published'][0])
+        self.assertNotIn('is_published', formset.forms[0].errors)
+
+    def test_inline_dos_videos_nuevos_publicados_da_error(self):
+        self.actual.delete()
+        formset = self._formset([
+            {'titulo': 'Uno', 'publicado': True},
+            {'titulo': 'Dos', 'publicado': True},
+        ])
+        self.assertFalse(formset.is_valid())
+        self.assertIn('«Uno»', formset.forms[1].errors['is_published'][0])
+
+    def test_inline_desactivar_actual_y_publicar_otro_en_el_mismo_envio(self):
+        formset = self._formset([
+            {'titulo': 'Vídeo actual', 'publicado': False},
+            {'titulo': 'Nuevo', 'publicado': True},
+        ])
+        self.assertTrue(formset.is_valid(), formset.errors)
+        formset.save()
+        self.assertEqual(
+            self.module.resources.get(tipo='video', is_published=True).titulo_es, 'Nuevo',
+        )
+
+    def test_inline_segundo_video_sin_publicar_se_guarda(self):
+        formset = self._formset([
+            {'titulo': 'Vídeo actual', 'publicado': True},
+            {'titulo': 'Borrador', 'publicado': False},
+        ])
+        self.assertTrue(formset.is_valid(), formset.errors)

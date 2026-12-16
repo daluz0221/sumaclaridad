@@ -1,10 +1,56 @@
 from django.contrib import admin
+from django.forms.models import BaseInlineFormSet
 
-from .models import Course, Module, Resource
+from .models import VIDEO_YA_PUBLICADO, Course, Module, Resource
+
+
+class ResourceInlineFormSet(BaseInlineFormSet):
+    """Un solo vídeo publicado por módulo, mirando todas las filas del formulario.
+
+    Resource.clean() no ve las filas nuevas sin guardar ni los cambios de otras
+    filas (p. ej. desactivar el vídeo actual y publicar otro en el mismo envío).
+    """
+
+    def _construct_form(self, i, **kwargs):
+        form = super()._construct_form(i, **kwargs)
+        form.instance._video_rule_in_formset = True
+        return form
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+
+        pks_en_formulario = {f.instance.pk for f in self.forms if f.instance.pk}
+        publicados = []  # (titulo, formulario o None si no está en el formulario)
+        if self.instance.pk:
+            fuera = Resource.objects.filter(
+                module=self.instance, tipo=Resource.Tipo.VIDEO, is_published=True,
+            ).exclude(pk__in=pks_en_formulario)
+            publicados += [(r.titulo_es, None) for r in fuera]
+
+        ya_publicados, nuevos = [], []
+        for form in self.forms:
+            data = getattr(form, 'cleaned_data', None)
+            if not data or self._should_delete_form(form):
+                continue
+            if data.get('tipo') != Resource.Tipo.VIDEO or not data.get('is_published'):
+                continue
+            destino = ya_publicados if form.instance.was_published_video() else nuevos
+            destino.append((data.get('titulo_es', ''), form))
+        publicados += ya_publicados + nuevos
+
+        if len(publicados) < 2:
+            return
+        actual, primero = publicados[0]
+        for _titulo, form in nuevos:
+            if form is not primero:
+                form.add_error('is_published', VIDEO_YA_PUBLICADO.format(titulo=actual))
 
 
 class ResourceInline(admin.TabularInline):
     model = Resource
+    formset = ResourceInlineFormSet
     extra = 1
     fields = (
         'tipo',
