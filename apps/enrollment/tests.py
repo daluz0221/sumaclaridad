@@ -617,3 +617,56 @@ class CursoContextoMaquetaTests(TestCase):
         self.client.force_login(staff)
         context = self._detail(self.mods[0]).context
         self.assertEqual(context['video_item']['titulo'], 'Borrador de vídeo')
+
+
+class MisCursosMaquetaTests(TestCase):
+    """SPEC 06b, paso 4: pantalla 07 Mis cursos."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='mis@test.com', password='Secreta123!', name='Ana Torres',
+            phone='3001112233', position='Jefa',
+        )
+        self.course = Course.objects.create(
+            slug='curso', titulo_es='Suma Claridad', descripcion_es='Curso para jefes.',
+        )
+        for n in (1, 2):
+            Module.objects.create(course=self.course, slug=f'm{n}', order=n, titulo_es=f'M{n}')
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        self.client.login(email='mis@test.com', password='Secreta123!')
+        self.url = reverse('curso:home')
+
+    def test_tarjeta_del_curso(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'class="course-card"')
+        self.assertContains(response, 'Ver módulos')
+        self.assertContains(response, '2 módulos · Vídeo, texto y PDF')
+        self.assertContains(response, 'badge--vigente')
+        self.assertContains(response, reverse('curso:module_list', args=['curso']))
+        self.assertNotContains(response, 'css/app.css')
+
+    def test_sin_imagen_muestra_marcador(self):
+        self.assertContains(self.client.get(self.url), 'Imagen pendiente del cliente')
+
+    def test_con_imagen_muestra_su_url(self):
+        import tempfile
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.catalog.tests import _png_bytes
+
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            self.course.image = SimpleUploadedFile('p.png', _png_bytes(), content_type='image/png')
+            self.course.save()
+            response = self.client.get(self.url)
+        self.assertContains(response, self.course.image.url)
+        self.assertNotContains(response, 'Imagen pendiente del cliente')
+
+    def test_sin_cursos_muestra_estado_vacio(self):
+        self.course.is_published = False
+        self.course.save(update_fields=['is_published'])
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Sin cursos')
+        self.assertContains(response, 'Ir a mi cuenta')
+        self.assertNotContains(response, 'class="course-card"')

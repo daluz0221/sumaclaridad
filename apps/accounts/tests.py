@@ -280,13 +280,14 @@ class SiteChromeTests(TestCase):
                 self.assertNotIn('data-scope-select', html)
                 self.assertNotIn('Privacidad', html)
 
-    def test_pantallas_del_curso_cargan_app_css(self):
+    def test_mis_cursos_carga_solo_la_maqueta(self):
+        # SPEC 06b: la pantalla 07 ya no carga el app.css provisional.
         Enrollment.objects.create(user=self.user, course=self.course).activate()
         client = Client()
         client.login(email='chrome@test.com', password='Secreta123!')
         response = client.get(reverse('curso:home'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'css/app.css')
+        self.assertNotContains(response, 'css/app.css')
         self.assertContains(response, 'css/styles.css')
 
 

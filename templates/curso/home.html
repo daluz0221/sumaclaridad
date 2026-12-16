@@ -1,25 +1,51 @@
 {% extends "base.html" %}
-{% load static %}
-{# CSS heredado hasta la SPEC 06b #}
-{% block extra_css %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
+{% comment %}
+  Pantalla 07 · Mis cursos (maqueta_sumaclaridad/07-mis-cursos.html).
+  Contexto (CursoHomeView): courses = [{course, titulo, descripcion, image_url, module_count, enrollment}].
+  enrollment es None para el staff sin matrícula: no se muestra la línea de acceso.
+{% endcomment %}
 {% block title %}Mis cursos{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<h1>Mis cursos</h1>
-<p class="lede">Elige un curso con matrícula vigente. Los módulos se pueden recorrer en cualquier orden.</p>
-{% if courses %}
-  <ul class="card-list">
+<section class="page-hero on-dark">
+  <div class="container">
+    <p class="eyebrow">Curso</p>
+    <h1 class="display display--m">Mis cursos</h1>
+    <p class="lead">Los módulos se recorren en el orden que prefieras.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<section class="band band--tight band--papel" style="padding-bottom:88px" aria-label="Cursos de tu matrícula">
+  <div class="container">
     {% for item in courses %}
-      <li class="card">
-        <h2>
-          <a href="{% url 'curso:module_list' item.course.slug %}">{{ item.titulo }}</a>
-        </h2>
-        {% if item.descripcion %}
-          <p>{{ item.descripcion }}</p>
+      <article class="course-card" aria-labelledby="course-title-{{ forloop.counter }}"{% if not forloop.first %} style="margin-top:32px"{% endif %}>
+        {% if item.image_url %}
+          <div class="course-card__media">
+            <img src="{{ item.image_url }}" alt="" style="display:block;width:100%;height:100%;object-fit:cover">
+          </div>
+        {% else %}
+          <div class="ph course-card__media" role="img" aria-label="Imagen pendiente del cliente">
+            <span class="ph__label">Imagen pendiente del cliente</span>
+          </div>
         {% endif %}
-      </li>
+        <div class="course-card__body">
+          <p class="eyebrow" style="margin:0">{{ item.module_count }} módulo{{ item.module_count|pluralize }} · Vídeo, texto y PDF</p>
+          <h2 id="course-title-{{ forloop.counter }}" class="display display--m">{{ item.titulo }}</h2>
+          {% if item.descripcion %}<p>{{ item.descripcion }}</p>{% endif %}
+          {% if item.enrollment %}
+            <p class="access-line"><span class="badge badge--vigente">Vigente</span><span>Acceso hasta el {{ item.enrollment.expiration_date|date:"j M Y"|lower }}</span></p>
+          {% endif %}
+          <a class="btn btn--primary" href="{% url 'curso:module_list' item.course.slug %}" aria-label="Ver los módulos de {{ item.titulo }}">Ver módulos</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="empty">
+        <h2 class="display display--s">Sin cursos</h2>
+        <p>No hay cursos publicados para tu matrícula.</p>
+        <a class="btn btn--outline" href="{% url 'accounts:profile' %}#matricula">Ir a mi cuenta</a>
+      </div>
     {% endfor %}
-  </ul>
-{% else %}
-  <p class="empty">No hay cursos publicados para tu matrícula.</p>
-{% endif %}
+  </div>
+</section>
 {% endblock %}
