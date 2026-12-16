@@ -162,7 +162,6 @@ class ModuleDetailView(CourseEnrollmentRequiredMixin, DetailView):
                     'descargable': r.tipo == Resource.Tipo.PDF and is_s3_pdf_key(r.pdf_ref),
                 })
             return packed
-        context['video_items'] = pack(context['videos'])
         context['texto_items'] = pack(context['textos'])
         context['pdf_items'] = pack(context['pdfs'])
 

@@ -3,6 +3,7 @@
    Portado de maqueta_sumaclaridad/js/app.js, solo la parte real:
    hojas (menú y módulos) con cenefa, validación de formularios,
    mostrar contraseña y carrusel. Lo simulado de la maqueta no se porta.
+   SPEC 06b: póster del vídeo que carga el reproductor de Bunny al pulsar play.
    La validación de Django es la que manda: esta solo ayuda en el navegador.
    ========================================================================== */
 (function () {
@@ -212,6 +213,25 @@
     });
   }
 
+  /* ---------- Vídeo: póster + play que carga el iframe de Bunny ---------- */
+
+  // La URL firmada va en data-embed-src del .video__frame. Sin JS, el <noscript> trae el iframe.
+  function playVideo(button) {
+    const frame = button.closest('.video__frame');
+    if (!frame || !frame.dataset.embedSrc) return;
+    const src = frame.dataset.embedSrc;
+    const iframe = document.createElement('iframe');
+    iframe.src = src + (src.includes('?') ? '&' : '?') + 'autoplay=true';
+    iframe.title = frame.dataset.videoTitle || 'Vídeo del módulo';
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+    $$('.video__poster, [data-video-play]', frame).forEach((el) => el.remove());
+    frame.appendChild(iframe);
+    iframe.focus();
+  }
+
   /* ---------- Eventos delegados ---------- */
 
   document.addEventListener('click', (e) => {
@@ -220,6 +240,9 @@
 
     const close = e.target.closest('[data-sheet-close]');
     if (close) { closeSheet(close.closest('.sheet')); return; }
+
+    const play = e.target.closest('[data-video-play]');
+    if (play) { e.preventDefault(); playVideo(play); return; }
 
     if (e.target.classList && e.target.classList.contains('sheet')) { closeSheet(e.target); return; }
 

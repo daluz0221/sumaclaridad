@@ -208,7 +208,7 @@ class CursoNavegacionTests(TestCase):
         response = self.client.get(self.detail_url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Intro 1')
-        self.assertEqual(len(response.context['video_items']), 1)
+        self.assertEqual(response.context['video_item']['titulo'], 'Video 1')
         self.assertEqual(len(response.context['pdf_items']), 2)
     def test_modulo_no_publicado_es_404(self):
         self._login_activo()
@@ -843,3 +843,51 @@ class DetalleModuloMaquetaTests(TestCase):
         self.assertIn('Estás aquí', actual)
         self.assertIn('Módulo 2', actual)
         self.assertIn('data-sheet-open="modules-sheet"', html)
+
+
+@override_settings(BUNNY_LIBRARY_ID='12345', BUNNY_TOKEN_SECURITY_KEY='clave-de-prueba')
+class VideoPosterMaquetaTests(TestCase):
+    """SPEC 06b, paso 7: vídeo de la pantalla 09 con póster y play."""
+
+    VIDEO_ID = '3f2b8c1e-0000-4000-8000-000000000001'
+
+    def setUp(self):
+        from apps.catalog.models import Resource
+
+        self.user = User.objects.create_user(
+            email='vid@test.com', password='Secreta123!', name='Ana Torres',
+            phone='3001112233', position='Jefa',
+        )
+        self.course = Course.objects.create(slug='curso', titulo_es='Suma Claridad')
+        self.module = Module.objects.create(course=self.course, slug='m1', order=1, titulo_es='M1')
+        self.video = Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.VIDEO, order=1,
+            titulo_es='Delegación efectiva', video_ref=self.VIDEO_ID,
+        )
+        Enrollment.objects.create(user=self.user, course=self.course).activate()
+        self.client.login(email='vid@test.com', password='Secreta123!')
+        self.url = reverse('curso:module_detail', kwargs={'course_slug': 'curso', 'module_slug': 'm1'})
+
+    def test_poster_y_play_con_la_url_firmada(self):
+        response = self.client.get(self.url)
+        embed_url = response.context['video_item']['embed_url']
+        self.assertIn(f'/embed/12345/{self.VIDEO_ID}?token=', embed_url)
+        self.assertContains(response, 'data-video-play')
+        self.assertContains(response, 'class="video__poster"')
+        from django.utils.html import escape
+
+        self.assertContains(response, f'data-embed-src="{escape(embed_url)}"', html=False)
+        self.assertContains(response, 'Delegación efectiva · Vídeo del módulo')
+
+    def test_el_iframe_solo_esta_dentro_de_noscript(self):
+        html = self.client.get(self.url).content.decode()
+        self.assertEqual(html.count('<iframe'), 1)
+        noscript = html.split('<noscript>', 1)[1].split('</noscript>', 1)[0]
+        self.assertIn('<iframe', noscript)
+
+    def test_video_pendiente_muestra_estado_vacio(self):
+        self.video.video_ref = 'pending://m1-video'
+        self.video.save()
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Este módulo todavía no tiene vídeo.')
+        self.assertNotContains(response, 'data-video-play')

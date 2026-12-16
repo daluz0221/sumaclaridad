@@ -43,15 +43,22 @@
     <h2 id="video-title" class="mod-section__title">Vídeo</h2>
     {% if video_item and video_item.embed_url %}
       <figure class="video">
-        <div class="video__frame">
-          <iframe
-            src="{{ video_item.embed_url }}"
-            title="{{ video_item.titulo }}"
-            loading="lazy"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            allowfullscreen
-            style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+        {% comment %}Póster + play: static/js/app.js crea el iframe al pulsar. Sin JS, lo trae el noscript.{% endcomment %}
+        <div class="video__frame" data-embed-src="{{ video_item.embed_url }}" data-video-title="{{ video_item.titulo }}">
+          <div class="video__poster" aria-hidden="true"></div>
+          <button type="button" class="video__play" data-video-play aria-label="Reproducir vídeo">
+            <svg class="video__icon-play" viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+          </button>
+          <noscript>
+            <iframe
+              src="{{ video_item.embed_url }}"
+              title="{{ video_item.titulo }}"
+              loading="lazy"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowfullscreen
+              style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>
+          </noscript>
         </div>
         <figcaption class="video__caption">
           <p class="video__title">{{ video_item.titulo }} · Vídeo del módulo</p>
