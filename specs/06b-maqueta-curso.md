@@ -41,12 +41,12 @@ Versión de la maqueta usada como referencia: la misma de la SPEC 06 (commit `de
 - Contadores dinámicos ("3 de 6 módulos completados", "Ver todos los módulos").
 - El certificado no disponible redirige a la 08 con un aviso, en vez de dar 403.
 - Borrar `static/css/app.css`.
-- README y `specs/pendientes-para-afinar.md` (punto 6: imágenes públicas en S3).
+- README y comprobación de `specs/pendientes-para-afinar.md` (punto 6: imágenes administrables y en S3).
 - Verificación visual con Claude in Chrome a 390, 768 y 1280 px.
 
 **Fuera (para specs futuras):**
 
-- Subir `Course.image` (y cualquier imagen pública) a S3 y servirla en producción (`specs/pendientes-para-afinar.md`, punto 6).
+- Subir `Course.image` (y cualquier imagen de la web) a S3, servirla en producción y verificar que todas las imágenes son administrables (`specs/pendientes-para-afinar.md`, punto 6).
 - Imágenes distintas para la tarjeta y la portada final (hoy una sola, `Course.image`).
 - Insignia propia para "Rechazado".
 - Reproductor propio con progreso, tiempo o controles (lo simulado de la maqueta).
@@ -216,17 +216,7 @@ Cada paso deja la app funcional y los tests en verde.
    - Borrar `static/css/app.css`.
    - Test nuevo: ninguna página de `/curso/` ni de `/accounts/` contiene `app.css`.
    - README: quitar la línea "Las pantallas del curso… todavía cargan `static/css/app.css`". Añadir `Course.image`, `MEDIA_URL` y que las imágenes públicas solo se sirven con `DEBUG=True`.
-   - Añadir a `specs/pendientes-para-afinar.md` el punto 6, "Imágenes públicas en S3":
-     - **Origen y fecha:** SPEC 06b, 2026-12-15.
-     - **Situación actual:** `Course.image` se guarda en `media/public/courses/` y Django solo la sirve con `DEBUG=True`. En producción no se vería.
-     - **Lo que se quiere:** subir las imágenes del curso (tarjeta de 07 y portada de 12) a S3 y servirlas en producción.
-     - **Preguntas a resolver:**
-       - ¿Mismo bucket que los PDF con un prefijo público, o un bucket aparte?
-       - ¿URL pública directa, CloudFront o URL prefirmada?
-       - ¿`django-storages` o el cliente `boto3` actual?
-       - ¿Se redimensiona o se convierte a WebP al subir?
-       - ¿Va junto con la SPEC 08 (producción)?
-     - **Spec:** sin asignar.
+   - Comprobar que `specs/pendientes-para-afinar.md` tiene el punto 6, "Todas las imágenes de la web, administrables y en S3". Se anotó durante el paso 1, a petición del usuario (2026-12-15). Si `Course.image` o `MEDIA_URL` cambian durante la implementación, actualizar su "Situación actual".
 9. **Verificación visual.**
    - Con Claude in Chrome, capturar 07, 08 (con algunos módulos completados), 08 con todos completados (12) y 09 (pendiente, completado y sin recursos), y su equivalente en la maqueta, a 390, 768 y 1280 px.
    - Comprobar a mano: el botón de play carga el vídeo; "Ver todos los módulos" abre la hoja, Escape la cierra y el foco vuelve al botón.
@@ -260,7 +250,7 @@ Cada paso deja la app funcional y los tests en verde.
 - [ ] El staff ve "No publicado" en los módulos sin publicar (08 y 09) y la nota "Vista de staff" en 09. El alumno nunca los ve.
 - [ ] Ningún texto de 07, 08 o 09 dice "seis" ni "6" fijos: los contadores salen de los datos.
 - [ ] Las capturas de Django y de la maqueta de 07, 08, 12 y 09 a 390, 768 y 1280 px no tienen diferencias de estructura (mismo orden de bloques, mismos componentes). Solo varían los textos de ejemplo y lo simulado.
-- [ ] `specs/pendientes-para-afinar.md` tiene el punto 6, "Imágenes públicas en S3", con origen, situación actual, lo que se quiere y preguntas.
+- [ ] `specs/pendientes-para-afinar.md` tiene el punto 6, "Todas las imágenes de la web, administrables y en S3", y su "Situación actual" coincide con lo implementado.
 - [ ] El README ya no dice que las pantallas del curso cargan `app.css`.
 
 ---

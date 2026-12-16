@@ -71,3 +71,29 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Un curso sin módulos publicados sigue sin permitir certificado? (Hoy, con 0 módulos, devuelve `False`.)
   - ¿Va como spec propia o junto con otra del curso?
 - **Spec:** sin asignar.
+
+## 6. Todas las imágenes de la web, administrables y en S3
+
+- **Origen:** SPEC 06b (campo `Course.image`) y decisión del usuario.
+- **Fecha:** 2026-12-15
+- **Requisito confirmado por el usuario (2026-12-15):** todas las imágenes de la web deben ser administrables. Se cargan desde el admin y se guardan en S3. Ninguna imagen de contenido va fija en `static/` ni en las plantillas.
+- **Situación actual tras SPEC 06b:**
+  - La única imagen administrable es `Course.image` (tarjeta de 07 y portada de 12). Se guarda en `media/public/courses/` y Django solo la sirve con `DEBUG=True` (`core/media.py`). En producción no se vería.
+  - En `static/` y `templates/` no hay archivos de imagen ni etiquetas `<img>` (revisado el 2026-12-15). Los `url()` de `static/css/styles.css` son SVG decorativos incrustados en el CSS (cenefas e iconos), no imágenes de contenido.
+  - Las pantallas que aún no existen (01 Home, About, legales) usan marcadores "Fotografía pendiente del cliente" en la maqueta.
+- **Lo que se quiere:**
+  1. **Verificar** que todas las imágenes de la web son administrables y se guardan en S3: buscar en `templates/`, `static/` y en cada `ImageField`/`FileField` de imagen de los modelos.
+  2. **Si ya está listo:** solo avisar, sin cambios.
+  3. **Si no está listo:** hacer los cambios necesarios:
+     - convertir cada imagen fija de contenido en un campo de imagen editable desde el admin;
+     - guardar las imágenes en S3 y servirlas en producción;
+     - mantener el marcador de la maqueta cuando el campo está vacío.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Mismo bucket que los PDF con un prefijo público (`public/`), o un bucket aparte?
+  - ¿URL pública directa, CloudFront o URL prefirmada?
+  - ¿`django-storages` o el cliente `boto3` actual?
+  - ¿Se redimensiona o se convierte a WebP al subir? ¿Límite de tamaño?
+  - ¿Los SVG decorativos del CSS, iconos y logotipo quedan fuera de la regla? (Recomendación: sí. Son diseño, no contenido, y viven en la maqueta.)
+  - ¿Cómo se pasan a S3 las imágenes subidas en local antes del go-live: se vuelven a subir a mano o con un comando?
+  - ¿Va junto con la SPEC 08 (producción) o en una spec propia antes del go-live?
+- **Spec:** sin asignar.
