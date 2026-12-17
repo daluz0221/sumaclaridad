@@ -12,7 +12,7 @@
     </a>
     <nav class="site-nav" aria-label="Navegación principal">
       <ul class="site-nav__list">
-        <li><a class="site-nav__link" href="{{ home_url }}">Inicio</a></li>
+        <li><a class="site-nav__link" href="{{ home_url }}"{% if nav_current == 'inicio' %} aria-current="page"{% endif %}>Inicio</a></li>
         {% if nav_session == 'user' %}
           <li><a class="site-nav__link" href="{{ nav_course_url }}"{% if nav_current == 'curso' %} aria-current="page"{% endif %}>Curso</a></li>
           <li><a class="site-nav__link" href="{% url 'accounts:profile' %}"{% if nav_current == 'cuenta' %} aria-current="page"{% endif %}>Mi cuenta</a></li>
@@ -51,7 +51,7 @@
       <p class="sheet__divider"><span>Navegación</span></p>
       {% if nav_session == 'user' %}<p class="sheet__user">Hola, {{ nav_greet }}</p>{% endif %}
       <ul class="sheet-list">
-        <li><a class="sheet-link" href="{{ home_url }}">Inicio</a></li>
+        <li><a class="sheet-link" href="{{ home_url }}"{% if nav_current == 'inicio' %} aria-current="page"{% endif %}>Inicio</a></li>
         {% if nav_session == 'user' %}
           <li><a class="sheet-link" href="{{ nav_course_url }}"{% if nav_current == 'curso' %} aria-current="page"{% endif %}>Curso</a></li>
           <li><a class="sheet-link" href="{% url 'accounts:profile' %}"{% if nav_current == 'cuenta' %} aria-current="page"{% endif %}>Mi cuenta</a></li>

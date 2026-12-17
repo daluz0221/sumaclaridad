@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
@@ -310,3 +311,122 @@ class EstadoVisitanteTests(TestCase):
         for user in (staff, superuser):
             self.assertEqual(estado_visitante(user, self.course), 'con-acceso')
             self.assertEqual(estado_visitante(user, None), 'con-acceso')
+
+
+class HomeTestCase(TestCase):
+    """Base para probar la Home con los cuatro visitantes."""
+
+    def setUp(self):
+        self.course = crear_curso('suma-claridad', modulos=6)
+        self.home = HomePage.load()
+        self.alumno = crear_usuario('alumno@test.com')
+        Enrollment.objects.create(user=self.alumno, course=self.course).activate()
+        self.sin_matricula = crear_usuario('sin@test.com')
+        self.staff = crear_usuario('staff@test.com', is_staff=True)
+
+    def get_home(self, user=None):
+        self.client.logout()
+        if user:
+            self.client.force_login(user)
+        return self.client.get('/')
+
+
+class HomePortadaTests(HomeTestCase):
+    """SPEC 05 · paso 5: ruta, portada y "Para quién es"."""
+
+    def assertBotones(self, response, *botones):
+        html = response.content.decode()
+        inicio = html.index('hero__actions')
+        acciones = html[inicio:html.index('</div>', inicio)]
+        self.assertEqual(
+            re.findall(r'href="([^"]+)">([^<]+)</a>', acciones), list(botones),
+        )
+
+    def test_responde_200_a_cualquier_visitante(self):
+        for user in (None, self.alumno, self.sin_matricula, self.staff):
+            with self.subTest(user=user):
+                response = self.get_home(user)
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, 'pages/home.html')
+
+    def test_botones_de_cada_visitante(self):
+        perfil = reverse('accounts:profile')
+        curso = reverse('curso:module_list', args=[self.course.slug])
+        self.assertBotones(
+            self.get_home(),
+            (reverse('accounts:register'), 'Crear cuenta'), (reverse('accounts:login'), 'Entrar'),
+        )
+        for user in (self.alumno, self.staff):
+            self.assertBotones(
+                self.get_home(user), (curso, 'Ir al curso'), (perfil, 'Mi cuenta'),
+            )
+        self.assertBotones(
+            self.get_home(self.sin_matricula),
+            (f'{perfil}#matricula', 'Ver mi matrícula'), (perfil, 'Mi cuenta'),
+        )
+
+    def test_sin_ningun_curso(self):
+        Course.objects.all().delete()
+        for user in (None, self.sin_matricula, self.staff):
+            response = self.get_home(user)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, '{modulos}')
+            self.assertNotRegex(response.content.decode(), r'\[[^\[\]<]*\|[^\[\]<]*\]')
+        # El último visitante es el staff.
+        self.assertBotones(
+            response,
+            (reverse('curso:home'), 'Ir al curso'), (reverse('accounts:profile'), 'Mi cuenta'),
+        )
+        # El dato del curso cuyo valor era solo {modulos} no se muestra.
+        self.assertEqual(len(response.context['facts']), 3)
+
+    def test_titulo_y_enlace_inicio_marcado(self):
+        response = self.get_home()
+        self.assertContains(
+            response,
+            '<title>Suma Claridad · Curso virtual para quienes dirigen equipos</title>',
+        )
+        self.assertContains(response, 'href="/" aria-current="page">Inicio</a>', count=2)
+        self.assertContains(response, 'site-header--dark')
+        login = self.client.get(reverse('accounts:login'))
+        self.assertNotContains(login, 'href="/" aria-current="page"')
+
+    def test_cifras_segun_los_modulos_publicados(self):
+        response = self.get_home()
+        self.assertContains(response, '<dd>6 módulos</dd>')
+        self.assertContains(response, '<span class="fact__value">06</span>')
+        self.assertContains(response, 'al completar los 6 módulos.')
+        self.course.modules.exclude(slug='m1').update(is_published=False)
+        response = self.get_home()
+        self.assertContains(response, '<dd>1 módulo</dd>')
+        self.assertContains(response, '<span class="fact__value">01</span>')
+        self.assertContains(response, 'al completar el módulo.')
+
+    def test_un_cambio_de_texto_se_ve_y_se_escapa(self):
+        self.home.hero_texto_es = 'Texto nuevo con {modulos} módulos'
+        self.home.curso_texto_es = 'Uno <b>x</b>\n\nDos'
+        self.home.save()
+        response = self.get_home()
+        self.assertContains(response, 'Texto nuevo con 6 módulos')
+        self.assertContains(response, '<p>Uno &lt;b&gt;x&lt;/b&gt;</p>')
+        self.assertContains(response, '<p>Dos</p>')
+
+    def test_sin_imagenes_no_hay_rotulos_pendientes(self):
+        response = self.get_home()
+        self.assertNotContains(response, 'pendiente del cliente')
+        self.assertNotContains(response, 'ph-tag')
+        self.assertContains(response, '<div class="ph arch" aria-hidden="true"></div>')
+
+    def test_con_imagenes(self):
+        # Sin archivo real: la plantilla solo necesita la URL.
+        HomePage.objects.filter(pk=1).update(
+            hero_imagen='public/home/hero.jpg',
+            curso_imagen='public/home/equipo.jpg',
+            curso_imagen_alt_es='Un equipo reunido',
+        )
+        response = self.get_home()
+        self.assertContains(response, "url('/media/public/home/hero.jpg')")
+        self.assertContains(
+            response, '<img src="/media/public/home/equipo.jpg" alt="Un equipo reunido"',
+        )
+        self.assertNotContains(response, 'class="ph arch"')

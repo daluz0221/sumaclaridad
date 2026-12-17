@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Inicio{% endblock %} · Suma Claridad</title>
+  <title>{% block full_title %}{% block title %}Inicio{% endblock %} · Suma Claridad{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
   {% comment %}CSS adicional de una página, si alguna lo necesita: va antes para que la maqueta prevalezca.{% endcomment %}
   {% block extra_css %}{% endblock %}

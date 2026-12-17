@@ -2,6 +2,7 @@ from django.urls import reverse
 
 # url_name (o namespace) → id de enlace activo en la cabecera de la maqueta.
 _NAV_CURRENT = {
+    ':root': 'inicio',  # sin namespace (core/urls.py)
     'accounts:register': 'registro',
     'accounts:login': 'entrar',
     'accounts:profile': 'cuenta',

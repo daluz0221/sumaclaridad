@@ -9,32 +9,13 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
-from django.urls import reverse, reverse_lazy
-from django.views.generic import CreateView, RedirectView, TemplateView
+from django.urls import reverse_lazy
+from django.views.generic import CreateView, TemplateView
 from apps.catalog.i18n import get_content_language
 from apps.enrollment.access import access_denied_context
 from apps.reviews.services import contexto_opinion
 
 from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
-
-
-class RootRedirectView(RedirectView):
-    """
-    '/' provisional hasta la Home pública (SPEC 05):
-    - sin sesión → login
-    - staff o matrícula vigente → /curso/
-    - con sesión sin matrícula vigente → perfil (evita el 403 de /curso/)
-    """
-
-    permanent = False
-
-    def get_redirect_url(self, *args, **kwargs):
-        user = self.request.user
-        if not user.is_authenticated:
-            return reverse('accounts:login')
-        if user.is_staff or user.is_superuser or user.enrollments.in_effect().exists():
-            return reverse('curso:home')
-        return reverse('accounts:profile')
 
 
 class RegisterView(CreateView):

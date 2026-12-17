@@ -17,11 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
-from apps.accounts.views import RootRedirectView
+from apps.pages.views import HomeView
 from core.media import serve_public_media
 
 urlpatterns = [
-    path('', RootRedirectView.as_view(), name='root'),
+    path('', HomeView.as_view(), name='root'),
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('accounts/', include('apps.reviews.urls')),

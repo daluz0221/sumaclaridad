@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% comment %}
+  Pantalla 01 · Home pública (maqueta_sumaclaridad/01-home.html).
+  Contexto (HomeView): home (solo para las imágenes), textos (ya resueltos, sin sufijo _es), estado,
+  hero_facts, facts, boton_principal, boton_secundario.
+  Sin foto no hay rótulo "pendiente del cliente": queda el fondo de styles.css.
+{% endcomment %}
+{% block full_title %}Suma Claridad · Curso virtual para quienes dirigen equipos{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}
+{# 1. Portada #}
+<section class="hero on-dark" aria-labelledby="hero-title">
+  <div class="hero__media" aria-hidden="true"{% if home.hero_imagen %} style="background:linear-gradient(180deg, rgba(35, 41, 32, .78), rgba(35, 41, 32, .84)), url('{{ home.hero_imagen.url }}') center / cover no-repeat"{% endif %}></div>
+  <div class="container hero__inner">
+    {% if hero_facts %}
+      <dl class="hero__meta">
+        {% for fact in hero_facts %}<div><dt>{{ fact.etiqueta }}</dt><dd>{{ fact.valor }}</dd></div>{% endfor %}
+      </dl>
+    {% endif %}
+    <h1 id="hero-title" class="display display--xl hero__title">
+      <span class="hero__title-line">{{ textos.hero_titulo_inicio }}</span> <span class="hero__title-line w600">{{ textos.hero_titulo_destacado }}</span>
+    </h1>
+    <p class="hero__lead">{{ textos.hero_texto }}</p>
+    <div class="btn-row hero__actions">
+      <a class="btn btn--light" href="{{ boton_principal.url }}">{{ boton_principal.texto }}</a>
+      <a class="btn btn--outline-light" href="{{ boton_secundario.url }}">{{ boton_secundario.texto }}</a>
+    </div>
+  </div>
+</section>
+
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+{# 2. Para quién es y qué incluye #}
+<section class="band band--papel" aria-labelledby="about-title">
+  <div class="container about">
+    <div>
+      {% if textos.curso_antetitulo %}<p class="eyebrow">{{ textos.curso_antetitulo }}</p>{% endif %}
+      <h2 id="about-title" class="display display--l">{{ textos.curso_titulo }}</h2>
+      <div class="prose about__text">{{ textos.curso_texto|linebreaks }}</div>
+      {% if facts or textos.curso_dato_ancho %}
+        <ul class="facts" aria-label="Qué incluye">
+          {% for fact in facts %}
+            <li class="fact"><span class="fact__value">{{ fact.valor }}</span><span class="fact__label">{{ fact.texto }}</span></li>
+          {% endfor %}
+          {% if textos.curso_dato_ancho %}
+            <li class="fact fact--wide"><span class="fact__value" aria-hidden="true">✦</span><span class="fact__label">{{ textos.curso_dato_ancho }}</span></li>
+          {% endif %}
+        </ul>
+      {% endif %}
+    </div>
+    {% if home.curso_imagen %}
+      <div class="arch" style="position:relative;overflow:hidden">
+        <img src="{{ home.curso_imagen.url }}" alt="{{ textos.curso_imagen_alt }}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+      </div>
+    {% else %}
+      <div class="ph arch" aria-hidden="true"></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
