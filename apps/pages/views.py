@@ -3,8 +3,15 @@ from urllib.parse import urlencode
 from django.urls import reverse
 from django.views.generic import TemplateView
 
+from apps.reviews.models import Review
+from apps.reviews.services import nombre_publico
+
 from .models import HomePage
 from .services import con_marcadores, curso_de_la_home, estado_visitante
+
+
+# Los puntos del carrusel caben en el móvil.
+MAX_OPINIONES = 6
 
 
 def _textos(obj, modulos):
@@ -53,6 +60,20 @@ def _url_modulo(module, course, estado):
     return detalle
 
 
+def _opiniones(home):
+    """Solo salen la firma pública y el cargo: nunca el apellido completo ni el email."""
+    if not home.mostrar_opiniones:
+        return []
+    return [
+        {
+            'texto': review.texto,
+            'autor': nombre_publico(review.user),
+            'cargo': review.user.position,
+        }
+        for review in Review.objects.para_home()[:MAX_OPINIONES]
+    ]
+
+
 class HomeView(TemplateView):
     """Pantalla 01 · Home pública. Nunca redirige: la sesión solo cambia botones y enlaces."""
 
@@ -90,6 +111,8 @@ class HomeView(TemplateView):
                 'anonimo': textos['modulos_nota_anonimo'],
                 'sin-acceso': textos['modulos_nota_sin_acceso'],
             }.get(estado, ''),
+            opiniones=_opiniones(home),
+            faqs=[_textos(faq, total) for faq in home.faqs.filter(activa=True, mostrar_en_home=True)],
             boton_principal=boton_principal,
             boton_secundario=boton_secundario,
         )

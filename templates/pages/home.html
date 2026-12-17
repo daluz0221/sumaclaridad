@@ -3,7 +3,7 @@
   Pantalla 01 · Home pública (maqueta_sumaclaridad/01-home.html).
   Contexto (HomeView): home (solo para las imágenes), textos (ya resueltos, sin sufijo _es), estado,
   hero_facts, facts, steps, modules [{num, titulo, resumen, url}], modulos_nota,
-  boton_principal, boton_secundario.
+  opiniones [{texto, autor, cargo}], faqs [{pregunta, respuesta}], boton_principal, boton_secundario.
   Sin foto no hay rótulo "pendiente del cliente": queda el fondo de styles.css.
 {% endcomment %}
 {% block full_title %}Suma Claridad · Curso virtual para quienes dirigen equipos{% endblock %}
@@ -114,4 +114,66 @@
   </div>
 </section>
 {% endif %}
+
+{# 5. Opiniones aprobadas #}
+{% if opiniones %}
+<section class="band band--papel" aria-labelledby="op-title">
+  <div class="container">
+    <div class="section-head">
+      {% if textos.opiniones_antetitulo %}<p class="eyebrow">{{ textos.opiniones_antetitulo }}</p>{% endif %}
+      <h2 id="op-title" class="display display--l">{{ textos.opiniones_titulo }}</h2>
+    </div>
+    <div class="opinions-carousel" data-carousel>
+      <ul class="opinions">
+        {% for opinion in opiniones %}
+          <li class="opinion" data-carousel-slide>
+            <p class="opinion__quote">{{ opinion.texto|linebreaksbr }}</p>
+            <p class="opinion__who">{% if opinion.autor %}<strong>{{ opinion.autor }}</strong> {% endif %}{{ opinion.cargo }}</p>
+          </li>
+        {% endfor %}
+      </ul>
+      {# Con una sola opinión, static/js/app.js oculta los controles. #}
+      <div class="carousel__nav" data-carousel-nav>
+        <button type="button" class="carousel__btn" data-carousel-prev aria-label="Opinión anterior">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+        </button>
+        <div class="carousel__dots" data-carousel-dots></div>
+        <button type="button" class="carousel__btn" data-carousel-next aria-label="Opinión siguiente">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# 6. Preguntas frecuentes #}
+{% if faqs %}
+<section class="band band--silk" id="faq" aria-labelledby="faq-title">
+  <div class="container faq-layout">
+    <div class="faq-layout__head">
+      {% if textos.faq_antetitulo %}<p class="eyebrow">{{ textos.faq_antetitulo }}</p>{% endif %}
+      <h2 id="faq-title" class="display display--l">{{ textos.faq_titulo }}</h2>
+    </div>
+    <div class="faq" data-single>
+      {% for faq in faqs %}
+        <details class="faq-item"{% if forloop.first %} open{% endif %}>
+          <summary>{{ faq.pregunta }}<span class="faq-item__icon" aria-hidden="true"></span></summary>
+          <div class="faq-item__body">{{ faq.respuesta|linebreaks }}</div>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# 7. Cierre #}
+<section class="finale on-dark" aria-labelledby="fin-title">
+  <div class="finale__media" aria-hidden="true"{% if home.cierre_imagen %} style="background:linear-gradient(180deg, rgba(35, 41, 32, .78), rgba(35, 41, 32, .84)), url('{{ home.cierre_imagen.url }}') center / cover no-repeat"{% endif %}></div>
+  <div class="container finale__inner">
+    <h2 id="fin-title" class="display display--xl">{{ textos.cierre_titulo_inicio }} <span class="w600 nowrap">{{ textos.cierre_titulo_destacado }}</span></h2>
+    <a class="btn btn--light" href="{{ boton_principal.url }}">{{ boton_principal.texto }}</a>
+  </div>
+</section>
 {% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="exhibicion" %}{% endblock %}

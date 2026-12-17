@@ -242,3 +242,20 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿El contenido real se escribe en el seed o se carga desde el admin? El seed sobrescribe los textos del curso, de sus módulos y de sus recursos cada vez que se ejecuta. (Recomendación de la SPEC 01: cargarlo desde el admin.)
   - ¿El PDF se guarda en el repo o fuera de él?
 - **Spec:** sin asignar.
+
+## 14. Página de preguntas frecuentes
+
+- **Origen:** SPEC 05 (paso 7, preguntas frecuentes de la Home) y decisión del usuario.
+- **Fecha:** 2026-12-17
+- **Requisito confirmado por el usuario (2026-12-17):** crear una página propia de preguntas frecuentes. Cada pregunta tiene dos casillas en el admin: "Activa" y "Mostrar en home".
+- **Situación actual:** las dos casillas ya existen en `FaqItem` (`apps/pages/models.py`). La Home muestra solo las preguntas que tienen las dos. Una pregunta activa sin "Mostrar en home" todavía no se ve en ningún sitio, porque la página no existe.
+- **Lo que se quiere (propuesta, por confirmar):** una página pública con todas las preguntas activas, tengan o no "Mostrar en home", en su orden y con el mismo acordeón de la Home.
+- **Falta el diseño:** `maqueta_sumaclaridad/` no tiene pantalla de preguntas frecuentes, solo la sección de la Home.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Quién diseña la pantalla: se añade a la maqueta, o se deriva de la sección de la Home?
+  - ¿Qué dirección tiene: `/preguntas-frecuentes/` o `/faqs/`?
+  - ¿Los enlaces del menú lámina y del pie pasan de `/#faq` a la página nueva?
+  - ¿La sección de la Home lleva un enlace "Ver todas las preguntas"?
+  - ¿Las preguntas se agrupan por temas?
+  - ¿Se siguen editando dentro de "Página de inicio" en el admin, o pasan a una pantalla propia?
+- **Spec:** sin asignar.

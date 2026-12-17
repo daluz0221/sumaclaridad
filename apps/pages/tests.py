@@ -11,6 +11,7 @@ from apps.catalog.models import Course, Module
 from apps.enrollment.models import Enrollment
 from apps.pages.models import HomePage
 from apps.pages.services import con_marcadores, curso_de_la_home, estado_visitante
+from apps.reviews.models import Review
 
 
 def crear_curso(slug, modulos=1, **kwargs):
@@ -165,10 +166,20 @@ class HomePageAdminTests(TestCase):
         data['faqs-TOTAL_FORMS'] = 6
         data.update({
             'faqs-5-home': 1, 'faqs-5-order': 6, 'faqs-5-activa': 'on',
+            'faqs-5-mostrar_en_home': 'on',
             'faqs-5-pregunta_es': '¿Otra?', 'faqs-5-respuesta_es': 'Sí.',
         })
         self.assertEqual(self.client.post(self.url, data).status_code, 302)
         self.assertEqual(self.home.faqs.count(), 6)
+
+    def test_desmarcar_mostrar_en_home_quita_la_pregunta(self):
+        self.assertContains(self.client.get(self.url), 'Mostrar en home')
+        self.assertContains(self.client.get('/'), '¿Cuánto dura el acceso?')
+        data = self._payload()
+        del data['faqs-1-mostrar_en_home']
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual(self.home.faqs.count(), 5)
+        self.assertNotContains(self.client.get('/'), '¿Cuánto dura el acceso?')
 
     def test_la_advertencia_y_los_marcadores_estan_a_la_vista(self):
         response = self.client.get(self.url)
@@ -492,3 +503,98 @@ class HomePasosYModulosTests(HomeTestCase):
         response = self.get_home()
         self.assertNotContains(response, 'id="how-title"')
         self.assertNotContains(response, 'id="modulos"')
+
+
+class HomeOpinionesFaqYCierreTests(HomeTestCase):
+    """SPEC 05 · paso 7: opiniones, preguntas frecuentes y cierre."""
+
+    def _opinion(self, n, estado=Review.Estado.APROBADA, texto=None, **user):
+        user.setdefault('name', f'Alumno{n} Apellido{n}')
+        return Review.objects.create(
+            user=crear_usuario(f'privado{n}@test.com', **user),
+            texto=texto or f'Opinión número {n}',
+            estado=estado,
+            revisada_en=timezone.now() + timedelta(minutes=n),
+        )
+
+    def test_salen_las_seis_de_revision_mas_reciente(self):
+        for n in range(1, 8):
+            self._opinion(n)
+        self._opinion(8, estado=Review.Estado.PENDIENTE)
+        self._opinion(9, estado=Review.Estado.RECHAZADA)
+        response = self.get_home()
+        self.assertEqual(
+            [o['texto'] for o in response.context['opiniones']],
+            [f'Opinión número {n}' for n in (7, 6, 5, 4, 3, 2)],
+        )
+        self.assertContains(response, 'data-carousel-slide', count=6)
+
+    def test_sin_aprobadas_o_con_el_interruptor_apagado_no_hay_seccion(self):
+        self._opinion(1, estado=Review.Estado.PENDIENTE)
+        self.assertNotContains(self.get_home(), 'id="op-title"')
+        self._opinion(2)
+        self.assertContains(self.get_home(), 'id="op-title"')
+        HomePage.objects.update(mostrar_opiniones=False)
+        self.assertNotContains(self.get_home(), 'id="op-title"')
+        self.assertNotContains(self.get_home(), 'Opinión número 2')
+
+    def test_firma_sin_apellido_ni_email(self):
+        self._opinion(1, name='Ana Torrealba', position='Jefa de ventas')
+        response = self.get_home()
+        self.assertContains(response, '<strong>Ana T.</strong> Jefa de ventas')
+        self.assertNotContains(response, 'Torrealba')
+        self.assertNotContains(response, 'privado1@test.com')
+
+    def test_el_html_de_una_opinion_se_escapa(self):
+        self._opinion(1, texto='<script>alert(1)</script>')
+        response = self.get_home()
+        self.assertNotContains(response, '<script>alert(1)')
+        self.assertContains(response, '&lt;script&gt;alert(1)&lt;/script&gt;')
+
+    def test_preguntas_activas_con_la_primera_abierta(self):
+        self.home.faqs.filter(order=1).update(activa=False)
+        response = self.get_home()
+        self.assertNotContains(response, '¿Qué incluye el acceso?')
+        self.assertContains(response, '<details class="faq-item"', count=4)
+        self.assertContains(
+            response, '<details class="faq-item" open>\n          <summary>¿Cuánto dura el acceso?',
+        )
+        self.assertContains(response, 'Cuando los 6 lo estén, podrás descargar')
+
+    def test_solo_salen_las_activas_con_mostrar_en_home(self):
+        self.home.faqs.filter(order=1).update(activa=False, mostrar_en_home=True)
+        self.home.faqs.filter(order=2).update(activa=True, mostrar_en_home=False)
+        self.home.faqs.filter(order=3).update(activa=False, mostrar_en_home=False)
+        self.assertEqual(
+            [faq['pregunta'] for faq in self.get_home().context['faqs']],
+            ['¿Cómo obtengo el certificado?', '¿Tengo que seguir los módulos en orden?'],
+        )
+        self.home.faqs.update(activa=True, mostrar_en_home=False)
+        self.assertNotContains(self.get_home(), 'id="faq"')
+
+    def test_sin_preguntas_activas_no_hay_seccion(self):
+        self.home.faqs.update(activa=False)
+        self.assertNotContains(self.get_home(), 'id="faq"')
+
+    def test_boton_de_cierre_segun_el_visitante(self):
+        casos = [
+            (None, reverse('accounts:register'), 'Crear cuenta'),
+            (self.alumno, reverse('curso:module_list', args=[self.course.slug]), 'Ir al curso'),
+            (
+                self.sin_matricula,
+                f"{reverse('accounts:profile')}#matricula",
+                'Ver mi matrícula',
+            ),
+        ]
+        for user, url, texto in casos:
+            with self.subTest(user=user):
+                html = self.get_home(user).content.decode()
+                cierre = html[html.index('finale__inner'):]
+                self.assertIn(f'<a class="btn btn--light" href="{url}">{texto}</a>', cierre)
+
+    def test_foto_de_cierre_y_pie(self):
+        response = self.get_home()
+        self.assertContains(response, '<div class="finale__media" aria-hidden="true"></div>')
+        self.assertContains(response, '--from:var(--exhibicion);--to:var(--silver)')
+        HomePage.objects.update(cierre_imagen='public/home/cierre.jpg')
+        self.assertContains(self.get_home(), "url('/media/public/home/cierre.jpg')")

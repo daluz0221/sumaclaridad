@@ -138,7 +138,8 @@ class FaqItem(models.Model):        # sin máximo
     order = models.PositiveSmallIntegerField(default=1)
     pregunta_es = models.CharField(max_length=200)
     respuesta_es = models.TextField()
-    activa = models.BooleanField(default=True)
+    activa = models.BooleanField(default=True)           # publicada o no
+    mostrar_en_home = models.BooleanField(default=True)  # sale en la Home si además está activa
 ```
 
 Los cuatro modelos de lista usan `ordering = ['order', 'id']`.
@@ -218,7 +219,7 @@ Sin ningún curso publicado, "Ir al curso" lleva a `curso:home`, y solo cuenta c
 | Cómo funciona | No hay pasos |
 | Índice de módulos | No hay ningún curso publicado con módulos publicados |
 | Opiniones | `mostrar_opiniones` es `False`, o no hay opiniones aprobadas |
-| Preguntas frecuentes | No hay preguntas activas |
+| Preguntas frecuentes | No hay preguntas activas con "Mostrar en home" |
 
 **Textos iniciales** (los demás se copian tal cual de `01-home.html`). En la tabla, `\|` es una barra normal:
 
@@ -380,6 +381,7 @@ Cada paso deja la app funcional y los tests en verde.
 - **Sí:** la Home solo en español, con sufijo `_es` en los campos. Añadir el inglés será una migración sencilla.
 - **Sí:** `Module.resumen_en` sí se crea, por coherencia con los demás campos de ese modelo.
 - **Sí:** 6 opiniones, la última de cada alumno. Los puntos del carrusel caben en el móvil.
+- **Sí:** cada pregunta frecuente tiene dos casillas: `activa` (se publica) y `mostrar_en_home` (sale en la Home). La Home solo muestra las que tienen las dos. Decisión del usuario (2026-12-17). La página propia de preguntas frecuentes queda en `specs/pendientes-para-afinar.md`, punto 14.
 - **Sí:** interruptor para ocultar las opiniones. Petición del usuario.
 - **Sí:** autor como "Ana T." con su cargo, como en la maqueta. Expone pocos datos.
 - **No:** avisar en la pantalla 10 de cómo se firma la opinión. Decisión del usuario: se cubre en los textos legales de la SPEC 05b.

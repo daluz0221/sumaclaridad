@@ -4,6 +4,7 @@
    hojas (menú y módulos) con cenefa, validación de formularios,
    mostrar contraseña y carrusel. Lo simulado de la maqueta no se porta.
    SPEC 06b: póster del vídeo que carga el reproductor de Bunny al pulsar play.
+   SPEC 05: acordeón de preguntas frecuentes.
    La validación de Django es la que manda: esta solo ayuda en el navegador.
    ========================================================================== */
 (function () {
@@ -295,6 +296,15 @@
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   });
+
+  // Preguntas frecuentes: una abierta a la vez. "toggle" no burbujea, por eso se captura.
+  document.addEventListener('toggle', (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+    const group = d.closest('[data-single]');
+    if (!group) return;
+    $$('details[open]', group).forEach((o) => { if (o !== d) o.open = false; });
+  }, true);
 
   // Si la validación del navegador falla, no se envía. Si pasa, el formulario se envía a Django.
   document.addEventListener('submit', (e) => {

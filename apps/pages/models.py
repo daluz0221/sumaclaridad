@@ -195,7 +195,16 @@ class FaqItem(models.Model):
     order = models.PositiveSmallIntegerField('orden', default=1)
     pregunta_es = models.CharField('pregunta', max_length=200)
     respuesta_es = models.TextField('respuesta')
-    activa = models.BooleanField('activa', default=True)
+    activa = models.BooleanField(
+        'activa',
+        default=True,
+        help_text='Si está desmarcada, la pregunta se guarda pero no se publica en ningún sitio.',
+    )
+    mostrar_en_home = models.BooleanField(
+        'mostrar en home',
+        default=True,
+        help_text='Sale en la página de inicio, si además está activa.',
+    )
 
     class Meta:
         ordering = ['order', 'id']
