@@ -529,7 +529,6 @@ class ProfileMaquetaTests(TestCase):
         self.assertContains(response, 'Texto legal pendiente')
         self.assertContains(response, f'href="{reverse("accounts:password_reset")}"')
 
-    def test_no_aparece_tu_opinion_ni_idioma(self):
+    def test_no_aparece_el_idioma(self):
         response = self._get()
-        self.assertNotContains(response, 'Tu opinión')
         self.assertNotContains(response, 'Idioma preferido')

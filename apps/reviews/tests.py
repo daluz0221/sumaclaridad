@@ -547,3 +547,76 @@ class OpinionPlantillaTests(TestCase):
         response = self.client.post(self.url, {'texto': TEXTO}, follow=True)
         self.assertContains(response, 'sysmsg--success')
         self.assertContains(response, 'data-dismiss aria-label="Cerrar mensaje"')
+
+
+class TarjetaOpinionPerfilTests(TestCase):
+    AVISO = 'Podrás dejar tu opinión cuando tengas acceso al curso.'
+    SIN_ENVIAR = 'Aún no has enviado ninguna opinión sobre el curso.'
+    RECHAZADA = 'El equipo revisó tu opinión y no se publicará.'
+    DEJAR = '<a class="btn btn--outline" href="/accounts/opinion/">Dejar una opinión</a>'
+    VER = '<a class="btn btn--outline" href="/accounts/opinion/">Ver mi opinión</a>'
+
+    def setUp(self):
+        fijar_nivel(Nivel.REGISTRADOS)
+        self.user = crear_usuario()
+        self.client.force_login(self.user)
+
+    def ver(self, estado=None):
+        if estado:
+            Review.objects.create(user=self.user, texto=TEXTO, estado=estado)
+        response = self.client.get(reverse('accounts:profile'))
+        self.assertContains(response, 'id="opinion"', count=1)
+        return response
+
+    def assertBoton(self, response, boton):
+        """Solo aparece el botón indicado; con None, ninguno."""
+        for otro in (self.DEJAR, self.VER):
+            self.assertContains(response, otro, count=int(otro == boton), html=True)
+
+    def test_no_enviada_con_permiso(self):
+        response = self.ver()
+        self.assertContains(response, self.SIN_ENVIAR)
+        self.assertNotContains(response, 'badge--en-revision')
+        self.assertNotContains(response, 'badge--publicada')
+        self.assertBoton(response, self.DEJAR)
+
+    def test_pendiente(self):
+        response = self.ver(Review.Estado.PENDIENTE)
+        self.assertContains(response, 'badge--en-revision')
+        self.assertContains(
+            response,
+            'Tu opinión está pendiente de revisión. '
+            'Se publicará en la página de inicio cuando el equipo la apruebe.',
+        )
+        self.assertBoton(response, self.VER)
+
+    def test_publicada(self):
+        response = self.ver(Review.Estado.APROBADA)
+        self.assertContains(response, 'badge--publicada')
+        self.assertContains(response, 'Tu opinión está publicada en la página de inicio.')
+        self.assertBoton(response, self.VER)
+
+    def test_publicada_sin_permiso_conserva_el_boton(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        self.assertBoton(self.ver(Review.Estado.APROBADA), self.VER)
+
+    def test_rechazada_con_permiso(self):
+        response = self.ver(Review.Estado.RECHAZADA)
+        self.assertContains(response, self.RECHAZADA)
+        self.assertNotContains(response, 'badge--publicada')
+        self.assertNotContains(response, 'badge--en-revision')
+        self.assertBoton(response, self.DEJAR)
+
+    def test_rechazada_sin_permiso_muestra_el_aviso_en_lugar_del_boton(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        response = self.ver(Review.Estado.RECHAZADA)
+        self.assertContains(response, self.RECHAZADA)
+        self.assertContains(response, self.AVISO)
+        self.assertBoton(response, None)
+
+    def test_sin_permiso_y_sin_opiniones(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        response = self.ver()
+        self.assertContains(response, self.AVISO)
+        self.assertNotContains(response, self.SIN_ENVIAR)
+        self.assertBoton(response, None)

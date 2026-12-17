@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% comment %}
   Pantalla 06 · Perfil (maqueta_sumaclaridad/06-perfil.html).
-  Sin la tarjeta "Tu opinión" (llega con la SPEC 03) ni el idioma preferido (solo español, SPEC 02).
+  Sin el idioma preferido (solo español, SPEC 02).
 {% endcomment %}
 {% block title %}Mi cuenta{% endblock %}
 {% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
@@ -89,6 +89,31 @@
           <span class="badge badge--sin-acceso">Sin acceso</span>
           <p>Aún no tienes matrículas. Cuando el pago se confirme, un administrador activará tu acceso.</p>
         </div>
+      {% endif %}
+    </section>
+
+    <section class="card" id="opinion" aria-labelledby="op-title" style="scroll-margin-top:16px">
+      <div class="card__head">
+        <h2 id="op-title" class="card__title">Tu opinión</h2>
+        {% if opinion_estado == 'pendiente' %}<span class="badge badge--en-revision">En revisión</span>
+        {% elif opinion_estado == 'publicada' %}<span class="badge badge--publicada">Publicada</span>{% endif %}
+      </div>
+      {% if opinion_estado == 'pendiente' %}
+        <p>Tu opinión está pendiente de revisión. Se publicará en la página de inicio cuando el equipo la apruebe.</p>
+      {% elif opinion_estado == 'publicada' %}
+        <p>Tu opinión está publicada en la página de inicio.</p>
+      {% elif opinion_estado == 'rechazada' %}
+        <p>El equipo revisó tu opinión y no se publicará.</p>
+        {% if aviso_sin_permiso %}<p>{{ aviso_sin_permiso }}</p>{% endif %}
+      {% elif aviso_sin_permiso %}
+        <p>{{ aviso_sin_permiso }}</p>
+      {% else %}
+        <p>Aún no has enviado ninguna opinión sobre el curso.</p>
+      {% endif %}
+      {% if opinion_estado == 'pendiente' or opinion_estado == 'publicada' %}
+        <div style="margin-top:18px"><a class="btn btn--outline" href="{% url 'reviews:opinion' %}">Ver mi opinión</a></div>
+      {% elif puede_enviar %}
+        <div style="margin-top:18px"><a class="btn btn--outline" href="{% url 'reviews:opinion' %}">Dejar una opinión</a></div>
       {% endif %}
     </section>
 

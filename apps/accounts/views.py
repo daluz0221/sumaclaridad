@@ -13,6 +13,7 @@ from django.urls import reverse, reverse_lazy
 from django.views.generic import CreateView, RedirectView, TemplateView
 from apps.catalog.i18n import get_content_language
 from apps.enrollment.access import access_denied_context
+from apps.reviews.services import contexto_opinion
 
 from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
 
@@ -83,6 +84,7 @@ class ProfileView(LoginRequiredMixin, TemplateView):
             })
         context['enrollment_items'] = items
         context.update(self._estado_principal(items))
+        context.update(contexto_opinion(self.request.user))
         return context
 
     @staticmethod
