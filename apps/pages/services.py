@@ -1,6 +1,12 @@
+import re
+
 from django.db.models import Exists, OuterRef
 
 from apps.catalog.models import Course, Module
+
+MARCADOR = '{modulos}'
+# [con uno|con varios]: una única barra y sin corchetes dentro.
+SINGULAR_PLURAL = re.compile(r'\[([^\[\]|]*)\|([^\[\]|]*)\]')
 
 
 def curso_de_la_home(home) -> Course | None:
@@ -15,3 +21,29 @@ def curso_de_la_home(home) -> Course | None:
     )
     destacado = mostrables.filter(pk=home.curso_destacado_id).first()
     return destacado or mostrables.order_by('titulo_es', 'pk').first()
+
+
+def con_marcadores(texto, modulos, dos_cifras=False) -> str:
+    """
+    Resuelve [con uno|con varios] y después {modulos}.
+
+    Con 0 módulos el marcador desaparece y se juntan los espacios, pero no los
+    saltos de línea, que separan párrafos. Lo que no encaja se deja igual.
+    """
+    texto = SINGULAR_PLURAL.sub(lambda m: m[1] if modulos == 1 else m[2], texto)
+    if MARCADOR not in texto:
+        return texto
+    if modulos:
+        return texto.replace(MARCADOR, f'{modulos:02d}' if dos_cifras else str(modulos))
+    return re.sub(r' {2,}', ' ', texto.replace(MARCADOR, '')).strip()
+
+
+def estado_visitante(user, course) -> str:
+    """'anonimo' | 'con-acceso' | 'sin-acceso', respecto al curso de la Home."""
+    if not user.is_authenticated:
+        return 'anonimo'
+    if user.is_staff or user.is_superuser:
+        return 'con-acceso'
+    if course and user.enrollments.in_effect().filter(course=course).exists():
+        return 'con-acceso'
+    return 'sin-acceso'

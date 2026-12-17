@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages import get_messages
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -11,7 +11,13 @@ from apps.catalog.models import Course
 from apps.enrollment.models import Certificate, Enrollment
 
 from .models import Review, ReviewSettings
-from .services import aviso_sin_permiso, puede_enviar, puede_opinar, ultima_opinion
+from .services import (
+    aviso_sin_permiso,
+    nombre_publico,
+    puede_enviar,
+    puede_opinar,
+    ultima_opinion,
+)
 
 User = get_user_model()
 
@@ -620,3 +626,23 @@ class TarjetaOpinionPerfilTests(TestCase):
         self.assertContains(response, self.AVISO)
         self.assertNotContains(response, self.SIN_ENVIAR)
         self.assertBoton(response, None)
+
+
+class NombrePublicoTests(SimpleTestCase):
+    """SPEC 05 · paso 4: firma de las opiniones en la Home."""
+
+    def test_firma(self):
+        casos = {
+            'Ana Torres': 'Ana T.',
+            'Ana María Torres': 'Ana M.',
+            'Ana': 'Ana',
+            '  Ana   Torres  ': 'Ana T.',
+            'ana torres': 'Ana T.',
+            'McCarthy león': 'McCarthy L.',
+            'álvaro ávila': 'Álvaro Á.',
+            '': '',
+        }
+        for nombre, firma in casos.items():
+            with self.subTest(nombre=nombre):
+                user = User(name=nombre, email='privado@test.com')
+                self.assertEqual(nombre_publico(user), firma)

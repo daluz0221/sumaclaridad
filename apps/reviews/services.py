@@ -62,3 +62,14 @@ def contexto_opinion(user) -> dict:
         'puede_enviar': puede_enviar(user),
         'aviso_sin_permiso': None if puede_opinar(user) else aviso_sin_permiso(),
     }
+
+
+def nombre_publico(user) -> str:
+    """Firma de una opinión en la Home: "ana torres" → "Ana T.". Nunca usa el email."""
+    palabras = (user.name or '').split()
+    if not palabras:
+        return ''
+    nombre = palabras[0][0].upper() + palabras[0][1:]
+    if len(palabras) == 1:
+        return nombre
+    return f'{nombre} {palabras[1][0].upper()}.'

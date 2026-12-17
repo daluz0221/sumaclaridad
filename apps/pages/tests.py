@@ -1,10 +1,15 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.contrib.auth.models import AnonymousUser
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import Course, Module
+from apps.enrollment.models import Enrollment
 from apps.pages.models import HomePage
-from apps.pages.services import curso_de_la_home
+from apps.pages.services import con_marcadores, curso_de_la_home, estado_visitante
 
 
 def crear_curso(slug, modulos=1, **kwargs):
@@ -13,6 +18,11 @@ def crear_curso(slug, modulos=1, **kwargs):
     for n in range(1, modulos + 1):
         Module.objects.create(course=course, slug=f'm{n}', order=n, titulo_es=f'Módulo {n}')
     return course
+
+
+def crear_usuario(email='alumno@test.com', **kwargs):
+    datos = {'name': 'Ana Torres', 'phone': '3001112233', 'position': 'Jefa', **kwargs}
+    return get_user_model().objects.create_user(email=email, password='Secreta123!', **datos)
 
 
 class ContenidoInicialTests(TestCase):
@@ -196,3 +206,107 @@ class HomePageAdminTests(TestCase):
         ).context['adminform'].form
         self.assertIn('resumen_es', form.fields)
         self.assertIn('resumen_en', form.fields)
+
+
+class ConMarcadoresTests(SimpleTestCase):
+    """SPEC 05 · paso 4: {modulos} y [con uno|con varios]."""
+
+    def test_marcador_con_seis_con_cero_y_con_dos_cifras(self):
+        self.assertEqual(con_marcadores('Los {modulos} módulos', 6), 'Los 6 módulos')
+        self.assertEqual(con_marcadores('Los {modulos} módulos', 0), 'Los módulos')
+        self.assertEqual(con_marcadores('{modulos}', 6, dos_cifras=True), '06')
+        self.assertEqual(con_marcadores('{modulos}', 12, dos_cifras=True), '12')
+        self.assertEqual(con_marcadores('{modulos}', 0, dos_cifras=True), '')
+
+    def test_otras_llaves_quedan_igual(self):
+        self.assertEqual(con_marcadores('{otro} {} {modulos} {', 6), '{otro} {} 6 {')
+
+    def test_con_cero_se_conservan_los_parrafos(self):
+        self.assertEqual(
+            con_marcadores('Los {modulos} módulos.\n\nOtro.', 0), 'Los módulos.\n\nOtro.',
+        )
+
+    def test_singular_y_plural(self):
+        texto = '[El módulo|Los {modulos} módulos]'
+        self.assertEqual(con_marcadores(texto, 0), 'Los módulos')
+        self.assertEqual(con_marcadores(texto, 1), 'El módulo')
+        self.assertEqual(con_marcadores(texto, 6), 'Los 6 módulos')
+        self.assertEqual(con_marcadores('[Hay {modulos}|Son {modulos}]', 1), 'Hay 1')
+
+    def test_singular_y_plural_dos_veces(self):
+        texto = '[Uno|Varios] y [este|estos {modulos}]'
+        self.assertEqual(con_marcadores(texto, 1), 'Uno y este')
+        self.assertEqual(con_marcadores(texto, 6), 'Varios y estos 6')
+
+    def test_corchetes_sin_una_unica_barra_quedan_igual(self):
+        for texto in ['[nota]', '[a|b|c]', '[sin cerrar|', 'a|b']:
+            with self.subTest(texto=texto):
+                self.assertEqual(con_marcadores(texto, 1), texto)
+
+
+class TextosInicialesTests(TestCase):
+    """SPEC 05 · paso 4: los textos de la migración concuerdan con un solo módulo."""
+
+    def _textos(self, modulos):
+        home = HomePage.load()
+        objetos = [
+            home, *home.hero_facts.all(), *home.facts.all(), *home.steps.all(), *home.faqs.all(),
+        ]
+        return [
+            con_marcadores(getattr(obj, field.name), modulos)
+            for obj in objetos
+            for field in obj._meta.fields
+            if field.name.endswith('_es')
+        ]
+
+    def test_con_un_modulo(self):
+        textos = self._textos(1)
+        for texto in textos:
+            self.assertNotIn('1 módulos', texto)
+            self.assertNotIn('Los 1', texto)
+            self.assertNotIn('los 1', texto)
+        self.assertIn('1 módulo', textos)
+        self.assertIn('El módulo', textos)
+
+    def test_ningun_texto_deja_marcas_sin_resolver(self):
+        for modulos in (0, 1, 6):
+            for texto in self._textos(modulos):
+                self.assertNotRegex(texto, r'[\[\]|{}]')
+
+
+class EstadoVisitanteTests(TestCase):
+    """SPEC 05 · paso 4: situación del visitante respecto al curso de la Home."""
+
+    def setUp(self):
+        self.course = crear_curso('suma-claridad')
+        self.user = crear_usuario()
+
+    def test_anonimo(self):
+        self.assertEqual(estado_visitante(AnonymousUser(), self.course), 'anonimo')
+        self.assertEqual(estado_visitante(AnonymousUser(), None), 'anonimo')
+
+    def test_sin_matricula_o_sin_activar(self):
+        self.assertEqual(estado_visitante(self.user, self.course), 'sin-acceso')
+        Enrollment.objects.create(user=self.user, course=self.course)
+        self.assertEqual(estado_visitante(self.user, self.course), 'sin-acceso')
+
+    def test_matricula_vigente_y_caducada(self):
+        enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        enrollment.activate()
+        self.assertEqual(estado_visitante(self.user, self.course), 'con-acceso')
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            expiration_date=timezone.now() - timedelta(days=1),
+        )
+        self.assertEqual(estado_visitante(self.user, self.course), 'sin-acceso')
+
+    def test_matricula_vigente_en_otro_curso(self):
+        Enrollment.objects.create(user=self.user, course=crear_curso('otro')).activate()
+        self.assertEqual(estado_visitante(self.user, self.course), 'sin-acceso')
+        self.assertEqual(estado_visitante(self.user, None), 'sin-acceso')
+
+    def test_staff_y_superusuario(self):
+        staff = crear_usuario('staff@test.com', is_staff=True)
+        superuser = crear_usuario('super@test.com', is_superuser=True)
+        for user in (staff, superuser):
+            self.assertEqual(estado_visitante(user, self.course), 'con-acceso')
+            self.assertEqual(estado_visitante(user, None), 'con-acceso')
