@@ -68,6 +68,12 @@ class Module(TranslatableMixin, models.Model):
     titulo_en = models.CharField(max_length=255, blank=True)
     intro_es = models.TextField(blank=True)
     intro_en = models.TextField(blank=True)
+    resumen_es = models.CharField(
+        max_length=160,
+        blank=True,
+        help_text='Frase pública del módulo en la página de inicio. Vacío = resumen común.',
+    )
+    resumen_en = models.CharField(max_length=160, blank=True)
     is_published = models.BooleanField(default=True)
 
     class Meta:
@@ -87,6 +93,9 @@ class Module(TranslatableMixin, models.Model):
 
     def localized_intro(self, lang='es'):
         return self.pick('intro', lang)
+
+    def localized_resumen(self, lang='es'):
+        return self.pick('resumen', lang)
 
 
 class Resource(TranslatableMixin, models.Model):

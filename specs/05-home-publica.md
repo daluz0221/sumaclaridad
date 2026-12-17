@@ -165,7 +165,7 @@ def localized_resumen(self, lang='es'): ...  # igual que localized_intro
 `apps/pages/services.py` (firmas, sin implementación):
 
 ```python
-def curso_de_la_home(home) -> Course | None   # el destacado si está publicado; si no, el primero publicado
+def curso_de_la_home(home) -> Course | None   # el destacado si se puede mostrar; si no, el primero que se pueda
 def con_marcadores(texto, modulos, dos_cifras=False) -> str
 def estado_visitante(user, course) -> str     # 'anonimo' | 'con-acceso' | 'sin-acceso'
 ```
@@ -173,10 +173,12 @@ def estado_visitante(user, course) -> str     # 'anonimo' | 'con-acceso' | 'sin-
 `apps/reviews/services.py`:
 
 ```python
-def nombre_publico(user) -> str   # "Ana Torres" → "Ana T."
+def nombre_publico(user) -> str   # "ana torres" → "Ana T."
 ```
 
 ### 3.5 Reglas
+
+**Curso que se puede mostrar en la Home:** publicado y con al menos un módulo publicado. Un curso con 0 módulos no se puede mostrar. Donde esta spec dice "curso publicado" al hablar de la Home, se entiende con esta condición.
 
 **Marcador `{modulos}`:**
 
@@ -184,7 +186,7 @@ def nombre_publico(user) -> str   # "Ana Torres" → "Ana T."
 - Funciona en todos los campos de texto de `HomePage` y de sus listas.
 - Se sustituye con `str.replace`. Cualquier otra llave del texto se deja igual.
 - En `HomeFact.valor_es` sale con dos cifras ("06"), como en la maqueta. En los demás, sin ceros ("6").
-- Con 0 módulos, o sin ningún curso publicado, se sustituye por nada y se juntan los espacios: "Los {modulos} módulos" → "Los módulos". Un dato cuyo valor quede vacío no se muestra.
+- Sin ningún curso que se pueda mostrar cuenta 0 módulos: se sustituye por nada y se juntan los espacios: "Los {modulos} módulos" → "Los módulos". Un dato cuyo valor quede vacío no se muestra.
 
 **Singular y plural, `[con uno|con varios]`:**
 
@@ -207,14 +209,14 @@ Sin ningún curso publicado, "Ir al curso" lleva a `curso:home`, y solo cuenta c
 
 **Texto de cada módulo:** `resumen_es` del módulo. Si está vacío, `modulos_resumen_comun_es`.
 
-**Autor de una opinión:** primera palabra del nombre e inicial en mayúscula de la segunda, con punto. "Ana María Torres" → "Ana M.". Con una sola palabra, solo esa palabra. Debajo, el cargo (`User.position`). Nunca se muestra el email.
+**Autor de una opinión:** primera palabra del nombre e inicial en mayúscula de la segunda, con punto. "Ana María Torres" → "Ana M.". Con una sola palabra, solo esa palabra. La primera letra del nombre sale siempre en mayúscula y el resto como está guardado: "ana torres" → "Ana T.". Debajo, el cargo (`User.position`). Nunca se muestra el email.
 
 **Secciones que se ocultan solas:**
 
 | Sección | Se oculta si |
 | --- | --- |
 | Cómo funciona | No hay pasos |
-| Índice de módulos | No hay curso publicado, o no tiene módulos publicados |
+| Índice de módulos | No hay ningún curso publicado con módulos publicados |
 | Opiniones | `mostrar_opiniones` es `False`, o no hay opiniones aprobadas |
 | Preguntas frecuentes | No hay preguntas activas |
 
@@ -338,7 +340,7 @@ Cada paso deja la app funcional y los tests en verde.
 - [ ] Las listas de datos de portada, datos del curso y pasos muestran la advertencia del máximo y no permiten guardar un quinto elemento.
 - [ ] Al publicar o despublicar un módulo del curso destacado, todas las cifras con `{modulos}` cambian sin editar textos.
 - [ ] Con un solo módulo publicado, la Home dice "1 módulo" y "El módulo". En ningún sitio se lee "1 módulos" ni "Los 1".
-- [ ] Sin curso destacado, o con uno despublicado, la Home usa el primer curso publicado.
+- [ ] Sin curso destacado, o con uno despublicado o sin módulos publicados, la Home usa el primer curso publicado que tenga módulos publicados.
 - [ ] Sin ningún curso publicado, la Home responde 200, no muestra el índice de módulos y ningún texto contiene "{modulos}" ni una forma `[…|…]` sin resolver.
 - [ ] Un anónimo que pulsa un módulo llega al login y, tras entrar con matrícula vigente, a ese módulo.
 - [ ] Un usuario con sesión y sin matrícula vigente en el curso destacado ve "Ver mi matrícula", y ningún enlace de la lista de módulos lo lleva a "Acceso denegado".
@@ -361,6 +363,8 @@ Cada paso deja la app funcional y los tests en verde.
 - **Sí:** un curso destacado elegido en el admin. La maqueta presenta un solo curso.
 - **No:** mostrar todos los cursos publicados. La maqueta no tiene ese diseño.
 - **Sí:** si falta el curso destacado o no está publicado, se usa el primero publicado. La Home nunca sale rota.
+- **Sí:** un curso con 0 módulos publicados no se muestra en la Home, ni como destacado ni como respaldo. Decisión del usuario (2026-12-17). Impedir que se publique en el admin sigue en `specs/pendientes-para-afinar.md`, punto 5.
+- **Sí:** la firma de una opinión empieza en mayúscula aunque el nombre se guardara en minúsculas. Decisión del usuario (2026-12-17).
 - **Sí:** todo el contenido es editable. Decisión del usuario, frente a la recomendación de dejar fijos los pasos, los datos y los títulos.
 - **Sí:** los textos de los botones son fijos. Dependen de la sesión y deben coincidir con la cabecera.
 - **Sí:** máximo de 4 en datos de portada, datos del curso y pasos, con advertencia visible y bloqueo al guardar. `styles.css` reparte esas listas en 4 columnas.
