@@ -44,3 +44,21 @@ def puede_enviar(user) -> bool:
 def aviso_sin_permiso() -> str:
     """Texto para quien no puede opinar. Vacío si puede opinar cualquier registrado."""
     return AVISOS_SIN_PERMISO.get(ReviewSettings.load().quien_puede_opinar, '')
+
+
+ESTADOS_EN_PANTALLA = {
+    Review.Estado.PENDIENTE: 'pendiente',
+    Review.Estado.APROBADA: 'publicada',
+    Review.Estado.RECHAZADA: 'rechazada',
+}
+
+
+def contexto_opinion(user) -> dict:
+    """Contexto de la pantalla 10 y de la tarjeta "Tu opinión" del perfil."""
+    ultima = ultima_opinion(user)
+    return {
+        'opinion_estado': ESTADOS_EN_PANTALLA[ultima.estado] if ultima else 'no-enviada',
+        'ultima_opinion': ultima,
+        'puede_enviar': puede_enviar(user),
+        'aviso_sin_permiso': None if puede_opinar(user) else aviso_sin_permiso(),
+    }

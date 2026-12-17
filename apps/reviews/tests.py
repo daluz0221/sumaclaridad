@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.messages import get_messages
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -360,3 +361,96 @@ class ReviewSettingsAdminTests(TestCase):
             {'quien_puede_opinar': Nivel.REGISTRADOS},
         )
         self.assertTrue(puede_opinar(user))
+
+
+class OpinionViewTests(TestCase):
+    def setUp(self):
+        fijar_nivel(Nivel.REGISTRADOS)
+        self.user = crear_usuario()
+        self.url = reverse('reviews:opinion')
+        self.perfil_url = reverse('accounts:profile') + '#opinion'
+        self.client.force_login(self.user)
+
+    def assertAvisos(self, response, *esperados):
+        avisos = [(m.level_tag, str(m)) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(avisos, list(esperados))
+
+    def test_url(self):
+        self.assertEqual(self.url, '/accounts/opinion/')
+
+    def test_un_anonimo_va_al_login(self):
+        self.client.logout()
+        for metodo in (self.client.get, self.client.post):
+            response = metodo(self.url)
+            self.assertRedirects(response, f"{reverse('accounts:login')}?next={self.url}")
+        self.assertFalse(Review.objects.exists())
+
+    def test_sin_permiso_y_sin_opiniones_va_al_perfil_con_el_aviso(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        response = self.client.get(self.url)
+        self.assertRedirects(response, self.perfil_url, fetch_redirect_response=False)
+        self.assertAvisos(
+            response, ('info', 'Podrás dejar tu opinión cuando tengas acceso al curso.'),
+        )
+
+    def test_sin_permiso_pero_con_una_opinion_previa_ve_la_pantalla(self):
+        Review.objects.create(user=self.user, texto=TEXTO, estado=Review.Estado.APROBADA)
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['opinion_estado'], 'publicada')
+        self.assertFalse(response.context['puede_enviar'])
+        self.assertEqual(
+            response.context['aviso_sin_permiso'],
+            'Podrás dejar tu opinión cuando tengas acceso al curso.',
+        )
+
+    def test_un_post_valido_crea_una_pendiente_del_usuario(self):
+        response = self.client.post(self.url, {
+            'texto': f'  {TEXTO}  ',
+            'estado': Review.Estado.APROBADA,  # el alumno no puede aprobarse a sí mismo
+        })
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertAvisos(response, (
+            'success', 'Recibimos tu opinión. El equipo la revisará antes de publicarla.',
+        ))
+        review = Review.objects.get()
+        self.assertEqual(review.user, self.user)
+        self.assertEqual(review.texto, TEXTO)
+        self.assertEqual(review.estado, Review.Estado.PENDIENTE)
+
+    def test_un_segundo_post_con_una_pendiente_no_crea_otra(self):
+        Review.objects.create(user=self.user, texto=TEXTO)
+        response = self.client.post(self.url, {'texto': TEXTO})
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        self.assertAvisos(response, ('error', 'Ya tienes una opinión en revisión.'))
+        self.assertEqual(Review.objects.count(), 1)
+
+    def test_un_post_sin_permiso_no_guarda_y_avisa_una_sola_vez(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        response = self.client.post(self.url, {'texto': TEXTO})
+        self.assertRedirects(response, self.perfil_url, fetch_redirect_response=False)
+        self.assertAvisos(
+            response, ('error', 'Podrás dejar tu opinión cuando tengas acceso al curso.'),
+        )
+        self.assertFalse(Review.objects.exists())
+
+    def test_textos_no_validos_muestran_su_error_y_no_se_guardan(self):
+        casos = {
+            '   ': 'Escribe tu opinión antes de enviarla.',
+            f"   {'a' * 19}   ": 'Tu opinión debe tener al menos 20 caracteres.',
+            'a' * 601: 'Tu opinión no puede pasar de 600 caracteres.',
+        }
+        for texto, error in casos.items():
+            with self.subTest(error=error):
+                response = self.client.post(self.url, {'texto': texto})
+                self.assertFormError(response.context['form'], 'texto', error)
+                self.assertContains(response, error)
+        self.assertFalse(Review.objects.exists())
+
+    def test_los_limites_son_validos_y_un_salto_de_linea_cuenta_como_uno(self):
+        for texto in ('a' * 20, 'a' * 300 + '\r\n' + 'a' * 299):
+            with self.subTest(largo=len(texto)):
+                Review.objects.all().delete()
+                self.client.post(self.url, {'texto': texto})
+                self.assertEqual(Review.objects.get().texto, texto.replace('\r\n', '\n'))
