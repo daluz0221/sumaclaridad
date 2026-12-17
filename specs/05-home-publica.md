@@ -1,6 +1,6 @@
 # SPEC 05 — Home pública
 
-> **Estado:** aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02, SPEC 03, SPEC 06, SPEC 06b
 > **Fecha:** 2026-12-17
 > **Objetivo:** Publicar en `/` la Home de la maqueta (pantalla 01), abierta a cualquier persona y con todo su contenido editable desde el admin.
