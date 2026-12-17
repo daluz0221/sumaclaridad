@@ -4,7 +4,7 @@
    hojas (menú y módulos) con cenefa, validación de formularios,
    mostrar contraseña y carrusel. Lo simulado de la maqueta no se porta.
    SPEC 06b: póster del vídeo que carga el reproductor de Bunny al pulsar play.
-   SPEC 05: acordeón de preguntas frecuentes.
+   SPEC 05: acordeón de preguntas frecuentes y enlaces del menú a una sección de la misma página.
    La validación de Django es la que manda: esta solo ayuda en el navegador.
    ========================================================================== */
 (function () {
@@ -253,6 +253,13 @@
 
     const close = e.target.closest('[data-sheet-close]');
     if (close) { closeSheet(close.closest('.sheet')); return; }
+
+    // Enlace del menú a una sección de esta misma página: no hay recarga que cierre la hoja.
+    const anchor = e.target.closest('.sheet a[href*="#"]');
+    if (anchor && anchor.hash && anchor.pathname === location.pathname && anchor.search === location.search) {
+      closeSheet(anchor.closest('.sheet'));
+      return;
+    }
 
     const play = e.target.closest('[data-video-play]');
     if (play) { e.preventDefault(); playVideo(play); return; }

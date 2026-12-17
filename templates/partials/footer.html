@@ -1,6 +1,6 @@
 {% comment %}
-  Pie de la maqueta (renderFooter en maqueta_sumaclaridad/js/app.js), sin enlaces legales,
-  FAQ ni selector de ámbito hasta la SPEC 05.
+  Pie de la maqueta (renderFooter en maqueta_sumaclaridad/js/app.js), sin el título "Legal",
+  los enlaces legales ni el selector de ámbito hasta la SPEC 05b.
   Uso: {% include "partials/footer.html" %} o {% include "partials/footer.html" with from="exhibicion" %}
   "from" es el color de la sección anterior para la cenefa (por defecto: papel).
 {% endcomment %}
@@ -13,6 +13,11 @@
         <p>Curso virtual para quienes dirigen equipos.</p>
         <p class="meta">El pago se gestiona fuera de esta plataforma.</p>
       </div>
+      <nav class="site-footer__group" aria-label="Ayuda">
+        <ul class="footer-links">
+          <li><a href="{% url 'root' %}#faq">Preguntas frecuentes</a></li>
+        </ul>
+      </nav>
     </div>
     <div class="container site-footer__base">
       <p class="meta">© 2026 Suma Claridad</p>

@@ -598,3 +598,15 @@ class HomeOpinionesFaqYCierreTests(HomeTestCase):
         self.assertContains(response, '--from:var(--exhibicion);--to:var(--silver)')
         HomePage.objects.update(cierre_imagen='public/home/cierre.jpg')
         self.assertContains(self.get_home(), "url('/media/public/home/cierre.jpg')")
+
+
+class EnlacesPreguntasFrecuentesTests(TestCase):
+    """SPEC 05 · paso 8: enlaces a /#faq en el menú lámina y en el pie."""
+
+    def test_en_la_home_y_en_el_login(self):
+        for url in ('/', reverse('accounts:login')):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                enlace = '<a href="/#faq">Preguntas frecuentes</a>'
+                self.assertContains(response, f'<p class="sheet__foot">{enlace}</p>')
+                self.assertContains(response, f'<li>{enlace}</li>')
