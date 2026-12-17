@@ -1,3 +1,5 @@
+from io import StringIO
+
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
@@ -5,6 +7,7 @@ from django.test import TestCase, override_settings
 from apps.catalog.i18n import get_content_language
 
 from apps.catalog.models import Course, Module, Resource
+from apps.pages.models import HomePage
 
 
 class CatalogModelTests(TestCase):
@@ -46,23 +49,46 @@ class CatalogModelTests(TestCase):
         self.assertEqual(module.resources.filter(tipo=Resource.Tipo.PDF).count(), 2)
 
 
-class SeedJefesAPuntoTests(TestCase):
-    def test_seed_crea_curso_seis_modulos_y_recursos(self):
-        call_command('seed_jefes_a_punto')
-        course = Course.objects.get(slug='jefes-a-punto')
-        modules = list(course.modules.order_by('order'))
-        self.assertEqual(len(modules), 6)
-        self.assertTrue(course.is_published)
-        first = modules[0]
-        self.assertEqual(first.slug, 'bienvenida')
-        self.assertEqual(first.resources.filter(tipo=Resource.Tipo.PDF).count(), 2)
-        self.assertEqual(first.resources.filter(tipo=Resource.Tipo.VIDEO).count(), 1)
+class SeedSumaClaridadTests(TestCase):
+    """SPEC 05 · paso 2: curso de ejemplo con un solo módulo."""
 
-    def test_seed_es_idempotente(self):
-        call_command('seed_jefes_a_punto')
-        call_command('seed_jefes_a_punto')
-        self.assertEqual(Course.objects.filter(slug='jefes-a-punto').count(), 1)
-        self.assertEqual(Module.objects.filter(course__slug='jefes-a-punto').count(), 6)
+    def _seed(self):
+        call_command('seed_suma_claridad', stdout=StringIO())
+
+    def test_crea_el_curso_con_un_modulo_y_cuatro_recursos(self):
+        self._seed()
+        course = Course.objects.get(slug='suma-claridad')
+        self.assertEqual(course.titulo_es, 'Suma Claridad')
+        self.assertEqual(course.titulo_en, 'Suma Claridad')
+        self.assertTrue(course.is_published)
+        module = course.modules.get()
+        self.assertEqual(module.slug, 'bienvenida')
+        self.assertEqual(module.resources.count(), 4)
+        self.assertEqual(module.resources.filter(tipo=Resource.Tipo.VIDEO).count(), 1)
+        self.assertEqual(module.resources.filter(tipo=Resource.Tipo.TEXTO).count(), 1)
+        self.assertEqual(module.resources.filter(tipo=Resource.Tipo.PDF).count(), 2)
+
+    def test_es_idempotente_y_conserva_los_modulos_anadidos_a_mano(self):
+        self._seed()
+        course = Course.objects.get(slug='suma-claridad')
+        Module.objects.create(course=course, slug='a-mano', order=2, titulo_es='A mano')
+        self._seed()
+        self.assertEqual(Course.objects.count(), 1)
+        self.assertEqual(
+            list(course.modules.values_list('slug', flat=True)), ['bienvenida', 'a-mano'],
+        )
+        self.assertEqual(course.modules.get(slug='bienvenida').resources.count(), 4)
+
+    def test_rellena_el_curso_destacado_vacio(self):
+        self._seed()
+        self.assertEqual(HomePage.load().curso_destacado.slug, 'suma-claridad')
+
+    def test_respeta_el_curso_destacado_ya_elegido(self):
+        otro = Course.objects.create(slug='otro', titulo_es='Otro')
+        HomePage.objects.filter(pk=1).update(curso_destacado=otro)
+        self._seed()
+        self.assertEqual(HomePage.load().curso_destacado, otro)
+
 
 class ContentLanguageTests(TestCase):
     """SPEC 02 · D5: un solo punto decide el idioma del contenido."""

@@ -213,3 +213,32 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - Al cambiar el slug de un curso cambian sus URL (`/curso/<slug>/`). ¿Hace falta redirigir las anteriores? (Recomendación: no, si se hace antes del go-live.)
   - ¿Va junto con la maquetación de los correos (punto 3) o como un cambio pequeño aparte, antes?
 - **Spec:** sin asignar.
+
+## 13. PDF para pedir al cliente los datos del curso
+
+- **Origen:** SPEC 05 (paso 2, curso de ejemplo) y petición del usuario.
+- **Fecha:** 2026-12-17
+- **Tipo:** documento para el cliente (no es desarrollo de la plataforma).
+- **Requisito confirmado por el usuario (2026-12-17):** crear un archivo PDF para pedirle al cliente todos los datos necesarios en el seed. Debe incluir todo lo que hay que pedirle.
+- **Situación actual:** `seed_suma_claridad` (`apps/catalog/management/commands/seed_suma_claridad.py`) crea el curso con textos `STUB` y con referencias `pending://` en el vídeo y los PDF. El contenido real no ha llegado.
+- **Lo que se quiere:** un PDF en español, sin términos técnicos, que el cliente pueda seguir como lista. Cada dato lleva una explicación, un ejemplo, su límite y si es obligatorio.
+- **Datos del seed (imprescindibles):**
+  - **Curso:** título (hasta 255 caracteres), descripción e imagen. El comando aún no carga la imagen; hoy se sube desde el admin.
+  - **Módulos:** cuántos son y en qué orden. De cada uno: título (hasta 255), introducción y resumen público de una frase para la Home (hasta 160). El comando aún no rellena el resumen.
+  - **Recursos de cada módulo:**
+    - un vídeo, con su título (máximo aproximado de 25 minutos, Full HD);
+    - un texto de apoyo, con su título;
+    - los PDF, cada uno con su título.
+- **Otros datos que dependen del cliente (para pedirlos en el mismo envío):**
+  - **Página de inicio:** revisar los textos actuales, los datos de portada y del curso, los pasos (máximo 4 por lista) y las preguntas frecuentes. Foto de portada, imagen de "Para quién es" con su descripción y foto de cierre.
+  - **Textos legales:** privacidad, términos y consentimiento, para LATAM y España (SPEC 05b).
+  - **Correos y contacto:** dominio y remitente de los correos (punto 12), WhatsApp y correo del negocio (punto 10).
+- **Preguntas a resolver cuando se haga:**
+  - ¿El PDF es solo para leer o tiene campos rellenables? (Recomendación: PDF como lista y un documento editable aparte para los textos largos.)
+  - ¿Cómo entrega el cliente los vídeos, los PDF y las fotos: carpeta compartida u otro medio? ¿Con qué nombres de archivo?
+  - ¿Qué formato y qué tamaño mínimo se piden para cada foto?
+  - ¿Se piden también los textos en inglés? (Recomendación: no. El inglés está apagado.)
+  - ¿Hay fecha límite de entrega y una persona de contacto?
+  - ¿El contenido real se escribe en el seed o se carga desde el admin? El seed sobrescribe los textos del curso, de sus módulos y de sus recursos cada vez que se ejecuta. (Recomendación de la SPEC 01: cargarlo desde el admin.)
+  - ¿El PDF se guarda en el repo o fuera de él?
+- **Spec:** sin asignar.
