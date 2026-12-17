@@ -168,3 +168,48 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - Sin reCAPTCHA, ¿qué protección mínima contra spam lleva (campo trampa, límite de envíos)?
   - ¿Hace falta la casilla de consentimiento de datos, como en el registro?
 - **Spec:** sin asignar.
+
+## 11. Subir los PDF de módulo desde el admin
+
+- **Origen:** revisión del código y decisión del usuario.
+- **Fecha:** 2026-12-17
+- **Requisito confirmado por el usuario (2026-12-17):** los PDF de módulo se suben desde el admin. Al subirlos se valida que el archivo sea realmente un PDF, se guarda en S3 o en local según el entorno y se aplican las normas de reintentos. Las imágenes siguen las mismas normas de guardado y reintentos (punto 6).
+- **Situación actual:**
+  - `Resource.pdf_ref` (`apps/catalog/models.py`) es un campo de texto. El admin solo permite escribir la key, no subir el archivo.
+  - Para publicar un PDF hay que copiarlo a mano a S3 (o a `media/private/<pdf_ref>` en local) y escribir la misma ruta en el admin.
+  - Nada comprueba que el archivo exista ni que sea un PDF. Si falta o está dañado, el error aparece cuando el alumno lo descarga.
+- **Lo que se quiere:**
+  1. **Subida:** un campo de archivo para los recursos de tipo PDF, tanto en el inline de recursos del módulo como en la página de `Resource`.
+  2. **Validación:** comprobar el contenido del archivo, no solo la extensión ni el tipo que envía el navegador: debe empezar por `%PDF-` y poder abrirse con `pypdf` (ya es dependencia). Si no es válido, no se guarda nada y el admin muestra un mensaje claro (por ejemplo: "El archivo no es un PDF válido.").
+  3. **Guardado:** en S3 si `AWS_S3_BUCKET` está configurado; en `media/private/` si está vacío y `DEBUG=True` (misma regla de la SPEC 02, con `save_private` de `apps/documents/storage.py`). El PDF base nunca tiene URL pública.
+  4. **Referencia:** `pdf_ref` se rellena solo con la key generada. El administrador no la escribe.
+  5. **Reintentos:** si S3 falla al guardar, se aplica el sistema del punto 1: copia local, reintento posterior, actualización de la referencia y borrado de la copia local.
+- **Depende de:** punto 1 (reintentos hacia S3). Comparte decisiones con el punto 6 (imágenes en S3).
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Van los puntos 1, 6 y 11 en una sola spec de "archivos administrables y S3"? (Recomendación: sí, o el punto 1 primero, porque los otros dos usan sus reintentos.)
+  - ¿Qué ve el alumno mientras el PDF está pendiente de subir a S3: la descarga desde la copia local o "Aún no disponible"?
+  - ¿Tamaño máximo del archivo?
+  - ¿Se rechazan los PDF con contraseña? (Recomendación: sí, porque no se les puede poner la marca de agua.)
+  - ¿Qué forma tiene la key: `pdfs/<curso>/<modulo>/<nombre>.pdf`, como en la ayuda actual del campo, o con un identificador único para no sobrescribir archivos?
+  - Al reemplazar un PDF o borrar el recurso, ¿se borra el archivo anterior o se conserva?
+  - ¿`pdf_ref` queda visible como solo lectura o se oculta? ¿Qué pasa con los valores `pending://` y las keys ya escritas a mano?
+- **Spec:** sin asignar.
+
+## 12. Retirar el nombre anterior del curso ("Jefes a Punto")
+
+- **Origen:** SPEC 05 (revisión del usuario al definir el curso de ejemplo).
+- **Fecha:** 2026-12-17
+- **Requisito confirmado por el usuario (2026-12-17):** el nombre "Jefes a Punto" va a desaparecer. El curso se llama "Suma Claridad".
+- **Ya cubierto por la SPEC 05:** el comando `seed_jefes_a_punto` pasa a ser `seed_suma_claridad`.
+- **Situación actual, lo que queda:**
+  - **Visible para el alumno:** el asunto del correo de recuperación, "Restablecer clave — Jefes a Punto" (`templates/accounts/password_reset_subject.txt`), y el remitente por defecto `no-reply@jefesapunto.com` (`core/settings.py`, `.env.example` y cada `.env`).
+  - **Visible en el admin:** la ayuda de `Resource.pdf_ref`, que pone de ejemplo `pdfs/jefes-a-punto/…` (`apps/catalog/models.py`). Cambiarla genera una migración.
+  - **Interno:** el título del `README.md`, el nombre y el usuario de la base de datos (`jefesapunto` en `.env.example` y en cada `.env`) y los datos de los tests de `accounts`, `catalog`, `documents` y `enrollment`.
+  - **Datos:** los cursos ya creados con el slug `jefes-a-punto` en cada base de datos.
+- **Lo que se quiere:** que el nombre anterior no aparezca en la plataforma ni en el código. Las migraciones antiguas y las specs cerradas no se tocan: son historial.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Cuál es el dominio definitivo para el remitente de los correos?
+  - ¿Se renombra la base de datos local? Con el volumen de Docker ya creado, cambiar `POSTGRES_DB` o `POSTGRES_USER` en `.env` no la renombra: hay que recrearla o migrarla a mano. (Recomendación: usar el nombre nuevo solo en producción, que se crea desde cero.)
+  - Al cambiar el slug de un curso cambian sus URL (`/curso/<slug>/`). ¿Hace falta redirigir las anteriores? (Recomendación: no, si se hace antes del go-live.)
+  - ¿Va junto con la maquetación de los correos (punto 3) o como un cambio pequeño aparte, antes?
+- **Spec:** sin asignar.
