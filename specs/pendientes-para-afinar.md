@@ -80,13 +80,14 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 
 ## 6. Todas las imágenes de la web, administrables y en S3
 
-- **Origen:** SPEC 06b (campo `Course.image`) y decisión del usuario.
+- **Origen:** SPEC 06b (campo `Course.image`), SPEC 05 (imágenes de `HomePage`) y decisión del usuario.
 - **Fecha:** 2026-12-15
 - **Requisito confirmado por el usuario (2026-12-15):** todas las imágenes de la web deben ser administrables. Se cargan desde el admin y se guardan en S3. Ninguna imagen de contenido va fija en `static/` ni en las plantillas.
 - **Situación actual tras SPEC 06b:**
   - La única imagen administrable es `Course.image` (tarjeta de 07 y portada de 12). Se guarda en `media/public/courses/` y Django solo la sirve con `DEBUG=True` (`core/media.py`). En producción no se vería.
+  - **Desde la SPEC 05** hay tres más, en `HomePage` (`apps/pages/models.py`): `hero_imagen` (foto de portada), `curso_imagen` (arco de "Para quién es") y `cierre_imagen` (foto de cierre). Se suben en Admin → Página de inicio, se guardan en `media/public/home/` y tienen la misma limitación: con `DEBUG=False` no se ven.
   - En `static/` y `templates/` no hay archivos de imagen fijos (revisado el 2026-12-15). La única etiqueta `<img>` es la de `Course.image` en `templates/curso/home.html`; en la portada de 12 la misma imagen va como fondo de `finale__media`. Los `url()` de `static/css/styles.css` son SVG decorativos incrustados en el CSS (cenefas e iconos), no imágenes de contenido.
-  - Las pantallas que aún no existen (01 Home, About, legales) usan marcadores "Fotografía pendiente del cliente" en la maqueta.
+  - Sin foto, la Home (pantalla 01) muestra el fondo de la maqueta sin rótulo. Las pantallas que aún no existen (legales) usan marcadores "Fotografía pendiente del cliente" en la maqueta.
 - **Lo que se quiere:**
   1. **Verificar** que todas las imágenes de la web son administrables y se guardan en S3: buscar en `templates/`, `static/` y en cada `ImageField`/`FileField` de imagen de los modelos.
   2. **Si ya está listo:** solo avisar, sin cambios.

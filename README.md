@@ -11,11 +11,13 @@ docker compose up --build
 # En otra terminal, crear superusuario:
 docker compose exec web python manage.py createsuperuser
 
+# Opcional: curso de ejemplo "Suma Claridad", con un módulo:
+docker compose exec web python manage.py seed_suma_claridad
+
+El comando se puede repetir: no duplica nada ni borra los módulos añadidos a mano, pero **sobrescribe** los textos del curso, del módulo `bienvenida` y de sus recursos de ejemplo. Si la página de inicio no tiene curso destacado, le asigna este.
+
 ## URLs
-- App: http://localhost:8000 — redirige según la sesión:
-  - sin sesión → login
-  - staff o matrícula vigente → `/curso/`
-  - con sesión sin matrícula vigente → `/accounts/profile/`
+- Página de inicio: http://localhost:8000 — pública, con o sin sesión. Nunca redirige.
 - Admin: http://localhost:8000/admin
 - Registro: http://localhost:8000/accounts/register/
 - Curso (requiere matrícula activa): http://localhost:8000/curso/
@@ -42,11 +44,26 @@ Con `DEBUG=False` y sin `AWS_S3_BUCKET`, Django no arranca (`ImproperlyConfigure
 El diseño de la plataforma sale de `maqueta_sumaclaridad/` (HTML, CSS y JS estáticos). Ante cualquier duda visual, manda la maqueta.
 - `static/css/styles.css` es una **copia byte a byte** de `maqueta_sumaclaridad/css/styles.css`. No se edita en Django: si cambia la maqueta, se vuelve a copiar.
 - Fuentes locales (sin Google Fonts): Bodoni Moda y Poppins en `static/fonts/` (woff2, subconjuntos latin y latin-ext, con sus licencias OFL). Se declaran en `static/css/fonts.css`.
-- `static/js/app.js`: menú lateral, validación de formularios, carrusel, mostrar contraseña, avisos cerrables, contador de caracteres y póster del vídeo (carga el iframe de Bunny al pulsar play). Sin dependencias.
+- `static/js/app.js`: menú lateral, validación de formularios, carrusel, acordeón de preguntas frecuentes, mostrar contraseña, avisos cerrables, contador de caracteres y póster del vídeo (carga el iframe de Bunny al pulsar play). Sin dependencias.
 - Piezas comunes: `templates/base.html`, `templates/partials/header.html` (`dark=True` para la cabecera oscura), `partials/footer.html` (`from="papel|exhibicion|granite"`: color de la sección anterior para la cenefa), `partials/form_field.html` y `partials/error_summary.html`.
 - Los formularios usan `MaquetaFormMixin` (`apps/accounts/forms.py`) para aplicar las clases de la maqueta.
 - `styles.css` es el único CSS de diseño (el `app.css` provisional se retiró en la SPEC 06b). Donde la maqueta no tiene regla para un caso real (imagen real dentro de un marcador, iframe del vídeo), las plantillas usan un `style` en línea mínimo.
+- Página de inicio: pantalla 01 (`templates/pages/home.html`).
 - Pantallas del curso: 07 Mis cursos (`templates/curso/home.html`), 08 Módulos (`modules_list.html`, incluye la 12 "Curso completado" cuando todos los módulos están aprobados) y 09 Detalle de módulo (`module_detail.html`). El vídeo muestra el póster de la maqueta y carga el reproductor de Bunny al pulsar play.
+
+## Página de inicio
+Todo el contenido se edita en Admin → Página de inicio. Son fijos los textos de los botones, que dependen de la sesión, y la numeración. La migración `pages.0002` carga los textos iniciales.
+- **Curso destacado:** la Home presenta un solo curso, publicado y con al menos un módulo publicado. Si el elegido no lo cumple, o no hay ninguno elegido, usa el primero que lo cumpla, por orden de título. La ayuda del campo indica cuál se está usando.
+- **Cifras automáticas**, en cualquier texto de esa pantalla:
+  - `{modulos}` se cambia por el número de módulos publicados: "Los {modulos} módulos" → "Los 6 módulos".
+  - `[con uno|con varios]` elige el texto según haya un módulo o varios: "[El módulo|Los {modulos} módulos]" → "El módulo" o "Los 6 módulos".
+- **Máximo 4** datos de portada, datos del curso y pasos. Con más se rompe el diseño, así que el admin no deja guardarlos.
+- **Preguntas frecuentes**, sin máximo. Cada una tiene dos casillas: "Activa" (se publica) y "Mostrar en home". La Home muestra las que tienen las dos.
+- **Opiniones:** las 6 aprobadas más recientes, firmadas con nombre, inicial y cargo ("Ana T."). La casilla "Mostrar opiniones" oculta la sección.
+- **Resumen de cada módulo:** se edita en Admin → Modules (`resumen_es`). Si está vacío, sale el "resumen común" de la página de inicio.
+- **Imágenes** (portada, "Para quién es" y cierre): opcionales, en `media/public/home/`. Como las del curso, solo se sirven con `DEBUG=True`.
+
+Los botones y los enlaces de los módulos cambian según el visitante: sin sesión, con acceso al curso destacado (matrícula vigente o staff) o con sesión pero sin acceso. Las reglas están en `apps/pages/services.py` y la vista en `apps/pages/views.py`.
 
 ## Imágenes del curso (modo local)
 `Course.image` se sube desde el admin y se guarda en `media/public/courses/` (`MEDIA_URL='/media/'`).
@@ -63,7 +80,7 @@ Los alumnos escriben su opinión sobre el curso (20 a 600 caracteres) en `/accou
   - Matrícula activada, vigente o caducada (**por defecto**).
   - Solo matrícula vigente.
   - Curso terminado, con certificado emitido.
-- **Para la Home (SPEC 05):** `Review.objects.para_home()` devuelve la última opinión aprobada de cada usuario activo, de la revisión más reciente a la más antigua. La Home aún no existe, así que las opiniones aprobadas todavía no se ven en ninguna página pública.
+- **En la página de inicio:** `Review.objects.para_home()` devuelve la última opinión aprobada de cada usuario activo, de la revisión más reciente a la más antigua. La Home muestra las 6 primeras, así que una opinión aprobada puede no verse.
 
 Las reglas están en `apps/reviews/services.py`.
 
