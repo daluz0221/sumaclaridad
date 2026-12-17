@@ -1,7 +1,18 @@
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
 from apps.catalog.models import Course, Module
 from apps.pages.models import HomePage
+from apps.pages.services import curso_de_la_home
+
+
+def crear_curso(slug, modulos=1, **kwargs):
+    """Curso publicado con `modulos` módulos publicados."""
+    course = Course.objects.create(slug=slug, titulo_es=kwargs.pop('titulo_es', slug), **kwargs)
+    for n in range(1, modulos + 1):
+        Module.objects.create(course=course, slug=f'm{n}', order=n, titulo_es=f'Módulo {n}')
+    return course
 
 
 class ContenidoInicialTests(TestCase):
@@ -36,3 +47,152 @@ class ContenidoInicialTests(TestCase):
         self.assertEqual(module.localized_resumen('en'), 'Resumen')
         module.resumen_en = 'Summary'
         self.assertEqual(module.localized_resumen('en'), 'Summary')
+
+
+class CursoDeLaHomeTests(TestCase):
+    """SPEC 05 · paso 4 (adelantado al 3): qué curso presenta la Home."""
+
+    def setUp(self):
+        self.primero = crear_curso('a-primero')
+        self.destacado = crear_curso('z-destacado')
+        self.home = HomePage.load()
+        self.home.curso_destacado = self.destacado
+
+    def test_destacado_publicado(self):
+        self.assertEqual(curso_de_la_home(self.home), self.destacado)
+
+    def test_destacado_despublicado_usa_el_primero(self):
+        self.destacado.is_published = False
+        self.destacado.save()
+        self.assertEqual(curso_de_la_home(self.home), self.primero)
+
+    def test_destacado_sin_modulos_publicados_usa_el_primero(self):
+        self.destacado.modules.update(is_published=False)
+        self.assertEqual(curso_de_la_home(self.home), self.primero)
+
+    def test_sin_elegir_usa_el_primero_y_salta_los_vacios(self):
+        crear_curso('a-antes-vacio', modulos=0)
+        self.home.curso_destacado = None
+        self.assertEqual(curso_de_la_home(self.home), self.primero)
+
+    def test_sin_ningun_curso_que_mostrar(self):
+        Module.objects.update(is_published=False)
+        self.assertIsNone(curso_de_la_home(self.home))
+        Course.objects.all().delete()
+        self.home.curso_destacado = None
+        self.assertIsNone(curso_de_la_home(self.home))
+
+
+class HomePageAdminTests(TestCase):
+    """SPEC 05 · paso 3: "Página de inicio" en el admin."""
+
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            email='admin-home@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        )
+        self.client.force_login(self.admin)
+        self.home = HomePage.load()
+        self.url = reverse('admin:pages_homepage_change', args=[1])
+
+    def _payload(self):
+        """Los mismos datos que enviaría el navegador al guardar sin cambios."""
+        context = self.client.get(self.url).context
+        forms = [context['adminform'].form]
+        for inline in context['inline_admin_formsets']:
+            forms += [inline.formset.management_form, *inline.formset.forms]
+        data = {}
+        for form in forms:
+            for bound in form:
+                value = bound.value()
+                if value is None or value is False or value == '':
+                    continue
+                if bound.field.widget.needs_multipart_form:
+                    continue
+                data[bound.html_name] = 'on' if value is True else value
+        return data
+
+    def test_guardar_con_cuatro_pasos(self):
+        data = self._payload()
+        data['steps-0-titulo_es'] = 'Apúntate'
+        data['hero_titulo_inicio_es'] = 'Más'
+        response = self.client.post(self.url, data)
+        self.assertEqual(response.status_code, 302)
+        self.home.refresh_from_db()
+        self.assertEqual(self.home.hero_titulo_inicio_es, 'Más')
+        self.assertEqual(self.home.steps.first().titulo_es, 'Apúntate')
+        self.assertEqual(self.home.steps.count(), 4)
+
+    def test_un_quinto_elemento_no_se_guarda(self):
+        extras = {
+            'hero_facts': {'etiqueta_es': 'Extra', 'valor_es': 'Extra'},
+            'facts': {'valor_es': 'X', 'texto_es': 'Extra'},
+            'steps': {'titulo_es': 'Extra', 'texto_es': 'Extra'},
+        }
+        for prefix, campos in extras.items():
+            with self.subTest(lista=prefix):
+                data = self._payload()
+                data[f'{prefix}-TOTAL_FORMS'] = 5
+                data[f'{prefix}-4-home'] = 1
+                data[f'{prefix}-4-order'] = 5
+                data.update({f'{prefix}-4-{k}': v for k, v in campos.items()})
+                response = self.client.post(self.url, data)
+                self.assertEqual(response.status_code, 200)
+                formset = next(
+                    i.formset for i in response.context['inline_admin_formsets']
+                    if i.formset.prefix == prefix
+                )
+                self.assertTrue(formset.non_form_errors())
+                self.assertContains(response, formset.non_form_errors()[0])
+                self.assertEqual(getattr(self.home, prefix).count(), 4)
+
+    def test_las_preguntas_no_tienen_maximo(self):
+        data = self._payload()
+        data['faqs-TOTAL_FORMS'] = 6
+        data.update({
+            'faqs-5-home': 1, 'faqs-5-order': 6, 'faqs-5-activa': 'on',
+            'faqs-5-pregunta_es': '¿Otra?', 'faqs-5-respuesta_es': 'Sí.',
+        })
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.assertEqual(self.home.faqs.count(), 6)
+
+    def test_la_advertencia_y_los_marcadores_estan_a_la_vista(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'máximo 4: con más se rompe el diseño', count=3)
+        self.assertContains(response, '[con uno|con varios]')
+
+    def test_todos_los_campos_se_pueden_editar(self):
+        form = self.client.get(self.url).context['adminform'].form
+        campos = {f.name for f in HomePage._meta.fields if f.name != 'id'}
+        self.assertEqual(set(form.fields), campos)
+
+    def test_la_ayuda_dice_que_curso_se_esta_usando(self):
+        def ayuda():
+            form = self.client.get(self.url).context['adminform'].form
+            return form.fields['curso_destacado'].help_text
+
+        self.assertIn('Ahora no hay ninguno', ayuda())
+        crear_curso('respaldo', titulo_es='Respaldo')
+        self.assertIn('No hay curso elegido: ahora se está usando «Respaldo»', ayuda())
+        vacio = crear_curso('vacio', modulos=0)
+        HomePage.objects.update(curso_destacado=vacio)
+        self.assertIn('El curso elegido no se puede mostrar: ahora se está usando «Respaldo»', ayuda())
+        Module.objects.create(course=vacio, slug='m', titulo_es='M')
+        self.assertNotIn('ahora se está usando', ayuda())
+
+    def test_no_se_puede_duplicar_ni_borrar(self):
+        self.assertEqual(self.client.get(reverse('admin:pages_homepage_add')).status_code, 403)
+        borrar = reverse('admin:pages_homepage_delete', args=[1])
+        self.assertEqual(self.client.post(borrar, {'post': 'yes'}).status_code, 403)
+        self.assertEqual(HomePage.objects.count(), 1)
+
+    def test_el_modulo_permite_editar_el_resumen(self):
+        module = crear_curso('c').modules.get()
+        form = self.client.get(
+            reverse('admin:catalog_module_change', args=[module.pk]),
+        ).context['adminform'].form
+        self.assertIn('resumen_es', form.fields)
+        self.assertIn('resumen_en', form.fields)
