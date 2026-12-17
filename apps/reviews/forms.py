@@ -26,6 +26,9 @@ class ReviewForm(MaquetaFormMixin, forms.ModelForm):
         max_length=600,
         help_text='Entre 20 y 600 caracteres.',
         widget=forms.Textarea(attrs={
+            # Sin rows/cols: el alto lo pone styles.css, como en la maqueta.
+            'rows': False,
+            'cols': False,
             'data-msg-required': 'Escribe tu opinión antes de enviarla.',
             'data-msg-minlength': 'Tu opinión debe tener al menos 20 caracteres.',
         }),

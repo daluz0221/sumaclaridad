@@ -1,6 +1,6 @@
 # SPEC 03 — Opiniones moderadas
 
-> **Estado:** Aprobada
+> **Estado:** Implementada
 > **Depende de:** SPEC 01, SPEC 02, SPEC 06
 > **Fecha:** 2026-12-16
 > **Objetivo:** Permitir que los alumnos escriban una opinión sobre el curso desde su cuenta (pantalla 10 y tarjeta "Tu opinión" del perfil), que el equipo la apruebe o la rechace en el admin y que quede lista la consulta de opiniones aprobadas para la Home.
@@ -250,27 +250,27 @@ Cada paso deja la app funcional y los tests en verde.
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes y existe `apps/reviews/migrations/0001_initial.py`.
-- [ ] `static/css/styles.css` sigue siendo idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
-- [ ] Sin configurar nada, un alumno con matrícula vigente o caducada puede enviar una opinión, y un usuario con la matrícula sin activar no.
-- [ ] Al cambiar "Configuración de opiniones" en el admin a cada uno de los cuatro niveles, la pantalla 10 deja o no deja enviar según la tabla de la sección 3, sin reiniciar la app.
-- [ ] En el admin no se puede crear un segundo registro de "Configuración de opiniones" ni borrar el existente.
-- [ ] Enviar una opinión válida muestra "Recibimos tu opinión. El equipo la revisará antes de publicarla." y la opinión aparece en el admin como "Pendiente".
-- [ ] Con una opinión pendiente, la pantalla 10 muestra "En revisión", el texto enviado, la nota "Podrás enviar otra opinión cuando el equipo revise la que está pendiente." y el botón deshabilitado.
-- [ ] Un POST hecho a mano con una opinión pendiente no crea otra.
-- [ ] Un texto vacío, de menos de 20 o de más de 600 caracteres no se guarda y muestra su mensaje de error.
-- [ ] El contador muestra "{n} / 600" al escribir.
-- [ ] En el admin, las acciones "Aprobar" y "Rechazar" cambian el estado de varias opiniones a la vez y guardan quién y cuándo las revisó.
-- [ ] En el admin, el texto y el autor de una opinión no se pueden editar, y no hay botón para añadir opiniones.
-- [ ] Una opinión aprobada se ve en la pantalla 10 con "Publicada" y "Publicada en la página de inicio el {fecha}.", y el formulario "Nueva opinión" está activo.
-- [ ] Una opinión rechazada se ve sin insignia y con "El equipo revisó tu opinión y no se publicará.", y el formulario está activo.
-- [ ] Un usuario sin permiso y sin opiniones que abre `/accounts/opinion/` vuelve al perfil con el aviso de su nivel.
-- [ ] La tarjeta "Tu opinión" del perfil muestra el texto y el botón de cada caso del paso 6.
-- [ ] `Review.objects.para_home()` devuelve como mucho una opinión por usuario (la última aprobada) y nunca pendientes, rechazadas ni de usuarios inactivos.
-- [ ] Los avisos de la plataforma (`templates/base.html`) tienen el botón "Cerrar mensaje" y se cierran al pulsarlo.
-- [ ] `specs/pendientes-para-afinar.md` tiene el punto "Formulario de contacto".
-- [ ] Las capturas de Django y de la maqueta de la pantalla 10 y de la tarjeta del perfil a 390, 768 y 1280 px no tienen diferencias de estructura. Solo varían los textos de ejemplo, lo simulado y el estado "rechazada", que la maqueta no tiene.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes y existe `apps/reviews/migrations/0001_initial.py`.
+- [x] `static/css/styles.css` sigue siendo idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
+- [x] Sin configurar nada, un alumno con matrícula vigente o caducada puede enviar una opinión, y un usuario con la matrícula sin activar no.
+- [x] Al cambiar "Configuración de opiniones" en el admin a cada uno de los cuatro niveles, la pantalla 10 deja o no deja enviar según la tabla de la sección 3, sin reiniciar la app.
+- [x] En el admin no se puede crear un segundo registro de "Configuración de opiniones" ni borrar el existente.
+- [x] Enviar una opinión válida muestra "Recibimos tu opinión. El equipo la revisará antes de publicarla." y la opinión aparece en el admin como "Pendiente".
+- [x] Con una opinión pendiente, la pantalla 10 muestra "En revisión", el texto enviado, la nota "Podrás enviar otra opinión cuando el equipo revise la que está pendiente." y el botón deshabilitado.
+- [x] Un POST hecho a mano con una opinión pendiente no crea otra.
+- [x] Un texto vacío, de menos de 20 o de más de 600 caracteres no se guarda y muestra su mensaje de error.
+- [x] El contador muestra "{n} / 600" al escribir.
+- [x] En el admin, las acciones "Aprobar" y "Rechazar" cambian el estado de varias opiniones a la vez y guardan quién y cuándo las revisó.
+- [x] En el admin, el texto y el autor de una opinión no se pueden editar, y no hay botón para añadir opiniones.
+- [x] Una opinión aprobada se ve en la pantalla 10 con "Publicada" y "Publicada en la página de inicio el {fecha}.", y el formulario "Nueva opinión" está activo.
+- [x] Una opinión rechazada se ve sin insignia y con "El equipo revisó tu opinión y no se publicará.", y el formulario está activo.
+- [x] Un usuario sin permiso y sin opiniones que abre `/accounts/opinion/` vuelve al perfil con el aviso de su nivel.
+- [x] La tarjeta "Tu opinión" del perfil muestra el texto y el botón de cada caso del paso 6.
+- [x] `Review.objects.para_home()` devuelve como mucho una opinión por usuario (la última aprobada) y nunca pendientes, rechazadas ni de usuarios inactivos.
+- [x] Los avisos de la plataforma (`templates/base.html`) tienen el botón "Cerrar mensaje" y se cierran al pulsarlo.
+- [x] `specs/pendientes-para-afinar.md` tiene el punto "Formulario de contacto".
+- [x] Las capturas de Django y de la maqueta de la pantalla 10 y de la tarjeta del perfil a 390, 768 y 1280 px no tienen diferencias de estructura. Solo varían los textos de ejemplo, lo simulado y el estado "rechazada", que la maqueta no tiene.
 
 ---
 
