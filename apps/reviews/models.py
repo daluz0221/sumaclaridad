@@ -9,6 +9,24 @@ class ReviewQuerySet(models.QuerySet):
     def aprobadas(self):
         return self.filter(estado=Review.Estado.APROBADA)
 
+    def para_home(self):
+        """
+        La última opinión aprobada de cada usuario activo (por creada_en),
+        de la revisión más reciente a la más antigua.
+        """
+        ultima_aprobada = (
+            Review.objects.aprobadas()
+            .filter(user=models.OuterRef('user'))
+            .order_by('-creada_en', '-pk')
+            .values('pk')[:1]
+        )
+        return (
+            self.aprobadas()
+            .filter(user__is_active=True, pk=models.Subquery(ultima_aprobada))
+            .select_related('user')
+            .order_by(models.F('revisada_en').desc(nulls_last=True), '-pk')
+        )
+
 
 class Review(models.Model):
     """Opinión de un usuario sobre la plataforma. Se publica solo si el equipo la aprueba."""

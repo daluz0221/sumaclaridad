@@ -1,7 +1,15 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
+from django.utils import timezone
+
+from apps.catalog.models import Course
+from apps.enrollment.models import Certificate, Enrollment
 
 from .models import Review, ReviewSettings
+from .services import aviso_sin_permiso, puede_enviar, puede_opinar, ultima_opinion
 
 User = get_user_model()
 
@@ -60,3 +68,169 @@ class ReviewSettingsTests(TestCase):
         self.assertEqual(segundo.pk, primero.pk)
         self.assertEqual(segundo.quien_puede_opinar, ReviewSettings.QuienPuedeOpinar.REGISTRADOS)
         self.assertEqual(ReviewSettings.objects.count(), 1)
+
+
+Nivel = ReviewSettings.QuienPuedeOpinar
+
+
+def fijar_nivel(nivel):
+    config = ReviewSettings.load()
+    config.quien_puede_opinar = nivel
+    config.save()
+
+
+class PuedeOpinarTests(TestCase):
+    """Cada nivel de la configuración contra cada situación de matrícula."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.course = Course.objects.create(titulo_es='Curso', slug='curso')
+        cls.sin_matricula = crear_usuario('sin-matricula@test.com')
+
+        cls.sin_activar = crear_usuario('sin-activar@test.com')
+        Enrollment.objects.create(user=cls.sin_activar, course=cls.course)
+
+        cls.vigente = crear_usuario('vigente@test.com')
+        cls._matricula_activada(cls.vigente)
+
+        cls.caducada = crear_usuario('caducada@test.com')
+        cls._caducar(cls._matricula_activada(cls.caducada))
+
+        cls.desactivada = crear_usuario('desactivada@test.com')
+        cls._matricula_activada(cls.desactivada).deactivate()
+
+        # Con certificado y acceso ya caducado: terminó el curso, pero no está vigente.
+        cls.certificado = crear_usuario('certificado@test.com')
+        matricula = cls._matricula_activada(cls.certificado)
+        cls._caducar(matricula)
+        Certificate.objects.create(
+            enrollment=matricula,
+            idioma='es',
+            codigo='abc123',
+            generado_en=timezone.now(),
+            s3_key='certificados/abc123.pdf',
+        )
+
+    @classmethod
+    def _matricula_activada(cls, user):
+        matricula = Enrollment.objects.create(user=user, course=cls.course)
+        matricula.activate()
+        return matricula
+
+    @staticmethod
+    def _caducar(matricula):
+        Enrollment.objects.filter(pk=matricula.pk).update(
+            expiration_date=timezone.now() - timedelta(days=1),
+        )
+
+    def assertPuedenOpinar(self, nivel, esperados):
+        fijar_nivel(nivel)
+        for nombre in (
+            'sin_matricula', 'sin_activar', 'vigente', 'caducada', 'desactivada', 'certificado',
+        ):
+            with self.subTest(nivel=nivel, usuario=nombre):
+                self.assertIs(puede_opinar(getattr(self, nombre)), nombre in esperados)
+
+    def test_registrados(self):
+        self.assertPuedenOpinar(Nivel.REGISTRADOS, {
+            'sin_matricula', 'sin_activar', 'vigente', 'caducada', 'desactivada', 'certificado',
+        })
+
+    def test_matricula_activada(self):
+        self.assertPuedenOpinar(
+            Nivel.MATRICULA_ACTIVADA, {'vigente', 'caducada', 'certificado'},
+        )
+
+    def test_matricula_vigente(self):
+        self.assertPuedenOpinar(Nivel.MATRICULA_VIGENTE, {'vigente'})
+
+    def test_curso_terminado(self):
+        self.assertPuedenOpinar(Nivel.CURSO_TERMINADO, {'certificado'})
+
+    def test_un_anonimo_nunca_puede_opinar(self):
+        fijar_nivel(Nivel.REGISTRADOS)
+        self.assertFalse(puede_opinar(AnonymousUser()))
+
+    def test_aviso_sin_permiso_segun_el_nivel(self):
+        avisos = {
+            Nivel.REGISTRADOS: '',
+            Nivel.MATRICULA_ACTIVADA: 'Podrás dejar tu opinión cuando tengas acceso al curso.',
+            Nivel.MATRICULA_VIGENTE:
+                'Podrás dejar tu opinión mientras tengas acceso vigente al curso.',
+            Nivel.CURSO_TERMINADO:
+                'Podrás dejar tu opinión cuando completes el curso y recibas tu certificado.',
+        }
+        for nivel, texto in avisos.items():
+            with self.subTest(nivel=nivel):
+                fijar_nivel(nivel)
+                self.assertEqual(aviso_sin_permiso(), texto)
+
+
+class PuedeEnviarTests(TestCase):
+    def setUp(self):
+        fijar_nivel(Nivel.REGISTRADOS)
+        self.user = crear_usuario()
+
+    def test_sin_opiniones_puede_enviar(self):
+        self.assertIsNone(ultima_opinion(self.user))
+        self.assertTrue(puede_enviar(self.user))
+
+    def test_con_una_pendiente_no_puede_enviar(self):
+        Review.objects.create(user=self.user, texto=TEXTO, estado=Review.Estado.APROBADA)
+        pendiente = Review.objects.create(user=self.user, texto=TEXTO)
+        self.assertEqual(ultima_opinion(self.user), pendiente)
+        self.assertFalse(puede_enviar(self.user))
+
+    def test_con_la_ultima_aprobada_o_rechazada_puede_enviar(self):
+        for estado in (Review.Estado.APROBADA, Review.Estado.RECHAZADA):
+            with self.subTest(estado=estado):
+                Review.objects.create(user=self.user, texto=TEXTO, estado=estado)
+                self.assertTrue(puede_enviar(self.user))
+
+    def test_la_pendiente_de_otro_usuario_no_afecta(self):
+        Review.objects.create(user=crear_usuario('otro@test.com'), texto=TEXTO)
+        self.assertIsNone(ultima_opinion(self.user))
+        self.assertTrue(puede_enviar(self.user))
+
+    def test_sin_permiso_no_puede_enviar(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        self.assertFalse(puede_enviar(self.user))
+
+
+class ParaHomeTests(TestCase):
+    def setUp(self):
+        self.ahora = timezone.now()
+        self.ana = crear_usuario('ana@test.com')
+        self.luz = crear_usuario('luz@test.com')
+
+    def crear(self, user, estado=Review.Estado.APROBADA, creada=0, revisada=0):
+        """`creada` y `revisada`: hace cuántos días."""
+        review = Review.objects.create(user=user, texto=TEXTO, estado=estado)
+        Review.objects.filter(pk=review.pk).update(
+            creada_en=self.ahora - timedelta(days=creada),
+            revisada_en=self.ahora - timedelta(days=revisada),
+        )
+        return review
+
+    def test_una_por_usuario_la_ultima_aprobada_por_fecha_de_creacion(self):
+        # La antigua se revisó después: manda creada_en, no revisada_en ni el pk.
+        reciente = self.crear(self.ana, creada=2, revisada=2)
+        self.crear(self.ana, creada=9, revisada=1)
+        self.assertEqual(list(Review.objects.para_home()), [reciente])
+
+    def test_una_pendiente_o_rechazada_posterior_no_oculta_la_aprobada(self):
+        aprobada = self.crear(self.ana, creada=5)
+        self.crear(self.ana, Review.Estado.RECHAZADA, creada=3)
+        self.crear(self.ana, Review.Estado.PENDIENTE, creada=1)
+        self.assertEqual(list(Review.objects.para_home()), [aprobada])
+
+    def test_no_incluye_pendientes_rechazadas_ni_usuarios_inactivos(self):
+        self.crear(self.ana, Review.Estado.PENDIENTE)
+        self.crear(self.luz, Review.Estado.RECHAZADA)
+        self.crear(crear_usuario('baja@test.com', is_active=False))
+        self.assertFalse(Review.objects.para_home().exists())
+
+    def test_ordena_de_la_revision_mas_reciente_a_la_mas_antigua(self):
+        de_ana = self.crear(self.ana, creada=1, revisada=4)
+        de_luz = self.crear(self.luz, creada=8, revisada=2)
+        self.assertEqual(list(Review.objects.para_home()), [de_luz, de_ana])
