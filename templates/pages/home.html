@@ -2,7 +2,8 @@
 {% comment %}
   Pantalla 01 · Home pública (maqueta_sumaclaridad/01-home.html).
   Contexto (HomeView): home (solo para las imágenes), textos (ya resueltos, sin sufijo _es), estado,
-  hero_facts, facts, boton_principal, boton_secundario.
+  hero_facts, facts, steps, modules [{num, titulo, resumen, url}], modulos_nota,
+  boton_principal, boton_secundario.
   Sin foto no hay rótulo "pendiente del cliente": queda el fondo de styles.css.
 {% endcomment %}
 {% block full_title %}Suma Claridad · Curso virtual para quienes dirigen equipos{% endblock %}
@@ -57,4 +58,60 @@
     {% endif %}
   </div>
 </section>
+
+{# 3. Cómo funciona #}
+{% if steps %}
+<section class="band band--granite" aria-labelledby="how-title">
+  <div class="container">
+    <div class="section-head section-head--center">
+      <h2 id="how-title" class="display display--l">{{ textos.pasos_titulo }}</h2>
+      {% if textos.pasos_texto %}<p class="lead">{{ textos.pasos_texto }}</p>{% endif %}
+    </div>
+    <div class="scroll">
+      <ol class="steps">
+        {% for step in steps %}
+          {% with num=forloop.counter|stringformat:"02d" %}
+          <li class="step">
+            <span class="step__num" aria-hidden="true">{{ num }}</span>
+            <div>
+              <h3 class="step__title">{{ step.titulo }}</h3>
+              <p class="step__text">{{ step.texto }}</p>
+              <p class="step__foot">Paso {{ num }}{% if step.pie %} · {{ step.pie }}{% endif %}</p>
+            </div>
+          </li>
+          {% endwith %}
+        {% endfor %}
+      </ol>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# 4. Índice de módulos #}
+{% if modules %}
+<section class="band band--dark on-dark" id="modulos" aria-labelledby="mods-title">
+  <div class="container">
+    <div class="exhibit-head">
+      <h2 id="mods-title" class="display display--l">{{ textos.modulos_titulo }}</h2>
+      {% if textos.modulos_texto %}<p class="exhibit-head__text">{{ textos.modulos_texto }}</p>{% endif %}
+    </div>
+    <ol class="module-list module-list--nobadge">
+      {% for module in modules %}
+        <li class="module-row">
+          <a class="module-row__link" href="{{ module.url }}" aria-label="Módulo {{ module.num }}: {{ module.titulo }}">
+            <span class="module-row__num" aria-hidden="true">{{ module.num }}</span>
+            <span class="module-row__head" aria-hidden="true">
+              <span class="module-row__title">{{ module.titulo }}</span>
+              <span class="module-row__sub">Módulo {{ module.num }}</span>
+            </span>
+            <span class="module-row__text" aria-hidden="true">{{ module.resumen }}</span>
+            <span class="circle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M7.5 16.5l9-9M9 7.5h7.5V15"/></svg></span>
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+    {% if modulos_nota %}<p class="meta" style="margin-top:20px">{{ modulos_nota }}</p>{% endif %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}

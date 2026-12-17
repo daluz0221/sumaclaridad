@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.urls import reverse
 from django.views.generic import TemplateView
 
@@ -41,6 +43,16 @@ def _botones(estado, course):
     return principal, {'texto': 'Mi cuenta', 'url': perfil}
 
 
+def _url_modulo(module, course, estado):
+    """Enlace de un módulo: nunca lleva a "Acceso denegado" a quien se sabe que no tiene acceso."""
+    if estado == 'sin-acceso':
+        return f"{reverse('accounts:profile')}#matricula"
+    detalle = reverse('curso:module_detail', args=[course.slug, module.slug])
+    if estado == 'anonimo':
+        return f"{reverse('accounts:login')}?{urlencode({'next': detalle}, safe='/')}"
+    return detalle
+
+
 class HomeView(TemplateView):
     """Pantalla 01 · Home pública. Nunca redirige: la sesión solo cambia botones y enlaces."""
 
@@ -50,16 +62,34 @@ class HomeView(TemplateView):
         context = super().get_context_data(**kwargs)
         home = HomePage.load()
         course = curso_de_la_home(home)
-        total = course.modules.filter(is_published=True).count() if course else 0
+        # También para el staff: la página pública solo enseña lo publicado.
+        modules = list(course.modules.filter(is_published=True)) if course else []
+        total = len(modules)
         estado = estado_visitante(self.request.user, course)
         boton_principal, boton_secundario = _botones(estado, course)
+
+        textos = _textos(home, total)
 
         context.update(
             home=home,
             estado=estado,
-            textos=_textos(home, total),
+            textos=textos,
             hero_facts=_datos(home.hero_facts.all(), total),
             facts=_datos(home.facts.all(), total, dos_cifras=True),
+            steps=[_textos(step, total) for step in home.steps.all()],
+            modules=[
+                {
+                    'num': f'{module.order:02d}',
+                    'titulo': module.localized_titulo(),
+                    'resumen': module.localized_resumen() or textos['modulos_resumen_comun'],
+                    'url': _url_modulo(module, course, estado),
+                }
+                for module in modules
+            ],
+            modulos_nota={
+                'anonimo': textos['modulos_nota_anonimo'],
+                'sin-acceso': textos['modulos_nota_sin_acceso'],
+            }.get(estado, ''),
             boton_principal=boton_principal,
             boton_secundario=boton_secundario,
         )

@@ -430,3 +430,65 @@ class HomePortadaTests(HomeTestCase):
             response, '<img src="/media/public/home/equipo.jpg" alt="Un equipo reunido"',
         )
         self.assertNotContains(response, 'class="ph arch"')
+
+
+class HomePasosYModulosTests(HomeTestCase):
+    """SPEC 05 · paso 6: "Cómo funciona" e índice de módulos."""
+
+    def test_pasos_numerados_por_posicion(self):
+        self.home.steps.filter(order=1).delete()
+        self.home.steps.filter(order=3).update(pie_es='')
+        response = self.get_home()
+        self.assertContains(response, '<p class="step__foot">Paso 01 · Activación</p>')
+        self.assertContains(response, '<p class="step__foot">Paso 02</p>')
+        self.assertContains(response, 'los 6 módulos figuran como completados.')
+
+    def test_solo_modulos_publicados_tambien_para_el_staff(self):
+        self.course.modules.filter(slug='m2').update(is_published=False)
+        for user in (None, self.alumno, self.sin_matricula, self.staff):
+            response = self.get_home(user)
+            self.assertContains(response, 'aria-label="Módulo 01: Módulo 1"')
+            self.assertNotContains(response, 'Módulo 02: Módulo 2')
+            self.assertContains(response, 'Los 5 módulos</h2>')
+
+    def test_enlace_y_nota_segun_el_visitante(self):
+        detalle = reverse('curso:module_detail', args=[self.course.slug, 'm1'])
+        nota_anonimo = self.home.modulos_nota_anonimo_es
+        nota_sin_acceso = self.home.modulos_nota_sin_acceso_es
+        casos = [
+            (None, f"{reverse('accounts:login')}?next={detalle}", nota_anonimo),
+            (self.alumno, detalle, ''),
+            (self.staff, detalle, ''),
+            (self.sin_matricula, f"{reverse('accounts:profile')}#matricula", nota_sin_acceso),
+        ]
+        for user, url, nota in casos:
+            with self.subTest(user=user):
+                response = self.get_home(user)
+                self.assertContains(response, f'<a class="module-row__link" href="{url}"')
+                for texto in (nota_anonimo, nota_sin_acceso):
+                    self.assertContains(response, texto, count=int(texto == nota))
+
+    def test_del_modulo_al_login_y_de_vuelta_al_modulo(self):
+        url = self.get_home().context['modules'][0]['url']
+        response = self.client.post(
+            url, {'username': 'alumno@test.com', 'password': 'Secreta123!'}, follow=True,
+        )
+        self.assertEqual(
+            response.redirect_chain[-1][0],
+            reverse('curso:module_detail', args=[self.course.slug, 'm1']),
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_resumen_propio_o_comun(self):
+        self.course.modules.filter(slug='m1').update(resumen_es='Resumen propio')
+        resumenes = [m['resumen'] for m in self.get_home().context['modules']]
+        self.assertEqual(
+            resumenes, ['Resumen propio'] + ['Introducción, vídeo, texto y PDF.'] * 5,
+        )
+
+    def test_sin_pasos_o_sin_modulos_no_hay_seccion(self):
+        self.home.steps.all().delete()
+        self.course.modules.update(is_published=False)
+        response = self.get_home()
+        self.assertNotContains(response, 'id="how-title"')
+        self.assertNotContains(response, 'id="modulos"')
