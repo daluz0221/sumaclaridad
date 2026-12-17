@@ -147,3 +147,24 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   4. **Se espera:** el reproductor de Bunny ocupa el marco del vídeo (tapa el póster y el botón de play) y el vídeo se reproduce.
 - **Si falla:** corregir en `templates/curso/module_detail.html` (por ejemplo, ocultar el póster y el botón sin JS) y volver a comprobar.
 - **Spec:** sin asignar.
+
+## 10. Formulario de contacto
+
+- **Origen:** SPEC 03 (la SPEC 01 lo planteaba junto con las reseñas; el usuario decidió separarlo).
+- **Fecha:** 2026-12-16
+- **Situación actual:** la app `apps/contact` existe, pero está vacía. No hay formulario, ni enlace de WhatsApp o de correo en la plataforma.
+- **Falta el diseño:** `maqueta_sumaclaridad/` no tiene pantalla de contacto, ni formulario, ni enlace de WhatsApp o de correo, y el brief de diseño tampoco lo menciona. La maqueta es la fuente de la verdad, así que hay que resolverlo antes de implementar.
+- **Lo que se quiere (según la SPEC 01):**
+  - formulario de contacto;
+  - enlace `wa.me` a WhatsApp;
+  - copia de cada mensaje al correo del negocio, por el backend de consola mientras no haya proveedor de correo real;
+  - sin reCAPTCHA por ahora (va con la spec de integraciones externas).
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Quién diseña la pantalla: se añade a la maqueta, o se deriva de sus componentes (tarjeta, campos, avisos)?
+  - ¿Es una página propia, una sección de la Home (SPEC 05) o solo enlaces en el pie?
+  - ¿Qué campos tiene y cuáles son obligatorios? ¿Se rellenan solos con la sesión iniciada?
+  - ¿Los mensajes se guardan en la base de datos y se ven en el admin, o solo se envían por correo?
+  - ¿Qué número de WhatsApp y qué correo del negocio se usan, y dónde se configuran: variables de entorno o admin?
+  - Sin reCAPTCHA, ¿qué protección mínima contra spam lleva (campo trampa, límite de envíos)?
+  - ¿Hace falta la casilla de consentimiento de datos, como en el registro?
+- **Spec:** sin asignar.
