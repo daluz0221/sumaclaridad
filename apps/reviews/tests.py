@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.models import Course
@@ -234,3 +235,128 @@ class ParaHomeTests(TestCase):
         de_ana = self.crear(self.ana, creada=1, revisada=4)
         de_luz = self.crear(self.luz, creada=8, revisada=2)
         self.assertEqual(list(Review.objects.para_home()), [de_luz, de_ana])
+
+
+class ReviewAdminTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email='admin@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        )
+        self.user = crear_usuario()
+        self.review = Review.objects.create(user=self.user, texto=TEXTO)
+        self.lista_url = reverse('admin:reviews_review_changelist')
+        self.detalle_url = reverse('admin:reviews_review_change', args=[self.review.pk])
+        self.client.force_login(self.admin)
+
+    def ejecutar(self, accion, *reviews):
+        return self.client.post(
+            self.lista_url,
+            {'action': accion, '_selected_action': [r.pk for r in reviews]},
+            follow=True,
+        )
+
+    def test_las_acciones_cambian_el_estado_y_guardan_quien_y_cuando(self):
+        for accion, estado in (
+            ('aprobar', Review.Estado.APROBADA),
+            ('rechazar', Review.Estado.RECHAZADA),
+        ):
+            with self.subTest(accion=accion):
+                una = Review.objects.create(user=self.user, texto=TEXTO)
+                otra = Review.objects.create(user=self.user, texto=TEXTO)
+                antes = timezone.now()
+                response = self.ejecutar(accion, una, otra)
+                self.assertContains(response, '2 opinión(es)')
+                for review in (una, otra):
+                    review.refresh_from_db()
+                    self.assertEqual(review.estado, estado)
+                    self.assertEqual(review.revisada_por, self.admin)
+                    self.assertGreaterEqual(review.revisada_en, antes)
+
+    def test_aprobar_una_ya_aprobada_conserva_su_revision(self):
+        otro_admin = crear_usuario('otro-admin@test.com')
+        cuando = timezone.now() - timedelta(days=3)
+        Review.objects.filter(pk=self.review.pk).update(
+            estado=Review.Estado.APROBADA, revisada_por=otro_admin, revisada_en=cuando,
+        )
+        self.ejecutar('aprobar', self.review)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.revisada_por, otro_admin)
+        self.assertEqual(self.review.revisada_en, cuando)
+
+    def test_el_formulario_guarda_quien_y_cuando_y_no_edita_texto_ni_autor(self):
+        otro = crear_usuario('otro@test.com')
+        response = self.client.post(self.detalle_url, {
+            'estado': Review.Estado.APROBADA,
+            'texto': 'Texto cambiado por el admin.',
+            'user': otro.pk,
+        })
+        self.assertRedirects(response, self.lista_url)
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.estado, Review.Estado.APROBADA)
+        self.assertEqual(self.review.revisada_por, self.admin)
+        self.assertIsNotNone(self.review.revisada_en)
+        self.assertEqual(self.review.texto, TEXTO)
+        self.assertEqual(self.review.user, self.user)
+
+    def test_guardar_sin_cambiar_el_estado_no_registra_revision(self):
+        self.client.post(self.detalle_url, {'estado': Review.Estado.PENDIENTE})
+        self.review.refresh_from_db()
+        self.assertIsNone(self.review.revisada_por)
+        self.assertIsNone(self.review.revisada_en)
+
+    def test_la_lista_filtra_busca_y_recorta_el_texto(self):
+        larga = Review.objects.create(
+            user=crear_usuario('larga@test.com'), texto='a' * 200, estado=Review.Estado.APROBADA,
+        )
+        response = self.client.get(self.lista_url, {'estado__exact': 'aprobada'})
+        self.assertEqual(list(response.context['cl'].queryset), [larga])
+        self.assertContains(response, 'a' * 59 + '…')
+        self.assertNotContains(response, 'a' * 60)
+
+        response = self.client.get(self.lista_url, {'q': 'alum@test.com'})
+        self.assertEqual(list(response.context['cl'].queryset), [self.review])
+
+    def test_no_se_pueden_anadir_opiniones(self):
+        url = reverse('admin:reviews_review_add')
+        self.assertNotContains(self.client.get(self.lista_url), url)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+
+class ReviewSettingsAdminTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_superuser(
+            email='admin@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        ))
+        self.add_url = reverse('admin:reviews_reviewsettings_add')
+
+    def test_no_se_puede_crear_un_segundo_registro_ni_borrar_el_existente(self):
+        config = ReviewSettings.load()
+        self.assertEqual(self.client.get(self.add_url).status_code, 403)
+        borrar = reverse('admin:reviews_reviewsettings_delete', args=[config.pk])
+        self.assertEqual(self.client.post(borrar, {'post': 'yes'}).status_code, 403)
+        self.assertEqual(ReviewSettings.objects.count(), 1)
+
+    def test_crearlo_desde_el_admin_guarda_el_registro_que_lee_load(self):
+        # Avanza la secuencia: sin fijar pk=1, el alta crearía otro registro.
+        ReviewSettings.objects.create().delete()
+        self.client.post(self.add_url, {'quien_puede_opinar': Nivel.CURSO_TERMINADO})
+        self.assertEqual(ReviewSettings.load().quien_puede_opinar, Nivel.CURSO_TERMINADO)
+        self.assertEqual(ReviewSettings.objects.count(), 1)
+
+    def test_cambiar_el_nivel_se_aplica_al_momento(self):
+        user = crear_usuario()
+        config = ReviewSettings.load()
+        self.assertFalse(puede_opinar(user))
+        self.client.post(
+            reverse('admin:reviews_reviewsettings_change', args=[config.pk]),
+            {'quien_puede_opinar': Nivel.REGISTRADOS},
+        )
+        self.assertTrue(puede_opinar(user))
