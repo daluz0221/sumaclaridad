@@ -1,22 +1,80 @@
 {% extends "base.html" %}
-{% comment %}Pantalla 10 · Tu opinión. Versión mínima: el marcado de la maqueta llega en el paso 5 de la SPEC 03.{% endcomment %}
+{% comment %}
+  Pantalla 10 · Tu opinión (maqueta_sumaclaridad/10-opinion.html).
+  El estado "rechazada" no está en la maqueta: solo texto, sin insignia (SPEC 03).
+{% endcomment %}
 {% block title %}Tu opinión{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
-<div class="band band--tight band--papel">
-  <div class="container container--text stack">
+<section class="page-hero on-dark">
+  <div class="container container--text">
+    <nav aria-label="Miga de pan">
+      <ol class="crumbs">
+        <li><a href="{% url 'accounts:profile' %}">Mi cuenta</a></li>
+        <li><span aria-current="page">Opinión</span></li>
+      </ol>
+    </nav>
     <h1 class="display display--m">Tu opinión</h1>
-    {% if ultima_opinion %}<blockquote>{{ ultima_opinion.texto }}</blockquote>{% endif %}
-    {% if puede_enviar %}
-      <form method="post" novalidate data-validate>
-        {% csrf_token %}
-        {% include "partials/form_field.html" with field=form.texto %}
-        <button class="btn btn--primary btn--block" type="submit">Enviar opinión</button>
-      </form>
-    {% elif aviso_sin_permiso %}
-      <p class="note note--box">{{ aviso_sin_permiso }}</p>
-    {% else %}
-      <p class="note note--box">Podrás enviar otra opinión cuando el equipo revise la que está pendiente.</p>
-    {% endif %}
+    <p class="lead">Cuéntanos cómo te fue con el curso. Tu opinión se publica en la página de inicio solo después de que el equipo la revise.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<div class="band band--tight band--papel" style="padding-bottom:88px">
+  <div class="container container--text stack">
+
+    <section class="card opinion-status" aria-labelledby="status-title">
+      <div class="card__head" style="margin:0">
+        <h2 id="status-title" class="card__title">Última opinión</h2>
+        {% if opinion_estado == 'pendiente' %}<span class="badge badge--en-revision">En revisión</span>
+        {% elif opinion_estado == 'publicada' %}<span class="badge badge--publicada">Publicada</span>{% endif %}
+      </div>
+      {% if ultima_opinion %}
+        <div class="stack" style="--s:14px">
+          <blockquote>{{ ultima_opinion.texto|linebreaksbr }}</blockquote>
+          {% if opinion_estado == 'pendiente' %}
+            <p class="meta">Enviada el {{ ultima_opinion.creada_en|date:"j M Y"|lower }}. Pendiente de revisión.</p>
+          {% elif opinion_estado == 'publicada' %}
+            <p class="meta">Publicada en la página de inicio el {{ ultima_opinion.revisada_en|date:"j M Y"|lower }}.</p>
+          {% else %}
+            <p class="meta">El equipo revisó tu opinión y no se publicará.</p>
+          {% endif %}
+        </div>
+      {% else %}
+        <p>Aún no has enviado ninguna opinión.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="form-title">
+      <h2 id="form-title" class="card__title" style="margin-bottom:16px">{% if ultima_opinion %}Nueva opinión{% else %}Escribe tu opinión{% endif %}</h2>
+      {% if aviso_sin_permiso %}
+        <p class="note note--box" style="margin:0">{{ aviso_sin_permiso }}</p>
+      {% else %}
+        {% if not puede_enviar %}
+          <p class="note note--box" style="margin:0 0 20px">Podrás enviar otra opinión cuando el equipo revise la que está pendiente.</p>
+        {% endif %}
+        <form id="opinion-form" method="post" novalidate data-validate>
+          {% csrf_token %}
+          {% with field=form.texto %}
+            <div class="field{% if field.errors %} field--error{% endif %}">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              <p class="field__help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+              <p class="counter" id="{{ field.auto_id }}_count" aria-live="polite">0 / 600</p>
+              {% if field.errors %}<p class="field__error" id="{{ field.auto_id }}_error">{{ field.errors|join:" " }}</p>{% endif %}
+            </div>
+          {% endwith %}
+          {% if puede_enviar %}
+            <button class="btn btn--primary btn--block" type="submit">Enviar opinión</button>
+          {% else %}
+            <button class="btn btn--block" type="button" disabled>Enviar opinión</button>
+          {% endif %}
+        </form>
+      {% endif %}
+    </section>
+
+    <p><a class="link-btn" href="{% url 'accounts:profile' %}">← Volver a mi cuenta</a></p>
   </div>
 </div>
 {% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="papel" %}{% endblock %}

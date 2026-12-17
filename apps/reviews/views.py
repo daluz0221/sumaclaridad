@@ -37,6 +37,11 @@ class OpinionView(LoginRequiredMixin, FormView):
             return self._rechazar_envio()
         return super().post(request, *args, **kwargs)
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['puede_enviar'] = puede_enviar(self.request.user)
+        return kwargs
+
     def form_valid(self, form):
         form.instance.user = self.request.user
         form.save()

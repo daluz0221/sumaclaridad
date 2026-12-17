@@ -5,6 +5,7 @@ _NAV_CURRENT = {
     'accounts:register': 'registro',
     'accounts:login': 'entrar',
     'accounts:profile': 'cuenta',
+    'reviews:opinion': 'cuenta',
 }
 
 

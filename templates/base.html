@@ -19,6 +19,9 @@
       <div class="container sysmsg__inner">
         <span class="sysmsg__icon" aria-hidden="true">{% if message.level_tag == 'error' %}!{% elif message.level_tag == 'success' %}✓{% else %}i{% endif %}</span>
         <p class="sysmsg__text">{{ message }}</p>
+        <button type="button" class="sysmsg__close" data-dismiss aria-label="Cerrar mensaje">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
       </div>
     </div>
   {% endfor %}

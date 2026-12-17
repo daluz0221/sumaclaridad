@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -454,3 +454,96 @@ class OpinionViewTests(TestCase):
                 Review.objects.all().delete()
                 self.client.post(self.url, {'texto': texto})
                 self.assertEqual(Review.objects.get().texto, texto.replace('\r\n', '\n'))
+
+
+class OpinionPlantillaTests(TestCase):
+    EN_REVISION = '<span class="badge badge--en-revision">En revisión</span>'
+    PUBLICADA = '<span class="badge badge--publicada">Publicada</span>'
+    ENVIAR = '<button class="btn btn--primary btn--block" type="submit">Enviar opinión</button>'
+    ENVIAR_DESHABILITADO = '<button class="btn btn--block" type="button" disabled>Enviar opinión</button>'
+    NOTA = 'Podrás enviar otra opinión cuando el equipo revise la que está pendiente.'
+
+    def setUp(self):
+        fijar_nivel(Nivel.REGISTRADOS)
+        self.user = crear_usuario()
+        self.url = reverse('reviews:opinion')
+        self.client.force_login(self.user)
+
+    def ver(self, estado=None):
+        if estado:
+            review = Review.objects.create(user=self.user, texto=TEXTO, estado=estado)
+            # Mediodía UTC: el mismo día en cualquier zona horaria de América o Europa.
+            Review.objects.filter(pk=review.pk).update(
+                creada_en=datetime(2026, 11, 8, 12, tzinfo=dt_timezone.utc),
+                revisada_en=datetime(2026, 11, 10, 12, tzinfo=dt_timezone.utc),
+            )
+        return self.client.get(self.url)
+
+    def test_no_enviada(self):
+        response = self.ver()
+        self.assertContains(response, '<title>Tu opinión · Suma Claridad</title>', html=True)
+        self.assertContains(response, 'Aún no has enviado ninguna opinión.')
+        self.assertContains(response, 'Escribe tu opinión</h2>')
+        self.assertContains(response, self.ENVIAR, html=True)
+        self.assertNotContains(response, 'class="badge')
+        self.assertNotContains(response, '<blockquote>')
+
+    def test_pendiente_deshabilita_el_formulario(self):
+        response = self.ver(Review.Estado.PENDIENTE)
+        self.assertContains(response, self.EN_REVISION, html=True)
+        self.assertContains(response, f'<blockquote>{TEXTO}</blockquote>', html=True)
+        self.assertContains(response, 'Enviada el 8 nov 2026. Pendiente de revisión.')
+        self.assertContains(response, 'Nueva opinión</h2>')
+        self.assertContains(response, self.NOTA)
+        self.assertContains(response, self.ENVIAR_DESHABILITADO, html=True)
+        self.assertNotContains(response, self.ENVIAR, html=True)
+        self.assertIn(' disabled', str(response.context['form']['texto']))
+
+    def test_publicada(self):
+        response = self.ver(Review.Estado.APROBADA)
+        self.assertContains(response, self.PUBLICADA, html=True)
+        self.assertContains(response, 'Publicada en la página de inicio el 10 nov 2026.')
+        self.assertContains(response, 'Nueva opinión</h2>')
+        self.assertContains(response, self.ENVIAR, html=True)
+        self.assertNotContains(response, self.NOTA)
+
+    def test_rechazada_no_tiene_insignia(self):
+        response = self.ver(Review.Estado.RECHAZADA)
+        self.assertContains(response, 'El equipo revisó tu opinión y no se publicará.')
+        self.assertContains(response, f'<blockquote>{TEXTO}</blockquote>', html=True)
+        self.assertContains(response, self.ENVIAR, html=True)
+        self.assertNotContains(response, 'class="badge')
+
+    def test_sin_permiso_con_opinion_previa_ve_el_aviso_y_no_el_formulario(self):
+        fijar_nivel(Nivel.MATRICULA_ACTIVADA)
+        response = self.ver(Review.Estado.APROBADA)
+        self.assertContains(response, TEXTO)
+        self.assertContains(response, 'Podrás dejar tu opinión cuando tengas acceso al curso.')
+        self.assertNotContains(response, 'id="opinion-form"')
+
+    def test_el_texto_del_alumno_se_escapa(self):
+        Review.objects.create(user=self.user, texto='<script>alert(1)</script> y más texto')
+        response = self.client.get(self.url)
+        self.assertContains(response, '&lt;script&gt;alert(1)&lt;/script&gt;')
+        self.assertNotContains(response, '<script>alert(1)')
+
+    def test_el_campo_enlaza_ayuda_contador_y_error(self):
+        response = self.ver()
+        self.assertContains(response, 'data-counter="id_texto_count"')
+        self.assertContains(response, 'id="id_texto_count"')
+        self.assertContains(response, 'aria-describedby="id_texto_helptext id_texto_count"')
+        self.assertContains(
+            response, 'data-msg-minlength="Tu opinión debe tener al menos 20 caracteres."',
+        )
+        response = self.client.post(self.url, {'texto': 'corto'})
+        self.assertContains(
+            response, 'aria-describedby="id_texto_helptext id_texto_error id_texto_count"',
+        )
+
+    def test_marca_mi_cuenta_en_la_cabecera(self):
+        self.assertEqual(self.ver().context['nav_current'], 'cuenta')
+
+    def test_los_avisos_tienen_boton_de_cerrar(self):
+        response = self.client.post(self.url, {'texto': TEXTO}, follow=True)
+        self.assertContains(response, 'sysmsg--success')
+        self.assertContains(response, 'data-dismiss aria-label="Cerrar mensaje"')

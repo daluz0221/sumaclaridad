@@ -166,7 +166,7 @@
         const v = i.value.trim();
         if (i.required && !v) msg = i.dataset.msgRequired || 'Completa este campo.';
         else if (v && i.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) msg = 'Escribe un email válido, por ejemplo nombre@empresa.com.';
-        else if (v && i.minLength > 0 && v.length < i.minLength) msg = `Usa al menos ${i.minLength} caracteres.`;
+        else if (v && i.minLength > 0 && v.length < i.minLength) msg = i.dataset.msgMinlength || `Usa al menos ${i.minLength} caracteres.`;
         else if (i.dataset.match) {
           const other = $(i.dataset.match, form);
           if (other && other.value !== i.value) msg = 'Las contraseñas no coinciden.';
@@ -178,6 +178,18 @@
     else if (errors.length > 1) showSummary(form, errors);
     return errors.length === 0;
   }
+
+  /* ---------- Contador de caracteres ---------- */
+
+  function updateCounter(field) {
+    const out = document.getElementById(field.dataset.counter);
+    if (out) out.textContent = `${field.value.length} / ${field.maxLength}`;
+  }
+
+  document.addEventListener('input', (e) => {
+    const field = e.target.closest('[data-counter]');
+    if (field) updateCounter(field);
+  });
 
   /* ---------- Carrusel ---------- */
 
@@ -290,5 +302,9 @@
     if (form && !validate(form)) e.preventDefault();
   });
 
-  document.addEventListener('DOMContentLoaded', initCarousels);
+  document.addEventListener('DOMContentLoaded', () => {
+    initCarousels();
+    // El texto puede venir ya escrito: Django lo devuelve cuando hay un error.
+    $$('[data-counter]').forEach(updateCounter);
+  });
 })();
