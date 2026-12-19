@@ -145,7 +145,7 @@ class CertificateDownloadTests(TestCase):
         )
 
     @override_settings(AWS_S3_BUCKET='test-bucket')
-    @patch('apps.documents.views.presigned_download_url', return_value='https://signed.example/cert.pdf')
+    @patch('apps.documents.services.presigned_download_url', return_value='https://signed.example/cert.pdf')
     def test_todos_aprobados_redirige_a_url_firmada(self, _mock):
         ModuleCompletion.objects.filter(enrollment=self.enrollment).update(
             estado=ModuleCompletion.Estado.APROBADO,
@@ -334,3 +334,183 @@ class LocalDownloadTests(TestCase):
         self.client.login(email='local@test.com', password='Secreta123!')
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
+
+
+class CertificateDownloadLimitTests(TestCase):
+    """SPEC 09 · paso 6: límite de 24 horas y descarga desde Mi cuenta."""
+
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.override = override_settings(AWS_S3_BUCKET='', PRIVATE_STORAGE_ROOT=self._tmp.name)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+
+        self.user = User.objects.create_user(
+            email='limite@test.com',
+            password='Secreta123!',
+            name='Ana Limite',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.otro = User.objects.create_user(
+            email='otro@test.com',
+            password='Secreta123!',
+            name='Otro Alumno',
+            phone='3007654321',
+            position='Jefe',
+        )
+        self.course = Course.objects.create(
+            slug='curso-limite', titulo_es='Curso Límite', is_published=True,
+        )
+        self.module = Module.objects.create(
+            course=self.course, slug='unico', order=1, titulo_es='Único', is_published=True,
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        completion = ModuleCompletion.objects.get(enrollment=self.enrollment, module=self.module)
+        completion.estado = ModuleCompletion.Estado.APROBADO
+        completion.save()
+        self.certificate = Certificate.objects.get(enrollment=self.enrollment)
+
+        self.url_08 = reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
+        self.url_08_pantalla = reverse('curso:module_list', kwargs={'course_slug': self.course.slug})
+        self.url_cuenta = reverse(
+            'accounts:certificate_download', kwargs={'codigo': self.certificate.codigo},
+        )
+        self.url_perfil = reverse('accounts:profile')
+
+    def _login(self, email='limite@test.com'):
+        self.client.login(email=email, password='Secreta123!')
+
+    def _mensajes(self, response):
+        return [str(m) for m in response.wsgi_request._messages]
+
+    def _es_pdf(self, response):
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('curso-limite.pdf', response['Content-Disposition'])
+
+    # Modelo
+
+    def test_puede_descargar_y_proxima_descarga(self):
+        from datetime import timedelta
+        self.assertTrue(self.certificate.puede_descargar())
+        self.assertIsNone(self.certificate.proxima_descarga())
+        ahora = timezone.now()
+        self.certificate.ultima_descarga = ahora
+        self.assertEqual(self.certificate.proxima_descarga(), ahora + timedelta(hours=24))
+        self.assertFalse(self.certificate.puede_descargar(ahora + timedelta(hours=23, minutes=59)))
+        self.assertTrue(self.certificate.puede_descargar(ahora + timedelta(hours=24)))
+
+    # Pantalla 08
+
+    def test_primera_descarga_desde_la_08_entrega_pdf_y_fija_ultima_descarga(self):
+        self._login()
+        antes = timezone.now()
+        response = self.client.get(self.url_08)
+        self._es_pdf(response)
+        self.certificate.refresh_from_db()
+        self.assertIsNotNone(self.certificate.ultima_descarga)
+        self.assertGreaterEqual(self.certificate.ultima_descarga, antes)
+
+    def test_segunda_descarga_antes_de_24_horas_redirige_a_la_08_con_aviso(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        # 2026-12-19 20:30 UTC = 15:30 en Bogotá; se puede volver el 20 a las 15:30.
+        Certificate.objects.filter(pk=self.certificate.pk).update(
+            ultima_descarga=datetime(2026, 12, 19, 20, 30, tzinfo=ZoneInfo('UTC')),
+        )
+        self._login()
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 20, 1, 0, tzinfo=ZoneInfo('UTC'))):
+            response = self.client.get(self.url_08)
+        self.assertRedirects(response, self.url_08_pantalla, fetch_redirect_response=False)
+        self.assertIn(
+            'Ya descargaste este certificado. Podrás volver a descargarlo a partir del '
+            '20 de diciembre de 2026 a las 15:30.',
+            self._mensajes(response),
+        )
+
+    def test_pasadas_24_horas_se_vuelve_a_descargar(self):
+        from datetime import timedelta
+        hace = timezone.now() - timedelta(hours=25)
+        Certificate.objects.filter(pk=self.certificate.pk).update(ultima_descarga=hace)
+        self._login()
+        self._es_pdf(self.client.get(self.url_08))
+        self.certificate.refresh_from_db()
+        self.assertGreater(self.certificate.ultima_descarga, hace)
+
+    # Mi cuenta
+
+    def test_mi_cuenta_descarga_con_la_matricula_caducada(self):
+        from datetime import timedelta
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(
+            expiration_date=timezone.now() - timedelta(days=1),
+        )
+        self._login()
+        self._es_pdf(self.client.get(self.url_cuenta))
+
+    def test_mi_cuenta_descarga_con_el_curso_eliminado(self):
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(active_access=False)
+        self.course.delete()
+        self.assertTrue(Course.all_objects.get(pk=self.course.pk).is_deleted)
+        self._login()
+        self._es_pdf(self.client.get(self.url_cuenta))
+
+    def test_mi_cuenta_codigo_ajeno_da_404(self):
+        self._login('otro@test.com')
+        self.assertEqual(self.client.get(self.url_cuenta).status_code, 404)
+
+    def test_mi_cuenta_certificado_eliminado_da_404(self):
+        self.certificate.delete()
+        self._login()
+        self.assertEqual(self.client.get(self.url_cuenta).status_code, 404)
+
+    def test_mi_cuenta_sin_sesion_redirige_al_login(self):
+        response = self.client.get(self.url_cuenta)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse('accounts:login')))
+
+    def test_mi_cuenta_aplica_el_limite_y_redirige_a_mi_cuenta(self):
+        self._login()
+        self._es_pdf(self.client.get(self.url_cuenta))
+        response = self.client.get(self.url_cuenta)
+        self.assertRedirects(response, self.url_perfil, fetch_redirect_response=False)
+        self.assertTrue(
+            any(m.startswith('Ya descargaste este certificado.') for m in self._mensajes(response))
+        )
+
+    def test_el_contador_es_el_mismo_en_la_08_y_en_mi_cuenta(self):
+        self._login()
+        self._es_pdf(self.client.get(self.url_08))
+        response = self.client.get(self.url_cuenta)
+        self.assertRedirects(response, self.url_perfil, fetch_redirect_response=False)
+
+        Certificate.objects.filter(pk=self.certificate.pk).update(ultima_descarga=None)
+        self._es_pdf(self.client.get(self.url_cuenta))
+        response = self.client.get(self.url_08)
+        self.assertRedirects(response, self.url_08_pantalla, fetch_redirect_response=False)
+
+    @patch('apps.documents.services.presigned_download_url', return_value='https://signed.example/cert.pdf')
+    def test_con_s3_la_url_prefirmada_cuenta_como_descarga(self, _mock):
+        self._login()
+        with override_settings(AWS_S3_BUCKET='test-bucket'):
+            response = self.client.get(self.url_cuenta)
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response.url, 'https://signed.example/cert.pdf')
+            self.certificate.refresh_from_db()
+            self.assertIsNotNone(self.certificate.ultima_descarga)
+
+            response = self.client.get(self.url_08)
+            self.assertRedirects(response, self.url_08_pantalla, fetch_redirect_response=False)
+
+    def test_si_falla_la_entrega_no_cuenta_como_descarga(self):
+        self._login()
+        with override_settings(AWS_S3_BUCKET='test-bucket'), patch(
+            'apps.documents.services.presigned_download_url', side_effect=RuntimeError('S3 caído'),
+        ):
+            with self.assertRaises(RuntimeError):
+                self.client.get(self.url_cuenta)
+        self.certificate.refresh_from_db()
+        self.assertIsNone(self.certificate.ultima_descarga)

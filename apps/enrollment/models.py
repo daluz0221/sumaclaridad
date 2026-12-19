@@ -19,6 +19,7 @@ from core.soft_delete import (
 )
 
 DIAS_AVISO_CADUCIDAD = 15
+HORAS_ENTRE_DESCARGAS = 24
 
 logger = logging.getLogger(__name__)
 
@@ -243,9 +244,28 @@ class Certificate(SoftDeleteModel):
     codigo = models.CharField(max_length=255, unique=True)
     generado_en = models.DateTimeField()
     s3_key = models.CharField(max_length=255)
+    ultima_descarga = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        help_text='Última descarga del alumno. Hasta 24 horas después no se puede volver a descargar.',
+    )
 
     def __str__(self):
         return self.codigo
+
+    def proxima_descarga(self):
+        """SPEC 09: desde cuándo se puede volver a descargar, o None si nunca se descargó."""
+        if self.ultima_descarga is None:
+            return None
+        return self.ultima_descarga + timedelta(hours=HORAS_ENTRE_DESCARGAS)
+
+    def puede_descargar(self, ahora=None):
+        """SPEC 09: como máximo una descarga cada HORAS_ENTRE_DESCARGAS horas."""
+        proxima = self.proxima_descarga()
+        if proxima is None:
+            return True
+        return (ahora or timezone.now()) >= proxima
 
 
 def emitir_certificados_del_curso(course_id):

@@ -1,13 +1,18 @@
 import uuid
+from datetime import timedelta
 from io import BytesIO
+from zoneinfo import ZoneInfo
 
 import boto3
 from django.conf import settings
+from django.db.models import Q
+from django.http import FileResponse, HttpResponseRedirect
 from django.utils import timezone
+from django.utils.formats import date_format
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 
-from apps.documents.storage import read_private, save_private
+from apps.documents.storage import read_private, save_private, use_local_storage
 
 
 def is_s3_pdf_key(value):
@@ -126,3 +131,57 @@ def render_certificate_pdf(name, course_title, codigo, idioma):
 def store_certificate_pdf(pdf_bytes, enrollment_id, codigo):
     key = f'certificates/{enrollment_id}/{codigo}.pdf'
     return save_private(key, pdf_bytes)
+
+
+# SPEC 09 · descarga del certificado con límite de 24 horas.
+
+ZONA_BOGOTA = ZoneInfo('America/Bogota')
+FORMATO_FECHA_HORA_LARGA = r'j \d\e F \d\e Y \a \l\a\s H:i'
+
+
+def fecha_hora_larga(valor):
+    """Fecha y hora en formato largo y en hora de Bogotá: «20 de diciembre de 2026 a las 15:30»."""
+    return date_format(timezone.localtime(valor, ZONA_BOGOTA), FORMATO_FECHA_HORA_LARGA)
+
+
+def mensaje_limite_descarga(certificate):
+    return (
+        'Ya descargaste este certificado. Podrás volver a descargarlo a partir del '
+        f'{fecha_hora_larga(certificate.proxima_descarga())}.'
+    )
+
+
+def entregar_certificado(certificate, filename):
+    """
+    Entrega el PDF del certificado (local) o redirige a su URL prefirmada (S3)
+    y fija `ultima_descarga`. Lo comparten la pantalla 08 y Mi cuenta.
+
+    `ultima_descarga` solo se actualiza si la entrega se preparó sin error, y con
+    una actualización condicional: si otra petición descargó el certificado
+    mientras tanto, devuelve None y la vista muestra el aviso del límite.
+    """
+    from apps.enrollment.models import HORAS_ENTRE_DESCARGAS, Certificate
+
+    if use_local_storage():
+        response = FileResponse(
+            BytesIO(read_private(certificate.s3_key)),
+            as_attachment=True,
+            filename=filename,
+            content_type='application/pdf',
+        )
+    else:
+        response = HttpResponseRedirect(presigned_download_url(certificate.s3_key, filename))
+
+    ahora = timezone.now()
+    limite = ahora - timedelta(hours=HORAS_ENTRE_DESCARGAS)
+    actualizados = (
+        Certificate.objects
+        .filter(pk=certificate.pk)
+        .filter(Q(ultima_descarga__isnull=True) | Q(ultima_descarga__lte=limite))
+        .update(ultima_descarga=ahora)
+    )
+    if not actualizados:
+        certificate.refresh_from_db(fields=['ultima_descarga'])
+        return None
+    certificate.ultima_descarga = ahora
+    return response

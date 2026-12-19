@@ -1,6 +1,7 @@
 from io import BytesIO
 
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404, HttpResponseRedirect
 from django.shortcuts import redirect
@@ -10,13 +11,15 @@ from django.utils.text import slugify
 from apps.catalog.i18n import get_content_language
 from apps.catalog.models import Resource
 from apps.documents.services import (
+    entregar_certificado,
     is_s3_pdf_key,
     issue_watermarked_download,
-    presigned_download_url,
+    mensaje_limite_descarga,
     watermark_pdf,
 )
 from apps.documents.storage import read_private, use_local_storage
 from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
+from apps.enrollment.models import Certificate
 
 def _pdf_attachment(pdf_bytes, filename):
     return FileResponse(
@@ -68,11 +71,21 @@ class PdfDownloadView(CourseEnrollmentRequiredMixin, View):
         )
         return HttpResponseRedirect(url)
 
+def _nombre_certificado(user, course):
+    lang = get_content_language(user)
+    return f'{slugify(course.localized_titulo(lang)) or "certificado"}.pdf'
+
+
 class CertificateDownloadView(CourseEnrollmentRequiredMixin, View):
+    """Pantalla 08: descarga (y primera emisión) del certificado del curso."""
+
+    def _volver(self):
+        return redirect('curso:module_list', course_slug=self.course.slug)
+
     def _not_available(self, request):
         # SPEC 06b: en vez de un 403, vuelve a la pantalla 08, que explica qué falta.
         messages.warning(request, 'El certificado aún no está disponible.')
-        return redirect('curso:module_list', course_slug=self.course.slug)
+        return self._volver()
 
     def get(self, request, course_slug):
         enrollment = self.enrollment
@@ -88,11 +101,45 @@ class CertificateDownloadView(CourseEnrollmentRequiredMixin, View):
         if certificate is None or not certificate.s3_key:
             return self._not_available(request)
 
-        lang = get_content_language(request.user)
-        filename = f'{slugify(self.course.localized_titulo(lang)) or "certificado"}.pdf'
+        # SPEC 09: como máximo una descarga cada 24 horas.
+        if not certificate.puede_descargar():
+            messages.info(request, mensaje_limite_descarga(certificate))
+            return self._volver()
 
-        if use_local_storage():
-            return _pdf_attachment(read_private(certificate.s3_key), filename)
+        response = entregar_certificado(certificate, _nombre_certificado(request.user, self.course))
+        if response is None:
+            messages.info(request, mensaje_limite_descarga(certificate))
+            return self._volver()
+        return response
 
-        url = presigned_download_url(certificate.s3_key, filename)
-        return HttpResponseRedirect(url)
+
+class MiCertificadoDownloadView(LoginRequiredMixin, View):
+    """
+    SPEC 09 · Mi cuenta: descarga de un certificado propio por su código.
+
+    No exige matrícula vigente ni curso activo: el certificado sigue siendo del
+    alumno aunque la matrícula caduque o el curso se elimine.
+    """
+
+    def get(self, request, codigo):
+        # Los joins no aplican el gestor por defecto: la matrícula y el curso
+        # pueden estar eliminados.
+        certificate = (
+            Certificate.objects
+            .select_related('enrollment__course')
+            .filter(codigo=codigo, enrollment__user=request.user)
+            .first()
+        )
+        if certificate is None or not certificate.s3_key:
+            raise Http404
+
+        if not certificate.puede_descargar():
+            messages.info(request, mensaje_limite_descarga(certificate))
+            return redirect('accounts:profile')
+
+        course = certificate.enrollment.course
+        response = entregar_certificado(certificate, _nombre_certificado(request.user, course))
+        if response is None:
+            messages.info(request, mensaje_limite_descarga(certificate))
+            return redirect('accounts:profile')
+        return response
