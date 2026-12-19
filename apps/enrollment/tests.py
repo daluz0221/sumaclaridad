@@ -366,6 +366,87 @@ class EnrollmentInEffectQuerySetTests(TestCase):
         self.assertEqual(en_queryset, por_instancia)
 
 
+class PorAvisarCaducidadTests(TestCase):
+    """SPEC 04: selección de matrículas por avisar de su caducidad."""
+
+    def setUp(self):
+        self.course = Course.objects.create(slug='curso-aviso', titulo_es='Curso')
+        self.now = timezone.now()
+        self._n = 0
+
+    def _enrollment(self, expira_en_dias, *, active_access=True, course=None, **user_kwargs):
+        self._n += 1
+        user = User.objects.create_user(
+            email=f'aviso{self._n}@test.com',
+            password='Secreta123!',
+            name='Alumno',
+            phone='3001234567',
+            position='Jefe',
+        )
+        if user_kwargs:
+            User.objects.filter(pk=user.pk).update(**user_kwargs)
+        enrollment = Enrollment.objects.create(user=user, course=course or self.course)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            active_access=active_access,
+            expiration_date=self.now + relativedelta(days=expira_en_dias),
+        )
+        enrollment.refresh_from_db()
+        return enrollment
+
+    def _ids(self):
+        return list(Enrollment.objects.por_avisar_caducidad().values_list('id', flat=True))
+
+    def test_dentro_de_10_dias_entra_y_dentro_de_20_no(self):
+        dentro = self._enrollment(10)
+        self._enrollment(20)
+        self.assertEqual(self._ids(), [dentro.id])
+
+    def test_exactamente_15_dias_entra(self):
+        # Un poco menos de 15 días exactos: la ventana se calcula unos instantes después.
+        quince = self._enrollment(15)
+        self.assertEqual(self._ids(), [quince.id])
+
+    def test_caducada_o_desactivada_no_entra(self):
+        self._enrollment(-1)
+        self._enrollment(10, active_access=False)
+        self.assertEqual(self._ids(), [])
+
+    def test_avisada_para_su_fecha_no_entra(self):
+        enrollment = self._enrollment(10)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            aviso_caducidad_para=enrollment.expiration_date,
+        )
+        self.assertEqual(self._ids(), [])
+
+    def test_avisada_para_fecha_anterior_entra(self):
+        enrollment = self._enrollment(10)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            aviso_caducidad_para=enrollment.expiration_date - relativedelta(months=6),
+        )
+        self.assertEqual(self._ids(), [enrollment.id])
+
+    def test_excluye_inactivos_staff_certificados_y_cursos_sin_publicar(self):
+        self._enrollment(10, is_active=False)
+        self._enrollment(10, is_staff=True)
+        con_certificado = self._enrollment(10)
+        Certificate.objects.create(
+            enrollment=con_certificado,
+            idioma='es',
+            codigo='codigo-aviso',
+            generado_en=self.now,
+            s3_key='certificates/x/y.pdf',
+        )
+        oculto = Course.objects.create(slug='curso-oculto', titulo_es='Oculto', is_published=False)
+        self._enrollment(10, course=oculto)
+        valida = self._enrollment(10)
+        self.assertEqual(self._ids(), [valida.id])
+
+    def test_ordena_por_fecha_de_caducidad(self):
+        tarde = self._enrollment(12)
+        pronto = self._enrollment(3)
+        self.assertEqual(self._ids(), [pronto.id, tarde.id])
+
+
 class ModuleCreatedSignalTests(TestCase):
     """SPEC 02 · D4: el signal post_save de Module crea los avances."""
 

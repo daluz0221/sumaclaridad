@@ -2,10 +2,16 @@ import uuid
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
+from datetime import timedelta
+
 from django.db import models
+from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.catalog.i18n import get_content_language
+
+DIAS_AVISO_CADUCIDAD = 15
+
 
 class EnrollmentQuerySet(models.QuerySet):
     def in_effect(self):
@@ -16,6 +22,24 @@ class EnrollmentQuerySet(models.QuerySet):
         """Complemento de in_effect(): acceso activo cuya fecha de caducidad ya pasó."""
         return self.filter(active_access=True, expiration_date__lte=timezone.now())
 
+    def por_avisar_caducidad(self, dias=DIAS_AVISO_CADUCIDAD):
+        """Matrículas vigentes que caducan en `dias` días o menos y aún no avisadas para su fecha actual."""
+        limite = timezone.now() + timedelta(days=dias)
+        return (
+            self.in_effect()
+            .filter(expiration_date__lte=limite)
+            .filter(
+                Q(aviso_caducidad_para__isnull=True)
+                | ~Q(aviso_caducidad_para=F('expiration_date'))
+            )
+            .exclude(user__is_active=False)
+            .exclude(user__is_staff=True)
+            .exclude(certificate__isnull=False)
+            .exclude(course__is_published=False)
+            .select_related('user', 'course')
+            .order_by('expiration_date')
+        )
+
 
 class Enrollment(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='enrollments')
@@ -23,6 +47,11 @@ class Enrollment(models.Model):
     active_access = models.BooleanField(default=False)
     activation_date = models.DateTimeField(blank=True, null=True)
     expiration_date = models.DateTimeField(blank=True, null=True)
+    aviso_caducidad_para = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Fecha de caducidad que ya se avisó al alumno. Si se renueva la matrícula, se vuelve a avisar.',
+    )
 
     objects = EnrollmentQuerySet.as_manager()
 
