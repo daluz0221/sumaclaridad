@@ -1,6 +1,7 @@
 
 
 from dateutil.relativedelta import relativedelta
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from unittest.mock import patch
 
@@ -445,6 +446,78 @@ class PorAvisarCaducidadTests(TestCase):
         tarde = self._enrollment(12)
         pronto = self._enrollment(3)
         self.assertEqual(self._ids(), [pronto.id, tarde.id])
+
+
+class AvisoCaducidadAdminTests(TestCase):
+    """SPEC 04: columna, filtro y campo de solo lectura del aviso de caducidad."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email='admin-aviso@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        )
+        self.course = Course.objects.create(slug='curso-aviso-admin', titulo_es='Curso')
+        expira = timezone.now() + relativedelta(days=10)
+        self.avisada = self._enrollment('avisada@test.com', expira, aviso=expira)
+        self.renovada = self._enrollment(
+            'renovada@test.com', expira, aviso=expira - relativedelta(months=6),
+        )
+        self.sin_avisar = self._enrollment('sinaviso@test.com', expira, aviso=None)
+        self.client.force_login(self.admin)
+        self.url = reverse('admin:enrollment_enrollment_changelist')
+
+    def _enrollment(self, email, expiration_date, aviso):
+        user = User.objects.create_user(
+            email=email,
+            password='Secreta123!',
+            name='Alumno',
+            phone='3001234567',
+            position='Jefe',
+        )
+        enrollment = Enrollment.objects.create(user=user, course=self.course)
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            active_access=True,
+            expiration_date=expiration_date,
+            aviso_caducidad_para=aviso,
+        )
+        return enrollment
+
+    def _ids(self, response):
+        return {e.pk for e in response.context['cl'].result_list}
+
+    def test_lista_responde_con_la_columna(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Aviso de caducidad')
+        self.assertContains(response, 'column-aviso_caducidad')
+
+    def test_filtro_avisada_y_sin_avisar(self):
+        response = self.client.get(self.url, {'aviso_caducidad': 'avisada'})
+        self.assertEqual(self._ids(response), {self.avisada.pk})
+
+        response = self.client.get(self.url, {'aviso_caducidad': 'sin_avisar'})
+        self.assertEqual(self._ids(response), {self.renovada.pk, self.sin_avisar.pk})
+
+    def test_columna_solo_muestra_avisos_de_la_fecha_actual(self):
+        model_admin = admin.site._registry[Enrollment]
+        for enrollment, esperado in (
+            (self.avisada, True),
+            (self.renovada, False),
+            (self.sin_avisar, False),
+        ):
+            enrollment.refresh_from_db()
+            valor = model_admin.aviso_caducidad(enrollment)
+            self.assertEqual(valor is not None, esperado, enrollment.user.email)
+
+    def test_campo_no_editable_en_el_detalle(self):
+        url = reverse('admin:enrollment_enrollment_change', args=[self.avisada.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('aviso_caducidad_para', response.context['adminform'].form.fields)
+        self.assertContains(response, 'field-aviso_caducidad_para')
 
 
 class ModuleCreatedSignalTests(TestCase):

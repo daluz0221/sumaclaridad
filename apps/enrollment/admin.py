@@ -1,7 +1,29 @@
 from django.contrib import admin
+from django.db.models import F
 from django.utils import timezone
 
 from .models import Certificate, Enrollment, ModuleCompletion
+
+
+class AvisoCaducidadFilter(admin.SimpleListFilter):
+    """Avisada: el aviso enviado corresponde a la fecha de caducidad actual."""
+
+    title = 'Aviso de caducidad'
+    parameter_name = 'aviso_caducidad'
+
+    def lookups(self, request, model_admin):
+        return (
+            ('avisada', 'Avisada'),
+            ('sin_avisar', 'Sin avisar'),
+        )
+
+    def queryset(self, request, queryset):
+        avisada = {'aviso_caducidad_para': F('expiration_date')}
+        if self.value() == 'avisada':
+            return queryset.filter(**avisada)
+        if self.value() == 'sin_avisar':
+            return queryset.exclude(**avisada)
+        return queryset
 
 
 @admin.register(Enrollment)
@@ -13,16 +35,23 @@ class EnrollmentAdmin(admin.ModelAdmin):
         'activation_date',
         'expiration_date',
         'vigente',
+        'aviso_caducidad',
     )
-    list_filter = ('active_access', 'course')
+    list_filter = ('active_access', 'course', AvisoCaducidadFilter)
     search_fields = ('user__email', 'user__name', 'course__titulo_es', 'course__slug')
     autocomplete_fields = ('user', 'course')
-    readonly_fields = ('expiration_date',)
+    readonly_fields = ('expiration_date', 'aviso_caducidad_para')
     actions = ('activar_matriculas', 'desactivar_matriculas')
 
     @admin.display(boolean=True, description='Vigente')
     def vigente(self, obj):
         return obj.is_in_effect()
+
+    @admin.display(description='Aviso de caducidad', empty_value='—')
+    def aviso_caducidad(self, obj):
+        if obj.aviso_caducidad_para and obj.aviso_caducidad_para == obj.expiration_date:
+            return obj.aviso_caducidad_para
+        return None
 
     @admin.action(description='Activar matrículas (6 meses + role alumno)')
     def activar_matriculas(self, request, queryset):
