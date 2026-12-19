@@ -297,3 +297,26 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
   - ¿Quién se entera si falla, y cómo?
 - **Spec:** SPEC 08 (producción).
+
+## 18. Protección contra fuerza bruta en el login y reCAPTCHA en el registro
+
+- **Origen:** revisión del estado del proyecto antes de producción.
+- **Fecha:** 2026-12-19
+- **Situación actual:**
+  - **Login** (`UserLoginView`, `apps/accounts/views.py`): no hay límite de intentos. Se pueden probar contraseñas sin fin contra cualquier correo.
+  - **Registro** (`RegisterView`, `apps/accounts/views.py`): no hay reCAPTCHA ni otra protección contra bots. Se pueden crear cuentas falsas en masa.
+  - **Recuperación de contraseña** (`UserPasswordResetView`): tampoco tiene límite, y cada petición envía un correo.
+- **Lo que se quiere:**
+  - bloquear o frenar los intentos de login fallidos repetidos, por usuario y por IP;
+  - reCAPTCHA en el formulario de registro (va con la spec de integraciones externas, porque necesita una cuenta de Google).
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Librería (`django-axes`, `django-ratelimit`) o implementación propia con la caché de Django?
+  - ¿Cuántos intentos fallidos y durante cuánto tiempo se bloquea? ¿Por usuario, por IP o por la combinación?
+  - ¿Cómo se desbloquea: solo con el tiempo, desde el admin, o con la recuperación de contraseña?
+  - ¿Qué ve el usuario bloqueado? El mensaje no debe revelar si el correo existe.
+  - ¿El login del admin (`/admin/`) lleva la misma protección?
+  - ¿reCAPTCHA v2 (casilla) o v3 (invisible, por puntuación)? ¿Cómo encaja visualmente en la maqueta?
+  - ¿Se aplica también a la recuperación de contraseña y al futuro formulario de contacto (punto 10)?
+  - En producción, detrás de Caddy, ¿de dónde se toma la IP real del cliente (`X-Forwarded-For`)?
+  - ¿Qué caché se usa en producción para los contadores (hoy no hay `CACHES` configurado; la de memoria local no se comparte entre procesos de Gunicorn)?
+- **Spec:** sin asignar.
