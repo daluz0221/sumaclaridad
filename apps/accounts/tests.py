@@ -1,9 +1,14 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
+from django.template.defaultfilters import date as date_filter
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import Course
 from apps.enrollment.models import Enrollment
+from apps.pages.models import LegalDocument, LegalSection
 
 User = get_user_model()
 
@@ -327,7 +332,7 @@ class RegisterMaquetaTests(TestCase):
     def test_estructura_de_la_maqueta_sin_idioma(self):
         response = Client().get(reverse('accounts:register'))
         for fragment in ['page-hero on-dark', 'site-header--dark', 'class="phone"',
-                         'Texto legal pendiente', 'note note--box', 'data-validate']:
+                         'note note--box', 'data-validate']:
             with self.subTest(fragment=fragment):
                 self.assertContains(response, fragment)
         self.assertNotContains(response, 'Idioma preferido')
@@ -494,9 +499,99 @@ class ProfileMaquetaTests(TestCase):
         self.assertContains(response, 'Hola, Ana María Torres')
         self.assertContains(response, '+57 300 123 4567')
         self.assertContains(response, 'No indicada')
-        self.assertContains(response, 'Texto legal pendiente')
         self.assertContains(response, f'href="{reverse("accounts:password_reset")}"')
 
     def test_no_aparece_el_idioma(self):
         response = self._get()
         self.assertNotContains(response, 'Idioma preferido')
+
+
+class ConsentimientoLegalTests(TestCase):
+    """SPEC 05b · paso 6: el registro guarda qué consentimiento se aceptó y la cuenta lo enlaza."""
+
+    PAYLOAD = {
+        'name': 'Ana María Torres',
+        'email': 'ana@empresa.com',
+        'phone_prefix': '+34',
+        'phone_number': '600 123 456',
+        'position': 'Jefa de operaciones',
+        'company': '',
+        'profession': '',
+        'password1': 'Claridad2026!',
+        'password2': 'Claridad2026!',
+        'accepted_consent': True,
+    }
+
+    def publicar(self, ambito, vigente_desde):
+        legal = LegalDocument.objects.get(documento='consentimiento', ambito=ambito)
+        LegalSection.objects.create(documento=legal, orden=1, titulo_es='Datos', cuerpo_es='Texto.')
+        legal.publicado = True
+        legal.vigente_desde = vigente_desde
+        legal.save()
+
+    def registrar(self, cookie=None, **cabeceras):
+        if cookie:
+            self.client.cookies['ambito_legal'] = cookie
+        response = self.client.post(reverse('accounts:register'), self.PAYLOAD, **cabeceras)
+        self.assertEqual(response.status_code, 302)
+        return User.objects.get(email='ana@empresa.com')
+
+    def test_con_cookie_espana_y_consentimiento_publicado(self):
+        self.publicar('espana', date(2026, 12, 1))
+        self.publicar('latam', date(2026, 11, 1))
+        user = self.registrar(cookie='espana', HTTP_ACCEPT_LANGUAGE='es-MX')
+        self.assertEqual(user.consent_scope, 'espana')
+        self.assertEqual(user.consent_version, date(2026, 12, 1))
+
+    def test_sin_cookie_usa_accept_language(self):
+        self.publicar('espana', date(2026, 12, 1))
+        user = self.registrar(HTTP_ACCEPT_LANGUAGE='es-ES')
+        self.assertEqual(user.consent_scope, 'espana')
+        self.assertEqual(user.consent_version, date(2026, 12, 1))
+
+    def test_con_consentimiento_sin_publicar_la_cuenta_se_crea_sin_version(self):
+        legal = LegalDocument.objects.get(documento='consentimiento', ambito='latam')
+        legal.vigente_desde = date(2026, 12, 1)  # con fecha pero sin publicar: no cuenta
+        legal.save()
+        user = self.registrar(cookie='latam')
+        self.assertTrue(user.accepted_consent)
+        self.assertEqual(user.consent_scope, 'latam')
+        self.assertIsNone(user.consent_version)
+
+    def test_el_enlace_del_registro_cambia_con_la_cookie(self):
+        for ambito in ('latam', 'espana'):
+            with self.subTest(ambito=ambito):
+                self.client.cookies['ambito_legal'] = ambito
+                response = self.client.get(reverse('accounts:register'))
+                self.assertContains(
+                    response,
+                    f'según el <a href="/legal/consentimiento/{ambito}/" target="_blank" rel="noopener">'
+                    'texto de consentimiento</a>.',
+                )
+
+    def test_la_cuenta_enlaza_al_ambito_aceptado(self):
+        user = self.registrar(cookie='espana')
+        self.client.cookies['ambito_legal'] = 'latam'
+        response = self.client.get(reverse('accounts:profile'))
+        fecha = date_filter(timezone.localtime(user.consent_date), 'j M Y').lower()
+        self.assertContains(
+            response, f'Aceptado el {fecha} · <a href="/legal/consentimiento/espana/">Ver texto</a>',
+        )
+
+    def test_un_usuario_anterior_enlaza_al_ambito_del_visitante(self):
+        user = User.objects.create_user(
+            email='antiguo@test.com', password='Secreta123!', name='Antiguo',
+            phone='3000002222', position='Jefe',
+        )
+        user.accept_consent()
+        self.client.force_login(user)
+        for ambito in ('latam', 'espana'):
+            with self.subTest(ambito=ambito):
+                self.client.cookies['ambito_legal'] = ambito
+                response = self.client.get(reverse('accounts:profile'))
+                self.assertContains(response, f' · <a href="/legal/consentimiento/{ambito}/">Ver texto</a>')
+
+    def test_ni_el_registro_ni_la_cuenta_dicen_texto_legal_pendiente(self):
+        self.assertNotContains(self.client.get(reverse('accounts:register')), 'Texto legal pendiente')
+        self.registrar()
+        self.assertNotContains(self.client.get(reverse('accounts:profile')), 'Texto legal pendiente')

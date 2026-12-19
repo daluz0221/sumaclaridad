@@ -13,6 +13,7 @@ from django.urls import reverse_lazy
 from django.views.generic import CreateView, TemplateView
 from apps.catalog.i18n import get_content_language
 from apps.enrollment.access import access_denied_context
+from apps.pages.services import ambito_del_visitante
 from apps.reviews.services import contexto_opinion
 
 from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
@@ -22,6 +23,11 @@ class RegisterView(CreateView):
     form_class = RegisterForm
     template_name = 'accounts/register.html'
     success_url = reverse_lazy('accounts:profile')
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs['ambito'] = ambito_del_visitante(self.request)
+        return kwargs
 
     def form_valid(self, form):
         response = super().form_valid(form)

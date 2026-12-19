@@ -8,6 +8,8 @@ from django.contrib.auth.forms import (
 )
 from django.contrib.auth import get_user_model
 
+from apps.pages.models import LegalDocument
+
 User = get_user_model()
 
 
@@ -145,7 +147,9 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
         model = User
         fields = ['name', 'email', 'position', 'company', 'profession', 'accepted_consent']
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, ambito='', **kwargs):
+        # SPEC 05b: ámbito legal del visitante al enviar (RegisterView), para guardar qué texto aceptó.
+        self.ambito = ambito
         super().__init__(*args, **kwargs)
         password1 = self.fields['password1']
         password1.label = 'Contraseña'
@@ -183,6 +187,15 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
         user.role = User.Role.VISITANT
         user.accepted_consent = True
         user.consent_date = timezone.now()
+        # SPEC 05b: ámbito y versión aceptados. Sin texto publicado, la versión queda vacía:
+        # el registro nunca se bloquea por falta de texto.
+        user.consent_scope = self.ambito
+        user.consent_version = (
+            LegalDocument.objects
+            .filter(documento='consentimiento', ambito=self.ambito, publicado=True)
+            .values_list('vigente_desde', flat=True)
+            .first()
+        )
         if commit:
             user.save()
         return user

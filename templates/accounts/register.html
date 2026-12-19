@@ -44,8 +44,7 @@
       <div class="field{% if consent.errors %} field--error{% endif %}">
         <label class="check" for="{{ consent.id_for_label }}">
           {{ consent }}
-          <span>Acepto el tratamiento de mis datos según el texto de consentimiento. <span class="optional">(obligatorio)</span>
-            <span class="pending-tag">Texto legal pendiente</span></span>
+          <span>Acepto el tratamiento de mis datos según el <a href="{% url 'legal' 'consentimiento' ambito_legal %}" target="_blank" rel="noopener">texto de consentimiento</a>. <span class="optional">(obligatorio)</span></span>
         </label>
         {% if consent.errors %}<p class="field__error" id="{{ consent.auto_id }}_error">{{ consent.errors|join:" " }}</p>{% endif %}
       </div>

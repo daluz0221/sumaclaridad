@@ -37,8 +37,7 @@
         <div><dt>Empresa</dt><dd>{{ user.company|default:"No indicada" }}</dd></div>
         <div><dt>Profesión</dt><dd>{{ user.profession|default:"No indicada" }}</dd></div>
         <div><dt>Consentimiento de datos</dt><dd>
-          {% if user.accepted_consent %}Aceptado el {{ user.consent_date|date:"j M Y"|lower }}{% else %}No aceptado{% endif %}
-          <span class="pending-tag">Texto legal pendiente</span>
+          {% if user.accepted_consent %}Aceptado el {{ user.consent_date|date:"j M Y"|lower }}{% else %}No aceptado{% endif %} · <a href="{% url 'legal' 'consentimiento' user.consent_scope|default:ambito_legal %}">Ver texto</a>
         </dd></div>
       </dl>
 
