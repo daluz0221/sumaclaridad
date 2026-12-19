@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.catalog.models import Course, Module
 from apps.enrollment.models import Enrollment
-from apps.pages.models import HomePage, LegalDocument
+from apps.pages.models import HomePage, LegalDocument, LegalSection
 from apps.pages.services import con_marcadores, curso_de_la_home, estado_visitante
 from apps.reviews.models import Review
 
@@ -634,3 +634,104 @@ class TextosLegalesInicialesTests(TestCase):
     def test_no_se_repite_documento_y_ambito(self):
         with self.assertRaises(IntegrityError):
             LegalDocument.objects.create(documento='privacidad', ambito='latam')
+
+
+class LegalDocumentAdminTests(TestCase):
+    """SPEC 05b · paso 2: "Textos legales" en el admin."""
+
+    MENSAJE = 'Para publicar, indica la fecha de vigencia y añade al menos una sección.'
+
+    def setUp(self):
+        self.client.force_login(crear_usuario('admin-legal@test.com', is_staff=True, is_superuser=True))
+        self.documento = LegalDocument.objects.get(documento='privacidad', ambito='latam')
+        self.url = reverse('admin:pages_legaldocument_change', args=[self.documento.pk])
+
+    def _payload(self, publicado=True, vigente_desde='2026-12-18', secciones=(), borrar=()):
+        """Formulario del documento con las secciones existentes y las nuevas de `secciones`."""
+        existentes = list(self.documento.secciones.all())
+        data = {
+            'secciones-TOTAL_FORMS': len(existentes) + len(secciones),
+            'secciones-INITIAL_FORMS': len(existentes),
+            'secciones-MIN_NUM_FORMS': 0,
+            'secciones-MAX_NUM_FORMS': 1000,
+        }
+        if publicado:
+            data['publicado'] = 'on'
+        if vigente_desde:
+            data['vigente_desde'] = vigente_desde
+        filas = [(s.pk, s.orden, s.titulo_es, s.cuerpo_es) for s in existentes]
+        filas += [(None, orden, titulo, cuerpo) for orden, titulo, cuerpo in secciones]
+        for i, (pk, orden, titulo, cuerpo) in enumerate(filas):
+            data.update({
+                f'secciones-{i}-documento': self.documento.pk,
+                f'secciones-{i}-orden': orden,
+                f'secciones-{i}-titulo_es': titulo,
+                f'secciones-{i}-cuerpo_es': cuerpo,
+            })
+            if pk:
+                data[f'secciones-{i}-id'] = pk
+            if pk in borrar:
+                data[f'secciones-{i}-DELETE'] = 'on'
+        return data
+
+    def test_publicar_sin_fecha_o_sin_secciones_no_guarda(self):
+        casos = {
+            'sin fecha': self._payload(vigente_desde='', secciones=[(1, 'Responsable', 'Texto.')]),
+            'sin secciones': self._payload(),
+        }
+        for caso, data in casos.items():
+            with self.subTest(caso=caso):
+                response = self.client.post(self.url, data)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, self.MENSAJE)
+                self.documento.refresh_from_db()
+                self.assertFalse(self.documento.publicado)
+                self.assertFalse(self.documento.secciones.exists())
+
+    def test_publicar_con_fecha_y_una_seccion_guarda(self):
+        data = self._payload(secciones=[(1, 'Responsable', 'Texto.')])
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.documento.refresh_from_db()
+        self.assertTrue(self.documento.publicado)
+        self.assertEqual(self.documento.vigente_desde, date(2026, 12, 18))
+        self.assertEqual(self.documento.secciones.get().titulo_es, 'Responsable')
+
+    def test_sin_publicar_se_guarda_sin_fecha_ni_secciones(self):
+        data = self._payload(publicado=False, vigente_desde='')
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+
+    def test_borrar_la_ultima_seccion_de_un_publicado_no_guarda(self):
+        seccion = LegalSection.objects.create(
+            documento=self.documento, orden=1, titulo_es='Responsable', cuerpo_es='Texto.',
+        )
+        LegalDocument.objects.filter(pk=self.documento.pk).update(
+            publicado=True, vigente_desde=date(2026, 12, 18),
+        )
+        response = self.client.post(self.url, self._payload(borrar=[seccion.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.MENSAJE)
+        self.assertTrue(LegalSection.objects.filter(pk=seccion.pk).exists())
+
+    def test_no_se_puede_anadir_ni_borrar(self):
+        lista = self.client.get(reverse('admin:pages_legaldocument_changelist'))
+        self.assertEqual(lista.status_code, 200)
+        self.assertNotContains(lista, reverse('admin:pages_legaldocument_add'))
+        self.assertNotContains(lista, 'delete_selected')
+        self.assertEqual(self.client.get(reverse('admin:pages_legaldocument_add')).status_code, 403)
+        borrar = reverse('admin:pages_legaldocument_delete', args=[self.documento.pk])
+        self.assertEqual(self.client.post(borrar, {'post': 'yes'}).status_code, 403)
+        self.assertNotContains(self.client.get(self.url), borrar)
+        self.assertEqual(LegalDocument.objects.count(), 6)
+
+    def test_documento_y_ambito_son_de_solo_lectura(self):
+        form = self.client.get(self.url).context['adminform'].form
+        self.assertEqual(set(form.fields), {'publicado', 'vigente_desde'})
+
+    def test_el_usuario_muestra_ambito_y_version_de_solo_lectura(self):
+        usuario = crear_usuario('consentimiento@test.com')
+        response = self.client.get(reverse('admin:accounts_user_change', args=[usuario.pk]))
+        form = response.context['adminform'].form
+        self.assertNotIn('consent_scope', form.fields)
+        self.assertNotIn('consent_version', form.fields)
+        self.assertContains(response, 'field-consent_scope')
+        self.assertContains(response, 'field-consent_version')

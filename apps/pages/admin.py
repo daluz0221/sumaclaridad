@@ -1,6 +1,15 @@
+from django import forms
 from django.contrib import admin
 
-from .models import FaqItem, HomeFact, HomeHeroFact, HomePage, HomeStep
+from .models import (
+    FaqItem,
+    HomeFact,
+    HomeHeroFact,
+    HomePage,
+    HomeStep,
+    LegalDocument,
+    LegalSection,
+)
 from .services import curso_de_la_home
 
 AYUDA_MARCADORES = (
@@ -131,3 +140,45 @@ class HomePageAdmin(admin.ModelAdmin):
             else 'No hay curso elegido'
         )
         return f'{regla} {motivo}: ahora se está usando «{curso.titulo_es}».'
+
+
+class LegalSectionFormSet(forms.BaseInlineFormSet):
+    """Publicar exige fecha de vigencia y al menos una sección que no se borre (SPEC 05b, 3.5)."""
+
+    MENSAJE = 'Para publicar, indica la fecha de vigencia y añade al menos una sección.'
+
+    def clean(self):
+        super().clean()
+        documento = self.instance  # ya lleva los valores enviados en el formulario principal
+        if not documento.publicado:
+            return
+        secciones = [
+            form for form in self.forms
+            if form.cleaned_data and not form.cleaned_data.get('DELETE')
+        ]
+        if not documento.vigente_desde or not secciones:
+            raise forms.ValidationError(self.MENSAJE)
+
+
+class LegalSectionInline(admin.StackedInline):
+    model = LegalSection
+    formset = LegalSectionFormSet
+    fields = ('orden', 'titulo_es', 'cuerpo_es')
+    extra = 0
+    verbose_name_plural = 'Secciones (se numeran solas, por orden)'
+
+
+@admin.register(LegalDocument)
+class LegalDocumentAdmin(admin.ModelAdmin):
+    """Seis documentos fijos, creados por migración: se editan, no se añaden ni se borran."""
+
+    list_display = ('documento', 'ambito', 'publicado', 'vigente_desde', 'actualizado_en')
+    fields = ('documento', 'ambito', 'publicado', 'vigente_desde', 'actualizado_en')
+    readonly_fields = ('documento', 'ambito', 'actualizado_en')
+    inlines = [LegalSectionInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

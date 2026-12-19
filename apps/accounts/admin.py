@@ -33,7 +33,7 @@ class UserAdmin(DjangoUserAdmin):
             ),
         }),
         (_('Consentimiento'), {
-            'fields': ('accepted_consent', 'consent_date'),
+            'fields': ('accepted_consent', 'consent_date', 'consent_scope', 'consent_version'),
         }),
         (_('Permisos'), {
             'fields': (
@@ -64,5 +64,11 @@ class UserAdmin(DjangoUserAdmin):
             ),
         })
     )
-    readonly_fields = ('consent_date', 'date_joined', 'last_login')
+    readonly_fields = (
+        'consent_date',
+        'consent_scope',
+        'consent_version',
+        'date_joined',
+        'last_login',
+    )
     filter_horizontal = ('groups', 'user_permissions')
