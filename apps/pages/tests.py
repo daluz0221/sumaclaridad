@@ -968,3 +968,64 @@ class LegalPageTests(TestCase):
             ],
         )
         self.assertNotIn('aria-pressed', html.split('legal-controls')[1].split('legal-layout')[0])
+
+
+class PieLegalTests(TestCase):
+    """SPEC 05b · paso 5: grupo "Legal" y selector de ámbito en el pie."""
+
+    PAGINAS = ('/', '/accounts/login/', '/legal/terminos/latam/')
+
+    def pie(self, url, **cabeceras):
+        html = self.client.get(url, **cabeceras).content.decode()
+        return html[html.index('<footer class="site-footer">'):]
+
+    def assertEnlacesDelAmbito(self, pie, ambito):
+        for documento, nombre in (
+            ('privacidad', 'Política de privacidad'),
+            ('terminos', 'Términos y condiciones'),
+            ('consentimiento', 'Consentimiento de datos'),
+        ):
+            self.assertIn(f'<li><a href="/legal/{documento}/{ambito}/">{nombre}</a></li>', pie)
+
+    def test_el_pie_tiene_los_enlaces_del_ambito_vigente(self):
+        casos = [
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-MX'}, None, 'latam'),
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-ES'}, None, 'espana'),
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-ES'}, 'latam', 'latam'),
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-MX'}, 'espana', 'espana'),
+        ]
+        for url in self.PAGINAS:
+            for cabeceras, cookie, ambito in casos:
+                with self.subTest(url=url, cabeceras=cabeceras, cookie=cookie):
+                    self.client.cookies.clear()
+                    if cookie:
+                        self.client.cookies['ambito_legal'] = cookie
+                    pie = self.pie(url, **cabeceras)
+                    self.assertIn('<h2 class="footer-title">Legal</h2>', pie)
+                    self.assertEnlacesDelAmbito(pie, ambito)
+                    self.assertIn('<li><a href="/#faq">Preguntas frecuentes</a></li>', pie)
+
+    def test_el_selector_marca_el_ambito_vigente_y_vuelve_a_la_pagina(self):
+        for url in self.PAGINAS:
+            for ambito, otro in (('latam', 'espana'), ('espana', 'latam')):
+                with self.subTest(url=url, ambito=ambito):
+                    self.client.cookies['ambito_legal'] = ambito
+                    pie = self.pie(url)
+                    self.assertIn('<form method="post" action="/legal/ambito/">', pie)
+                    self.assertIn('name="csrfmiddlewaretoken"', pie)
+                    self.assertIn(f'<input type="hidden" name="next" value="{url}">', pie)
+                    self.assertIn('<label class="footer-label" for="footer-ambito">Ámbito legal</label>', pie)
+                    self.assertIn('data-scope-select', pie)
+                    self.assertIn(f'<option value="{ambito}" selected>', pie)
+                    self.assertNotIn(f'<option value="{otro}" selected>', pie)
+                    self.assertIn('<noscript><button class="btn btn--outline" type="submit"', pie)
+
+    def test_el_next_conserva_la_consulta(self):
+        pie = self.pie('/accounts/login/?next=/curso/')
+        self.assertIn('name="next" value="/accounts/login/?next=/curso/"', pie)
+
+    def test_el_selector_cambia_los_enlaces_sin_js(self):
+        self.client.get('/accounts/login/', HTTP_ACCEPT_LANGUAGE='es-MX')
+        response = self.client.post('/legal/ambito/', {'ambito': 'espana', 'next': '/accounts/login/'})
+        self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
+        self.assertEnlacesDelAmbito(self.pie('/accounts/login/', HTTP_ACCEPT_LANGUAGE='es-MX'), 'espana')

@@ -239,15 +239,14 @@ class SiteChromeTests(TestCase):
         self.assertRegex(response.content.decode(), r'<title>[^<]*· Suma Claridad</title>')
         self.assertContains(response, '© 2026 Suma Claridad')
 
-    def test_sin_google_fonts_ni_enlaces_legales(self):
+    def test_sin_google_fonts(self):
+        # Los enlaces legales y el selector de ámbito del pie llegan con la SPEC 05b (apps/pages/tests.py).
         client = Client()
         for url in [reverse('accounts:login'), reverse('accounts:register')]:
             with self.subTest(url=url):
                 html = client.get(url).content.decode()
                 self.assertNotIn('fonts.googleapis.com', html)
                 self.assertNotIn('fonts.gstatic.com', html)
-                self.assertNotIn('data-scope-select', html)
-                self.assertNotIn('Privacidad', html)
 
     def test_mis_cursos_carga_solo_la_maqueta(self):
         # SPEC 06b: la pantalla 07 ya no carga el app.css provisional.

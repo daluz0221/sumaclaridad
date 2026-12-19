@@ -1,8 +1,10 @@
 {% comment %}
-  Pie de la maqueta (renderFooter en maqueta_sumaclaridad/js/app.js), sin el título "Legal",
-  los enlaces legales ni el selector de ámbito hasta la SPEC 05b.
+  Pie de la maqueta (renderFooter en maqueta_sumaclaridad/js/app.js).
   Uso: {% include "partials/footer.html" %} o {% include "partials/footer.html" with from="exhibicion" %}
   "from" es el color de la sección anterior para la cenefa (por defecto: papel).
+  SPEC 05b: grupo "Legal" con los textos del ámbito del visitante (ambito_legal, apps/pages/context_processors.py)
+  y el selector de ámbito: un formulario POST que guarda la cookie y vuelve a esta página.
+  Con JS se envía al cambiar el selector (static/js/app.js); sin JS, con el botón "Aplicar".
 {% endcomment %}
 <footer class="site-footer">
   <div class="tear" style="--from:var(--{{ from|default:'papel' }});--to:var(--silver)" aria-hidden="true"></div>
@@ -13,10 +15,24 @@
         <p>Curso virtual para quienes dirigen equipos.</p>
         <p class="meta">El pago se gestiona fuera de esta plataforma.</p>
       </div>
-      <nav class="site-footer__group" aria-label="Ayuda">
+      <nav class="site-footer__group" aria-label="Legal">
+        <h2 class="footer-title">Legal</h2>
         <ul class="footer-links">
+          <li><a href="{% url 'legal' 'privacidad' ambito_legal %}">Política de privacidad</a></li>
+          <li><a href="{% url 'legal' 'terminos' ambito_legal %}">Términos y condiciones</a></li>
+          <li><a href="{% url 'legal' 'consentimiento' ambito_legal %}">Consentimiento de datos</a></li>
           <li><a href="{% url 'root' %}#faq">Preguntas frecuentes</a></li>
         </ul>
+        <form method="post" action="{% url 'legal_ambito' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="footer-label" for="footer-ambito">Ámbito legal</label>
+          <select id="footer-ambito" name="ambito" class="input input--select" data-scope-select>
+            <option value="latam"{% if ambito_legal == 'latam' %} selected{% endif %}>LATAM</option>
+            <option value="espana"{% if ambito_legal == 'espana' %} selected{% endif %}>España</option>
+          </select>
+          <noscript><button class="btn btn--outline" type="submit" style="margin-top:12px">Aplicar</button></noscript>
+        </form>
       </nav>
     </div>
     <div class="container site-footer__base">

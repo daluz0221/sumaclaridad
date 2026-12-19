@@ -5,6 +5,7 @@
    mostrar contraseña y carrusel. Lo simulado de la maqueta no se porta.
    SPEC 06b: póster del vídeo que carga el reproductor de Bunny al pulsar play.
    SPEC 05: acordeón de preguntas frecuentes y enlaces del menú a una sección de la misma página.
+   SPEC 05b: el selector de ámbito del pie envía su formulario al cambiar.
    La validación de Django es la que manda: esta solo ayuda en el navegador.
    ========================================================================== */
 (function () {
@@ -312,6 +313,12 @@
     if (!group) return;
     $$('details[open]', group).forEach((o) => { if (o !== d) o.open = false; });
   }, true);
+
+  // Ámbito legal del pie: el servidor guarda la cookie y vuelve a esta página. Sin JS, botón "Aplicar".
+  document.addEventListener('change', (e) => {
+    const select = e.target.closest('[data-scope-select]');
+    if (select && select.form) select.form.submit();
+  });
 
   // Si la validación del navegador falla, no se envía. Si pasa, el formulario se envía a Django.
   document.addEventListener('submit', (e) => {
