@@ -316,6 +316,63 @@ class ModuleApprovalTests(TestCase):
             reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug}),
         )   
 
+@patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+class CertificadoModulosPublicadosTests(TestCase):
+    """SPEC 09, paso 1: el certificado cuenta solo los módulos publicados y no eliminados."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='publicados@test.com',
+            password='Secreta123!',
+            name='Ana Perez',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.course = Course.objects.create(slug='curso-pub', titulo_es='Curso Pub', is_published=True)
+        self.publicados = [
+            Module.objects.create(course=self.course, slug=f'm{i}', order=i, titulo_es=f'Módulo {i}')
+            for i in (1, 2, 3)
+        ]
+        self.borrador = Module.objects.create(
+            course=self.course, slug='borrador', order=4, titulo_es='Borrador', is_published=False,
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+
+    def _aprobar(self, modules):
+        ModuleCompletion.objects.filter(enrollment=self.enrollment, module__in=modules).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+        self.enrollment.refresh_from_db()
+
+    def test_publicados_aprobados_con_uno_sin_publicar_pendiente(self, _store):
+        self._aprobar(self.publicados)
+        self.assertTrue(self.enrollment.all_modules_approved())
+        self.assertIsNotNone(self.enrollment.issue_certificate_if_ready())
+        self.assertTrue(Certificate.objects.filter(enrollment=self.enrollment).exists())
+
+    def test_sin_publicar_aprobado_no_completa_los_publicados(self, _store):
+        self._aprobar(self.publicados[:2] + [self.borrador])
+        self.assertFalse(self.enrollment.all_modules_approved())
+
+    def test_modulo_eliminado_no_cuenta(self, _store):
+        self._aprobar(self.publicados[:2])
+        self.publicados[2].delete()
+        self.assertTrue(self.enrollment.all_modules_approved())
+
+    def test_sin_modulos_publicados_devuelve_false(self, _store):
+        Module.objects.filter(course=self.course).update(is_published=False)
+        self._aprobar(self.publicados)
+        self.assertFalse(self.enrollment.all_modules_approved())
+
+    def test_certificate_ready_en_la_pantalla_08(self, _store):
+        self._aprobar(self.publicados)
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('curso:module_list', kwargs={'course_slug': self.course.slug}))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['certificate_ready'])
+
+
 class EnrollmentInEffectQuerySetTests(TestCase):
     """SPEC 02 · D1: una sola regla de vigencia."""
 

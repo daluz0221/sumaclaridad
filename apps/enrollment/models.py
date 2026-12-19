@@ -148,12 +148,14 @@ class Enrollment(SoftDeleteModel):
                 ModuleCompletion.objects.create(enrollment=self, module=module)
 
     def all_modules_approved(self):
-        total = self.course.modules.count()
+        """Todos los módulos publicados del curso, aprobados. Los sin publicar y los eliminados no cuentan."""
+        publicados = self.course.modules.filter(is_published=True)
+        total = publicados.count()
         if total == 0:
             return False
         approved = self.module_completions.filter(
             estado=ModuleCompletion.Estado.APROBADO,
-            module__course=self.course
+            module__in=publicados,
         ).count()
         return approved == total
 
