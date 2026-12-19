@@ -26,6 +26,9 @@
     </div>
   {% endfor %}
 
+  {% comment %}Piezas de la maqueta que van fuera de <main>: barra del curso (09) y aviso de curso completado (08).{% endcomment %}
+  {% block before_main %}{% endblock %}
+
   <main id="main">
     {% block content %}{% endblock %}
   </main>

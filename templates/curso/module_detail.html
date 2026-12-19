@@ -3,8 +3,38 @@
   Pantalla 09 · Detalle de módulo (maqueta_sumaclaridad/09-modulo.html).
   Contexto (ModuleDetailView): num, completado, no_publicado, module_intro, video_item,
   texto_items, pdf_items, prev_item, next_item, sheet_items, course_titulo.
+  La barra del curso (course-bar) va en before_main, fuera de <main>, como en la maqueta.
 {% endcomment %}
 {% block title %}{{ num }} · {{ module_titulo }}{% endblock %}
+{% block before_main %}
+{% comment %}
+  Barra del curso, fija al hacer scroll (SPEC 09, punto 7 de pendientes).
+  El índice horizontal se genera aquí desde sheet_items, no con el JS de la maqueta.
+  El style en línea adapta las columnas al número de módulos: styles.css las fija
+  en 6 (pendiente 20; quitarlo cuando la maqueta tenga la regla).
+{% endcomment %}
+<div class="course-bar">
+  <div class="container course-bar__inner">
+    <nav aria-label="Miga de pan">
+      <ol class="crumbs">
+        <li><a href="{% url 'curso:module_list' course.slug %}">{{ course_titulo }}</a></li>
+        <li><span aria-current="page">Módulo {{ num }}</span></li>
+      </ol>
+    </nav>
+    <button type="button" class="btn btn--outline btn--sm course-bar__btn" data-sheet-open="modules-sheet" aria-controls="modules-sheet" aria-expanded="false">Módulos</button>
+  </div>
+  <nav class="container module-index" aria-label="Índice de módulos">
+    <ol class="module-index__list" style="grid-template-columns: repeat({{ sheet_items|length }}, 1fr)">
+      {% for item in sheet_items %}
+        <li><a class="module-index__link" href="{% url 'curso:module_detail' course.slug item.module.slug %}"{% if item.actual %} aria-current="page"{% endif %}>
+          <span class="module-index__num">{{ item.num }}{% if item.completado %} <span class="module-index__done"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="sr-only">Completado</span></span>{% endif %}</span>
+          <span class="module-index__title">{{ item.titulo }}</span>
+        </a></li>
+      {% endfor %}
+    </ol>
+  </nav>
+</div>
+{% endblock %}
 {% block content %}
 {% if completado %}
   <div class="sysmsg sysmsg--success" role="status">

@@ -1313,3 +1313,108 @@ class BotonCertificadoLimiteTests(TestCase):
         response = self.client.get(self.url)
         self.assertTrue(response.context['puede_descargar'])
         self.assertContains(response, self.cert_url)
+
+
+class BarraCursoModuloTests(TestCase):
+    """SPEC 09 · paso 8: barra del curso de la pantalla 09 (course-bar y module-index)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='barra@test.com', password='Secreta123!', name='Ana Barra',
+            phone='3001112233', position='Jefa',
+        )
+        self.staff = User.objects.create_superuser(
+            email='staff-barra@test.com', password='Secreta123!', name='Staff',
+            phone='3000000000', position='Admin',
+        )
+        self.course = Course.objects.create(slug='curso-barra', titulo_es='Suma Claridad', is_published=True)
+        self.mods = [
+            Module.objects.create(
+                course=self.course, slug=f'm{n}', order=n, titulo_es=f'Tema {n}', is_published=True,
+            )
+            for n in range(1, 5)
+        ]
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        ModuleCompletion.objects.filter(enrollment=self.enrollment, module=self.mods[0]).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+        self.client.login(email='barra@test.com', password='Secreta123!')
+
+    def _get(self, module):
+        return self.client.get(reverse(
+            'curso:module_detail',
+            kwargs={'course_slug': self.course.slug, 'module_slug': module.slug},
+        ))
+
+    def _partes(self, response):
+        html = response.content.decode()
+        antes_de_main, _, en_main = html.partition('<main id="main">')
+        return antes_de_main, en_main
+
+    def _indice(self, response):
+        antes_de_main, _ = self._partes(response)
+        inicio = antes_de_main.index('<nav class="container module-index"')
+        return antes_de_main[inicio:antes_de_main.index('</nav>', inicio)]
+
+    def test_la_barra_va_fuera_de_main(self):
+        antes_de_main, en_main = self._partes(self._get(self.mods[1]))
+        self.assertIn('class="course-bar"', antes_de_main)
+        self.assertIn('module-index', antes_de_main)
+        self.assertNotIn('course-bar', en_main)
+
+    def test_migas_con_enlace_a_la_08_y_boton_modulos(self):
+        response = self._get(self.mods[1])
+        antes_de_main, _ = self._partes(response)
+        url_08 = reverse('curso:module_list', kwargs={'course_slug': self.course.slug})
+        self.assertInHTML(
+            f'<ol class="crumbs"><li><a href="{url_08}">Suma Claridad</a></li>'
+            '<li><span aria-current="page">Módulo 02</span></li></ol>',
+            antes_de_main,
+        )
+        self.assertInHTML(
+            '<button type="button" class="btn btn--outline btn--sm course-bar__btn" '
+            'data-sheet-open="modules-sheet" aria-controls="modules-sheet" '
+            'aria-expanded="false">Módulos</button>',
+            antes_de_main,
+        )
+        # Se mantiene «Ver todos los módulos» en el paginador.
+        self.assertContains(response, 'Ver todos los módulos')
+
+    def test_un_elemento_por_modulo_visible_y_aria_current_solo_en_el_actual(self):
+        indice = self._indice(self._get(self.mods[2]))
+        self.assertEqual(indice.count('class="module-index__link"'), 4)
+        self.assertEqual(indice.count('aria-current="page"'), 1)
+        actual = reverse('curso:module_detail', kwargs={'course_slug': self.course.slug, 'module_slug': 'm3'})
+        self.assertIn(f'href="{actual}" aria-current="page"', indice)
+        for n in range(1, 5):
+            self.assertIn(f'Tema {n}', indice)
+
+    def test_check_solo_en_los_aprobados(self):
+        indice = self._indice(self._get(self.mods[1]))
+        self.assertEqual(indice.count('module-index__done'), 1)
+        elementos = indice.split('<li>')[1:]
+        self.assertEqual(len(elementos), 4)
+        self.assertIn('module-index__done', elementos[0])
+        self.assertIn('<span class="sr-only">Completado</span>', elementos[0])
+        for elemento in elementos[1:]:
+            self.assertNotIn('module-index__done', elemento)
+
+    def test_columnas_segun_modulos_visibles(self):
+        Module.objects.create(
+            course=self.course, slug='borrador', order=9, titulo_es='Borrador', is_published=False,
+        )
+        indice = self._indice(self._get(self.mods[0]))
+        # El alumno no ve el módulo sin publicar.
+        self.assertIn('repeat(4, 1fr)', indice)
+        self.assertNotIn('Borrador', indice)
+
+    def test_con_7_modulos_en_la_vista_de_staff(self):
+        for n in range(5, 7):
+            Module.objects.create(course=self.course, slug=f'm{n}', order=n, titulo_es=f'Tema {n}', is_published=True)
+        Module.objects.create(course=self.course, slug='m7', order=7, titulo_es='Tema 7', is_published=False)
+        self.client.logout()
+        self.client.login(email='staff-barra@test.com', password='Secreta123!')
+        indice = self._indice(self._get(self.mods[0]))
+        self.assertIn('repeat(7, 1fr)', indice)
+        self.assertEqual(indice.count('class="module-index__link"'), 7)
