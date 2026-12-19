@@ -7,7 +7,10 @@ from django.contrib.auth.forms import (
     UserCreationForm,
 )
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
 
+from apps.notifications.models import SentEmail
+from apps.notifications.services import registrar_correo
 from apps.pages.models import LegalDocument
 
 User = get_user_model()
@@ -176,7 +179,7 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
 
     def clean_email(self):
         email = self.cleaned_data['email']
-        if User.objects.filter(email__iexact=email).exists():
+        if User.all_objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('Este email ya tiene una cuenta. Entra o recupera tu contraseña.')
         return email
 
@@ -238,6 +241,45 @@ class MaquetaPasswordResetForm(MaquetaFormMixin, PasswordResetForm):
             'data-msg-required': 'Escribe el email de tu cuenta.',
         })
         email.error_messages['required'] = 'Escribe el email de tu cuenta.'
+
+    def send_mail(
+        self,
+        subject_template_name,
+        email_template_name,
+        context,
+        from_email,
+        to_email,
+        html_email_template_name=None,
+    ):
+        asunto = ''.join(
+            render_to_string(subject_template_name, context).splitlines()
+        )
+        cuerpo = render_to_string(email_template_name, context)
+        try:
+            super().send_mail(
+                subject_template_name,
+                email_template_name,
+                context,
+                from_email,
+                to_email,
+                html_email_template_name=html_email_template_name,
+            )
+        except Exception as exc:
+            registrar_correo(
+                tipo=SentEmail.Tipo.RESET,
+                destinatario=to_email,
+                asunto=asunto,
+                cuerpo=cuerpo,
+                exito=False,
+                error=str(exc),
+            )
+            raise
+        registrar_correo(
+            tipo=SentEmail.Tipo.RESET,
+            destinatario=to_email,
+            asunto=asunto,
+            cuerpo=cuerpo,
+        )
 
 
 class MaquetaSetPasswordForm(MaquetaFormMixin, SetPasswordForm):

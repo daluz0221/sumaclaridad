@@ -1,5 +1,7 @@
 from django.db import models
 
+from core.soft_delete import SoftDeleteModel
+
 from . import legal
 
 
@@ -135,7 +137,7 @@ class HomePage(models.Model):
         return obj
 
 
-class HomeHeroFact(models.Model):
+class HomeHeroFact(SoftDeleteModel):
     """Dato de la portada. Máximo 4 (lo valida el admin)."""
 
     home = models.ForeignKey(HomePage, on_delete=models.CASCADE, related_name='hero_facts')
@@ -152,7 +154,7 @@ class HomeHeroFact(models.Model):
         return self.etiqueta_es
 
 
-class HomeFact(models.Model):
+class HomeFact(SoftDeleteModel):
     """Dato del curso en "Para quién es". Máximo 4 (lo valida el admin)."""
 
     home = models.ForeignKey(HomePage, on_delete=models.CASCADE, related_name='facts')
@@ -169,7 +171,7 @@ class HomeFact(models.Model):
         return f'{self.valor_es} {self.texto_es}'
 
 
-class HomeStep(models.Model):
+class HomeStep(SoftDeleteModel):
     """Paso de "Cómo funciona". Máximo 4 (lo valida el admin)."""
 
     home = models.ForeignKey(HomePage, on_delete=models.CASCADE, related_name='steps')
@@ -190,7 +192,7 @@ class HomeStep(models.Model):
         return self.titulo_es
 
 
-class FaqItem(models.Model):
+class FaqItem(SoftDeleteModel):
     """Pregunta frecuente. Sin máximo."""
 
     home = models.ForeignKey(HomePage, on_delete=models.CASCADE, related_name='faqs')
@@ -254,7 +256,7 @@ class LegalDocument(models.Model):
         return f'{self.get_documento_display()} · {self.get_ambito_display()}'
 
 
-class LegalSection(models.Model):
+class LegalSection(SoftDeleteModel):
     """Sección de un texto legal. El número lo pone el sistema según su posición."""
 
     documento = models.ForeignKey(

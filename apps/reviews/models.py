@@ -1,8 +1,15 @@
 from django.conf import settings
 from django.db import models
 
+from core.soft_delete import (
+    AllObjectsManager,
+    SoftDeleteManager,
+    SoftDeleteModel,
+    SoftDeleteQuerySet,
+)
 
-class ReviewQuerySet(models.QuerySet):
+
+class ReviewQuerySet(SoftDeleteQuerySet):
     def pendientes(self):
         return self.filter(estado=Review.Estado.PENDIENTE)
 
@@ -22,13 +29,17 @@ class ReviewQuerySet(models.QuerySet):
         )
         return (
             self.aprobadas()
-            .filter(user__is_active=True, pk=models.Subquery(ultima_aprobada))
+            .filter(
+                user__is_active=True,
+                user__deleted_at__isnull=True,
+                pk=models.Subquery(ultima_aprobada),
+            )
             .select_related('user')
             .order_by(models.F('revisada_en').desc(nulls_last=True), '-pk')
         )
 
 
-class Review(models.Model):
+class Review(SoftDeleteModel):
     """Opinión de un usuario sobre la plataforma. Se publica solo si el equipo la aprueba."""
 
     class Estado(models.TextChoices):
@@ -58,7 +69,8 @@ class Review(models.Model):
     )
     revisada_en = models.DateTimeField(null=True, blank=True)
 
-    objects = ReviewQuerySet.as_manager()
+    objects = SoftDeleteManager.from_queryset(ReviewQuerySet)()
+    all_objects = AllObjectsManager.from_queryset(ReviewQuerySet)()
 
     class Meta:
         ordering = ['-creada_en']

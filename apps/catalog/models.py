@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from core.soft_delete import SoftDeleteModel
+
 
 VIDEO_YA_PUBLICADO = (
     'Este módulo ya tiene un vídeo publicado («{titulo}»). '
@@ -19,9 +21,8 @@ class TranslatableMixin:
         return value
 
 
-class Course(TranslatableMixin, models.Model):
+class Course(TranslatableMixin, SoftDeleteModel):
     slug = models.SlugField(
-        unique=True,
         help_text='Identificador en la URL. No cambia con el idioma.',
     )
     titulo_es = models.CharField(max_length=255)
@@ -40,6 +41,17 @@ class Course(TranslatableMixin, models.Model):
 
     class Meta:
         ordering = ['titulo_es']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['slug'],
+                condition=models.Q(deleted_at__isnull=True),
+                name='unique_alive_course_slug',
+            ),
+        ]
+
+    def _despues_de_eliminar(self):
+        from apps.pages.models import HomePage
+        HomePage.objects.filter(curso_destacado_id=self.pk).update(curso_destacado=None)
 
     def __str__(self):
         return self.titulo_es
@@ -51,7 +63,7 @@ class Course(TranslatableMixin, models.Model):
         return self.pick('descripcion', lang)
 
 
-class Module(TranslatableMixin, models.Model):
+class Module(TranslatableMixin, SoftDeleteModel):
     course = models.ForeignKey(
         Course,
         on_delete=models.CASCADE,
@@ -81,6 +93,7 @@ class Module(TranslatableMixin, models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['course', 'slug'],
+                condition=models.Q(deleted_at__isnull=True),
                 name='unique_module_slug_per_course',
             ),
         ]
@@ -98,7 +111,7 @@ class Module(TranslatableMixin, models.Model):
         return self.pick('resumen', lang)
 
 
-class Resource(TranslatableMixin, models.Model):
+class Resource(TranslatableMixin, SoftDeleteModel):
     class Tipo(models.TextChoices):
         TEXTO = 'texto', 'Texto'
         VIDEO = 'video', 'Vídeo'

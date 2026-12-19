@@ -113,6 +113,17 @@ La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` e
 
 La selección está en `Enrollment.objects.por_avisar_caducidad()` (`apps/enrollment/models.py`) y el envío en `apps/notifications/services.py`.
 
+## Borrado lógico
+Todo lo que se puede eliminar se marca y deja de verse; no se borra de la base.
+- **Qué entra:** usuarios, cursos, módulos, recursos, matrículas, avances, certificados, opiniones, datos/pasos/preguntas de la Home, secciones legales, y los correos enviados (recuperación de contraseña y aviso de caducidad).
+- **Qué no se borra:** la página de inicio, la configuración de opiniones y los seis textos legales. El admin no deja eliminarlos.
+- **Admin:** el listado muestra solo los activos. El filtro «Eliminado» enseña los retirados. La acción «Restaurar seleccionados» los recupera, junto con lo que se eliminó en la misma cascada.
+- **Cascada:** al eliminar un curso se marcan sus módulos, recursos, matrículas, avances y certificados. Al eliminar un usuario se marcan sus matrículas y opiniones, y la cuenta queda inactiva.
+- **Unicidad:** el slug del curso y el del módulo solo tienen que ser únicos entre los registros activos. El email de un usuario eliminado sigue reservado: Django exige que el campo de acceso sea único.
+- **Correos:** cada envío queda en Admin → Correos enviados. Retirarlo del admin no lo borra de la base.
+
+La regla está en `core/soft_delete.py`. El admin usa `core/soft_delete_admin.py`.
+
 ## Tests
 docker compose exec web python manage.py test
 

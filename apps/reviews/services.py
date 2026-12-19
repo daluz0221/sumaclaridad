@@ -24,7 +24,8 @@ def puede_opinar(user) -> bool:
     if nivel == Nivel.MATRICULA_VIGENTE:
         return user.enrollments.in_effect().exists()
     if nivel == Nivel.CURSO_TERMINADO:
-        return user.enrollments.filter(certificate__isnull=False).exists()
+        from core.soft_delete import certificado_vivo
+        return user.enrollments.filter(certificado_vivo()).exists()
     return False
 
 

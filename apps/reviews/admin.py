@@ -2,11 +2,13 @@ from django.contrib import admin
 from django.utils import timezone
 from django.utils.text import Truncator
 
+from core.soft_delete_admin import SoftDeleteAdminMixin
+
 from .models import Review, ReviewSettings
 
 
 @admin.register(Review)
-class ReviewAdmin(admin.ModelAdmin):
+class ReviewAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     """Moderación: solo se edita el estado. Las opiniones las crean los alumnos."""
 
     list_display = ('user', 'extracto', 'estado', 'creada_en', 'revisada_por', 'revisada_en')

@@ -4,6 +4,22 @@ from apps.catalog.models import Course, Module, Resource
 from apps.pages.models import HomePage
 
 
+def _restaurar_si_eliminado(modelo, **lookup):
+    vivo = modelo.objects.filter(**lookup).first()
+    if vivo is not None:
+        return vivo
+    eliminado = (
+        modelo.all_objects
+        .filter(**lookup, deleted_at__isnull=False)
+        .order_by('-deleted_at', '-pk')
+        .first()
+    )
+    if eliminado is not None:
+        eliminado.restore()
+        return eliminado
+    return None
+
+
 MODULES = [
     {
         'slug': 'bienvenida',
@@ -23,6 +39,7 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args, **options):
+        _restaurar_si_eliminado(Course, slug='suma-claridad')
         course, created = Course.objects.update_or_create(
             slug='suma-claridad',
             defaults={
@@ -37,6 +54,7 @@ class Command(BaseCommand):
         self.stdout.write(f'{verb} curso {course.slug}')
 
         for data in MODULES:
+            _restaurar_si_eliminado(Module, course=course, slug=data['slug'])
             module, _ = Module.objects.update_or_create(
                 course=course,
                 slug=data['slug'],
@@ -110,4 +128,5 @@ class Command(BaseCommand):
                 'pdf_ref': spec.get('pdf_ref', ''),
                 'is_published': True,
             }
+            _restaurar_si_eliminado(Resource, **lookup)
             Resource.objects.update_or_create(**lookup, defaults=defaults)

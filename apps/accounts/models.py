@@ -3,13 +3,14 @@ from django.db import models
 from django.utils import timezone
 
 from apps.pages.legal import AMBITOS
+from core.soft_delete import SoftDeleteModel
 
-from .managers import UserManager
+from .managers import UserAllManager, UserManager
 
 # Create your models here.
 
 
-class User(AbstractBaseUser, PermissionsMixin):
+class User(SoftDeleteModel, AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         VISITANT = 'visitant', 'Visitante'
         ALUMNO = 'alumno', 'Alumno'
@@ -39,6 +40,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     date_joined = models.DateTimeField(default=timezone.now)
 
     objects = UserManager()
+    all_objects = UserAllManager()
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['name', 'phone', 'position']
@@ -58,3 +60,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def is_admin(self):
         return self.role == self.Role.ADMIN
+
+    def _campos_al_eliminar(self):
+        self.is_active = False
+        return ['is_active']
+
+    def _campos_al_restaurar(self):
+        self.is_active = True
+        return ['is_active']

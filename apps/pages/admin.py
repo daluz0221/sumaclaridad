@@ -1,6 +1,8 @@
 from django import forms
 from django.contrib import admin
 
+from core.soft_delete_admin import SoftDeleteAdminMixin
+
 from .models import (
     FaqItem,
     HomeFact,
@@ -182,3 +184,53 @@ class LegalDocumentAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class ContenidoHomeAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    """Pantalla auxiliar para restaurar datos, pasos o preguntas eliminados."""
+
+    list_display = ('__str__', 'order')
+    ordering = ('order', 'id')
+    readonly_fields = ('home',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+
+@admin.register(HomeHeroFact)
+class HomeHeroFactAdmin(ContenidoHomeAdmin):
+    pass
+
+
+@admin.register(HomeFact)
+class HomeFactAdmin(ContenidoHomeAdmin):
+    pass
+
+
+@admin.register(HomeStep)
+class HomeStepAdmin(ContenidoHomeAdmin):
+    pass
+
+
+@admin.register(FaqItem)
+class FaqItemAdmin(ContenidoHomeAdmin):
+    list_display = ('pregunta_es', 'order', 'activa', 'mostrar_en_home')
+    search_fields = ('pregunta_es',)
+
+
+@admin.register(LegalSection)
+class LegalSectionAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    list_display = ('titulo_es', 'documento', 'orden')
+    list_filter = ('documento',)
+    search_fields = ('titulo_es', 'cuerpo_es')
+    readonly_fields = ('documento',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+

@@ -1,11 +1,13 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.utils.translation import gettext_lazy as _
+
+from core.soft_delete_admin import SoftDeleteAdminMixin
 
 from .models import User
 
 @admin.register(User)
-class UserAdmin(DjangoUserAdmin):
+class UserAdmin(SoftDeleteAdminMixin, DjangoUserAdmin):
     ordering = ('-date_joined',)
     list_display = (
         'email',
@@ -72,3 +74,18 @@ class UserAdmin(DjangoUserAdmin):
         'last_login',
     )
     filter_horizontal = ('groups', 'user_permissions')
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.pk == request.user.pk:
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def delete_model(self, request, obj):
+        if obj.pk == request.user.pk:
+            self.message_user(request, 'No puedes eliminar tu propia cuenta.', messages.ERROR)
+            return
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        queryset = queryset.exclude(pk=request.user.pk)
+        super().delete_queryset(request, queryset)

@@ -18,11 +18,6 @@ def create_completions_for_new_module(sender, instance, created, **kwargs):
     if not created:
         return
 
-    enrollment_ids = Enrollment.objects.in_effect().filter(
-        course_id=instance.course_id,
-    ).values_list('id', flat=True)
-
-    ModuleCompletion.objects.bulk_create(
-        [ModuleCompletion(enrollment_id=eid, module=instance) for eid in enrollment_ids],
-        ignore_conflicts=True,
-    )
+    enrollments = Enrollment.objects.in_effect().filter(course_id=instance.course_id)
+    for enrollment in enrollments:
+        enrollment.ensure_module_completions()

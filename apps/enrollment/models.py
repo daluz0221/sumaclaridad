@@ -9,11 +9,18 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from apps.catalog.i18n import get_content_language
+from core.soft_delete import (
+    AllObjectsManager,
+    SoftDeleteManager,
+    SoftDeleteModel,
+    SoftDeleteQuerySet,
+    certificado_vivo,
+)
 
 DIAS_AVISO_CADUCIDAD = 15
 
 
-class EnrollmentQuerySet(models.QuerySet):
+class EnrollmentQuerySet(SoftDeleteQuerySet):
     def in_effect(self):
         """Regla única de matrícula vigente: acceso activo y sin caducar."""
         return self.filter(active_access=True, expiration_date__gt=timezone.now())
@@ -34,14 +41,14 @@ class EnrollmentQuerySet(models.QuerySet):
             )
             .exclude(user__is_active=False)
             .exclude(user__is_staff=True)
-            .exclude(certificate__isnull=False)
+            .exclude(certificado_vivo())
             .exclude(course__is_published=False)
             .select_related('user', 'course')
             .order_by('expiration_date')
         )
 
 
-class Enrollment(models.Model):
+class Enrollment(SoftDeleteModel):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='enrollments')
     course = models.ForeignKey('catalog.Course', on_delete=models.CASCADE, related_name='enrollments')
     active_access = models.BooleanField(default=False)
@@ -53,12 +60,14 @@ class Enrollment(models.Model):
         help_text='Fecha de caducidad que ya se avisó al alumno. Si se renueva la matrícula, se vuelve a avisar.',
     )
 
-    objects = EnrollmentQuerySet.as_manager()
+    objects = SoftDeleteManager.from_queryset(EnrollmentQuerySet)()
+    all_objects = AllObjectsManager.from_queryset(EnrollmentQuerySet)()
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'course'],
+                condition=models.Q(deleted_at__isnull=True),
                 name='unique_enrollment_user_course'
             )
         ]
@@ -110,7 +119,7 @@ class Enrollment(models.Model):
         previous_active = False
         if self.pk:
             previous_active = (
-                Enrollment.objects.filter(pk=self.pk)
+                Enrollment.all_objects.filter(pk=self.pk)
                 .values_list('active_access', flat=True)
                 .first()
             ) or False
@@ -124,7 +133,19 @@ class Enrollment(models.Model):
 
     def ensure_module_completions(self):
         for module in self.course.modules.all():
-            ModuleCompletion.objects.get_or_create(enrollment=self, module=module)
+            vivo = ModuleCompletion.objects.filter(enrollment=self, module=module).first()
+            if vivo is not None:
+                continue
+            eliminado = (
+                ModuleCompletion.all_objects
+                .filter(enrollment=self, module=module, deleted_at__isnull=False)
+                .order_by('-deleted_at', '-pk')
+                .first()
+            )
+            if eliminado is not None:
+                eliminado.restore()
+            else:
+                ModuleCompletion.objects.create(enrollment=self, module=module)
 
     def all_modules_approved(self):
         total = self.course.modules.count()
@@ -139,10 +160,11 @@ class Enrollment(models.Model):
     def issue_certificate_if_ready(self):
         if not self.is_in_effect() or not self.all_modules_approved():
             return None
-        try:
-            return self.certificate
-        except Certificate.DoesNotExist:
-            pass
+        existente = Certificate.all_objects.filter(enrollment=self).first()
+        if existente is not None:
+            if existente.deleted_at:
+                existente.restore()
+            return existente
 
         from apps.documents.services import render_certificate_pdf, store_certificate_pdf
         idioma = get_content_language(self.user)
@@ -163,7 +185,7 @@ class Enrollment(models.Model):
         )
 
 
-class ModuleCompletion(models.Model):
+class ModuleCompletion(SoftDeleteModel):
     class Estado(models.TextChoices):
         PENDIENTE = 'pendiente', 'Pendiente'
         APROBADO = 'aprobado', 'Aprobado'
@@ -182,6 +204,7 @@ class ModuleCompletion(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=['enrollment', 'module'],
+                condition=models.Q(deleted_at__isnull=True),
                 name='unique_module_completion_enrollment_module'
             ),
         ]
@@ -198,7 +221,7 @@ class ModuleCompletion(models.Model):
             self.enrollment.issue_certificate_if_ready()
 
 
-class Certificate(models.Model):
+class Certificate(SoftDeleteModel):
     
     enrollment = models.OneToOneField(
         Enrollment,

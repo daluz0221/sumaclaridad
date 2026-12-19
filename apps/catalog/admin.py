@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.forms.models import BaseInlineFormSet
 
+from core.soft_delete_admin import SoftDeleteAdminMixin
+
 from .models import VIDEO_YA_PUBLICADO, Course, Module, Resource
 
 
@@ -74,7 +76,7 @@ class ModuleInline(admin.TabularInline):
 
 
 @admin.register(Course)
-class CourseAdmin(admin.ModelAdmin):
+class CourseAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = ('titulo_es', 'slug', 'is_published')
     list_filter = ('is_published',)
     search_fields = ('titulo_es', 'titulo_en', 'slug')
@@ -92,7 +94,7 @@ class CourseAdmin(admin.ModelAdmin):
 
 
 @admin.register(Module)
-class ModuleAdmin(admin.ModelAdmin):
+class ModuleAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = ('titulo_es', 'course', 'order', 'is_published')
     list_filter = ('course', 'is_published')
     search_fields = ('titulo_es', 'slug', 'course__titulo_es')
@@ -102,7 +104,7 @@ class ModuleAdmin(admin.ModelAdmin):
 
 
 @admin.register(Resource)
-class ResourceAdmin(admin.ModelAdmin):
+class ResourceAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = ('titulo_es', 'tipo', 'module', 'order', 'is_published')
     list_filter = ('tipo', 'is_published', 'module__course')
     search_fields = ('titulo_es', 'module__titulo_es')

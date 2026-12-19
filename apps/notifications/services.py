@@ -7,8 +7,20 @@ from django.utils.dateformat import format as format_date
 
 from apps.catalog.i18n import get_content_language
 from apps.enrollment.models import Enrollment
+from apps.notifications.models import SentEmail
 
 FORMATO_FECHA_LARGA = r'j \d\e F \d\e Y'
+
+
+def registrar_correo(*, tipo, destinatario, asunto, cuerpo, exito=True, error=''):
+    return SentEmail.objects.create(
+        tipo=tipo,
+        destinatario=destinatario,
+        asunto=asunto[:255],
+        cuerpo=cuerpo,
+        exito=exito,
+        error=error,
+    )
 
 
 def contexto_aviso_caducidad(enrollment):
@@ -39,13 +51,32 @@ def enviar_aviso_caducidad(enrollment):
         render_to_string('notifications/aviso_caducidad_subject.txt', contexto).splitlines()
     ).strip()
     cuerpo = render_to_string('notifications/aviso_caducidad_email.txt', contexto)
+    destinatario = enrollment.user.email
 
-    send_mail(
-        asunto,
-        cuerpo,
-        settings.DEFAULT_FROM_EMAIL,
-        [enrollment.user.email],
-        fail_silently=False,
+    try:
+        send_mail(
+            asunto,
+            cuerpo,
+            settings.DEFAULT_FROM_EMAIL,
+            [destinatario],
+            fail_silently=False,
+        )
+    except Exception as exc:
+        registrar_correo(
+            tipo=SentEmail.Tipo.CADUCIDAD,
+            destinatario=destinatario,
+            asunto=asunto,
+            cuerpo=cuerpo,
+            exito=False,
+            error=str(exc),
+        )
+        raise
+
+    registrar_correo(
+        tipo=SentEmail.Tipo.CADUCIDAD,
+        destinatario=destinatario,
+        asunto=asunto,
+        cuerpo=cuerpo,
     )
 
     # update() y no save(): save() asigna el rol, crea avances y puede emitir el certificado.

@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.db.models import F
 from django.utils import timezone
 
+from core.soft_delete_admin import SoftDeleteAdminMixin
+
 from .models import Certificate, Enrollment, ModuleCompletion
 
 
@@ -27,7 +29,7 @@ class AvisoCaducidadFilter(admin.SimpleListFilter):
 
 
 @admin.register(Enrollment)
-class EnrollmentAdmin(admin.ModelAdmin):
+class EnrollmentAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = (
         'user',
         'course',
@@ -67,7 +69,7 @@ class EnrollmentAdmin(admin.ModelAdmin):
 
 
 @admin.register(ModuleCompletion)
-class ModuleCompletionAdmin(admin.ModelAdmin):
+class ModuleCompletionAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = (
         'enrollment',
         'module',
@@ -124,7 +126,7 @@ class ModuleCompletionAdmin(admin.ModelAdmin):
 
 
 @admin.register(Certificate)
-class CertificateAdmin(admin.ModelAdmin):
+class CertificateAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = ('codigo', 'enrollment', 'idioma', 'generado_en', 's3_key')
     search_fields = ('codigo', 'enrollment__user__email')
     readonly_fields = ('enrollment', 'idioma', 'codigo', 'generado_en', 's3_key')
