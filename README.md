@@ -22,6 +22,7 @@ El comando se puede repetir: no duplica nada ni borra los módulos añadidos a m
 - Registro: http://localhost:8000/accounts/register/
 - Curso (requiere matrícula activa): http://localhost:8000/curso/
 - Opinión del alumno (requiere sesión): http://localhost:8000/accounts/opinion/
+- Textos legales: http://localhost:8000/legal/ — públicos. Redirige a la política de privacidad del ámbito del visitante.
 
 ## Idioma
 La interfaz y el contenido se muestran solo en español.
@@ -83,6 +84,17 @@ Los alumnos escriben su opinión sobre el curso (20 a 600 caracteres) en `/accou
 - **En la página de inicio:** `Review.objects.para_home()` devuelve la última opinión aprobada de cada usuario activo, de la revisión más reciente a la más antigua. La Home muestra las 6 primeras, así que una opinión aprobada puede no verse.
 
 Las reglas están en `apps/reviews/services.py`.
+
+## Textos legales
+Política de privacidad, términos y condiciones y consentimiento de datos, para LATAM y España: seis textos en `/legal/<documento>/<ámbito>/` (por ejemplo, `/legal/terminos/espana/`).
+- **Admin → Textos legales.** Los seis los crea la migración `pages.0005`, sin publicar. Se editan, pero no se añaden ni se borran.
+- **Secciones:** cada texto se divide en secciones con título y cuerpo. El número ("1. Responsable") y el índice "En esta página" se ponen solos, por el campo "orden". El cuerpo es texto plano: una línea en blanco separa párrafos. El HTML se muestra como texto.
+- **Publicación:** solo se puede publicar un texto con fecha de vigencia y al menos una sección. Sin publicar, los visitantes ven el aviso "Texto legal pendiente" con los títulos de las secciones, y el staff ve el texto completo con el aviso "Borrador: no publicado".
+- **Versión:** la fecha "vigente desde", que se muestra como "Última actualización". No cambia sola: se cambia a mano cuando el cambio es relevante. Una errata no la cambia.
+- **Ámbito del visitante:** decide los enlaces del pie, del registro y de la cuenta. Es la cookie `ambito_legal` (un año), que se guarda con el selector del pie. Sin cookie, España si la primera preferencia de idioma del navegador es `es-ES`, y LATAM en los demás casos. La página legal muestra siempre el ámbito de su URL.
+- **Al registrarse** se guardan en el usuario el ámbito (`consent_scope`) y la fecha de vigencia del consentimiento de ese ámbito (`consent_version`). Si ese consentimiento no está publicado, la versión queda vacía y la cuenta se crea igual. Los usuarios anteriores a la SPEC 05b no tienen ámbito ni versión. Los dos campos se ven en Admin → Users, de solo lectura.
+
+Las reglas están en `apps/pages/services.py` y las vistas en `apps/pages/views.py`.
 
 ## Tests
 docker compose exec web python manage.py test

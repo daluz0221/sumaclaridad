@@ -232,7 +232,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
     - los PDF, cada uno con su título.
 - **Otros datos que dependen del cliente (para pedirlos en el mismo envío):**
   - **Página de inicio:** revisar los textos actuales, los datos de portada y del curso, los pasos (máximo 4 por lista) y las preguntas frecuentes. Foto de portada, imagen de "Para quién es" con su descripción y foto de cierre.
-  - **Textos legales:** privacidad, términos y consentimiento, para LATAM y España (SPEC 05b).
+  - **Textos legales:** privacidad, términos y consentimiento, para LATAM y España (SPEC 05b). Se cargan en Admin → Textos legales: cada texto, en secciones con título y cuerpo, y con su fecha de vigencia. El consentimiento debe explicar que la página de inicio publica el nombre, la inicial y el cargo de quien deja una opinión.
   - **Correos y contacto:** dominio y remitente de los correos (punto 12), WhatsApp y correo del negocio (punto 10).
 - **Preguntas a resolver cuando se haga:**
   - ¿El PDF es solo para leer o tiene campos rellenables? (Recomendación: PDF como lista y un documento editable aparte para los textos largos.)
@@ -259,4 +259,25 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿La sección de la Home lleva un enlace "Ver todas las preguntas"?
   - ¿Las preguntas se agrupan por temas?
   - ¿Se siguen editando dentro de "Página de inicio" en el admin, o pasan a una pantalla propia?
+- **Spec:** sin asignar.
+
+## 15. Volver a aceptar el consentimiento cuando cambia de versión
+
+- **Origen:** SPEC 05b (decisiones y riesgos).
+- **Fecha:** 2026-12-18
+- **Situación actual:** al registrarse, cada usuario guarda el ámbito y la versión del consentimiento que aceptó (`User.consent_scope`, `User.consent_version`). Cuando el admin publica una versión nueva (cambia "vigente desde"), nadie vuelve a pedírselo a los usuarios registrados. Los usuarios anteriores a la SPEC 05b no tienen ámbito ni versión.
+- **Lo que se quiere (por confirmar):** que un usuario con una versión anterior, o sin versión, acepte la vigente antes de seguir usando la plataforma.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Bloquea el acceso al curso hasta aceptar, o es solo un aviso?
+  - ¿Se pide en cada versión nueva, o solo cuando el admin marca el cambio como relevante?
+  - ¿Qué pasa si el usuario no acepta: se desactiva la cuenta, se le ofrece borrarla?
+  - ¿Hace falta guardar el texto exacto de cada versión (instantáneas), o basta con la fecha?
+- **Spec:** sin asignar.
+
+## 16. Regla de la maqueta para la pestaña actual como enlace (`.tab[aria-current]`)
+
+- **Origen:** SPEC 05b (paso 4, pestañas de la pantalla 11).
+- **Fecha:** 2026-12-18
+- **Situación actual:** en `maqueta_sumaclaridad/11-legal.html` las pestañas de documento y de ámbito son botones, y la actual se marca con `aria-pressed="true"`. En Django son enlaces, porque cada combinación tiene su URL, y la actual lleva `aria-current="page"` (`aria-pressed` no es válido en un enlace). `styles.css` solo marca `.tab[aria-pressed="true"]` y no se edita, así que `templates/pages/legal.html` pone a la pestaña actual un `style` en línea con los mismos colores (`background: var(--tinta); color: var(--blanco)`).
+- **Lo que se quiere:** que la maqueta añada la regla `.tab[aria-current="page"]` con el mismo aspecto que `.tab[aria-pressed="true"]`. Al copiar el `styles.css` nuevo, se quita el `style` en línea de la plantilla.
 - **Spec:** sin asignar.
