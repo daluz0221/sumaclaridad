@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 from django.utils import timezone
 
+from apps.pages.legal import AMBITOS
+
 from .managers import UserManager
 
 # Create your models here.
@@ -27,6 +29,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.VISITANT)
     accepted_consent = models.BooleanField(default=False)
     consent_date = models.DateTimeField(blank=True, null=True)
+    # SPEC 05b: qué texto de consentimiento aceptó. '' y None = anterior a la SPEC 05b.
+    consent_scope = models.CharField(max_length=10, choices=AMBITOS, blank=True)
+    # vigente_desde del texto aceptado; None = no estaba publicado al registrarse.
+    consent_version = models.DateField(null=True, blank=True)
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)

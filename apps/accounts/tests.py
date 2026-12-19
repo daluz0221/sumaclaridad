@@ -107,6 +107,20 @@ class UserModelTests(TestCase):
         self.assertContains(response, 'Vigente')
         self.assertContains(response, 'Jefes a Punto')
 
+    def test_usuario_sin_registro_nuevo_queda_sin_ambito_ni_version(self):
+        """SPEC 05b · paso 1: los usuarios anteriores quedan con '' y None."""
+        user = User.objects.create_user(
+            email='antiguo@test.com',
+            password='Secreta123!',
+            name='Antiguo',
+            phone='3000002222',
+            position='Jefe',
+        )
+        user.refresh_from_db()
+        self.assertEqual(user.consent_scope, '')
+        self.assertIsNone(user.consent_version)
+
+
 class SoloEspanolUITests(TestCase):
     """SPEC 02 · D5: la interfaz del alumno no muestra el inglés."""
 

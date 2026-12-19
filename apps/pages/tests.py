@@ -3,13 +3,14 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.models import Course, Module
 from apps.enrollment.models import Enrollment
-from apps.pages.models import HomePage
+from apps.pages.models import HomePage, LegalDocument
 from apps.pages.services import con_marcadores, curso_de_la_home, estado_visitante
 from apps.reviews.models import Review
 
@@ -610,3 +611,26 @@ class EnlacesPreguntasFrecuentesTests(TestCase):
                 enlace = '<a href="/#faq">Preguntas frecuentes</a>'
                 self.assertContains(response, f'<p class="sheet__foot">{enlace}</p>')
                 self.assertContains(response, f'<li>{enlace}</li>')
+
+
+class TextosLegalesInicialesTests(TestCase):
+    """SPEC 05b · paso 1: los seis textos legales tras migrar."""
+
+    def test_tras_migrar_hay_seis_documentos_sin_publicar(self):
+        documentos = LegalDocument.objects.all()
+        self.assertEqual(documentos.count(), 6)
+        self.assertFalse(documentos.filter(publicado=True).exists())
+        self.assertFalse(documentos.exclude(vigente_desde=None).exists())
+        self.assertEqual(
+            {(d.documento, d.ambito) for d in documentos},
+            {
+                (documento, ambito)
+                for documento in ('privacidad', 'terminos', 'consentimiento')
+                for ambito in ('latam', 'espana')
+            },
+        )
+        self.assertFalse(any(d.secciones.exists() for d in documentos))
+
+    def test_no_se_repite_documento_y_ambito(self):
+        with self.assertRaises(IntegrityError):
+            LegalDocument.objects.create(documento='privacidad', ambito='latam')

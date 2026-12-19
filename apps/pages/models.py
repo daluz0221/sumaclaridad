@@ -1,5 +1,7 @@
 from django.db import models
 
+from . import legal
+
 
 class HomePage(models.Model):
     """
@@ -213,3 +215,62 @@ class FaqItem(models.Model):
 
     def __str__(self):
         return self.pregunta_es
+
+
+class LegalDocument(models.Model):
+    """
+    Texto legal de un documento en un ámbito (SPEC 05b).
+
+    Hay exactamente seis (3 documentos × 2 ámbitos), creados por la migración
+    0005. El admin solo los edita: no se añaden ni se borran.
+    """
+
+    DOCUMENTOS = legal.DOCUMENTOS
+    AMBITOS = legal.AMBITOS
+
+    documento = models.CharField('documento', max_length=20, choices=DOCUMENTOS)
+    ambito = models.CharField('ámbito', max_length=10, choices=AMBITOS)
+    publicado = models.BooleanField('publicado', default=False)
+    vigente_desde = models.DateField(
+        'vigente desde', null=True, blank=True,
+        help_text=(
+            'Cámbiala cuando el cambio sea relevante. Los usuarios nuevos guardan '
+            'esta fecha como la versión que aceptaron. Una errata no la cambia.'
+        ),
+    )
+    actualizado_en = models.DateTimeField('actualizado en', auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['documento', 'ambito'], name='legal_documento_ambito_unico',
+            ),
+        ]
+        ordering = ['documento', 'ambito']
+        verbose_name = 'texto legal'
+        verbose_name_plural = 'textos legales'
+
+    def __str__(self):
+        return f'{self.get_documento_display()} · {self.get_ambito_display()}'
+
+
+class LegalSection(models.Model):
+    """Sección de un texto legal. El número lo pone el sistema según su posición."""
+
+    documento = models.ForeignKey(
+        LegalDocument, on_delete=models.CASCADE, related_name='secciones',
+    )
+    orden = models.PositiveSmallIntegerField('orden', default=0)
+    titulo_es = models.CharField(
+        'título', max_length=120,
+        help_text='Sin número: "Responsable". El número se pone solo.',
+    )
+    cuerpo_es = models.TextField('cuerpo', help_text='Deja una línea en blanco entre párrafos.')
+
+    class Meta:
+        ordering = ['orden', 'pk']
+        verbose_name = 'sección'
+        verbose_name_plural = 'secciones'
+
+    def __str__(self):
+        return self.titulo_es
