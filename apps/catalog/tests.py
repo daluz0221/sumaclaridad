@@ -6,12 +6,14 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.i18n import get_content_language
 
 from apps.catalog.models import (
     CURSO_CON_MATRICULAS,
+    CURSO_SIN_MODULOS,
     SLUG_EN_USO,
     ULTIMO_MODULO_PUBLICADO,
     Course,
@@ -402,3 +404,211 @@ class ReglasCursoYModuloTests(TestCase):
         m1 = Module.objects.get(pk=self.m1.pk)
         m1.delete()
         self.assertFalse(Module.objects.filter(pk=self.m1.pk).exists())
+
+
+class AdminPublicacionYBorradoTests(TestCase):
+    """SPEC 09, paso 5: reglas de publicación y borrado en el admin del curso y del módulo."""
+
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_superuser(
+            email='admin-reglas@test.com',
+            password='Secreta123!',
+            name='Admin',
+            phone='3000000000',
+            position='Admin',
+        )
+        self.client.force_login(self.admin)
+        self.alumno = User.objects.create_user(
+            email='alumno-reglas@test.com',
+            password='Secreta123!',
+            name='Ana Perez',
+            phone='3001234567',
+            position='Jefe',
+        )
+
+    def _curso(self, slug='admin-reglas', publicado=True, modulos=1):
+        course = Course.objects.create(slug=slug, titulo_es=f'Curso {slug}', is_published=publicado)
+        for i in range(1, modulos + 1):
+            Module.objects.create(course=course, slug=f'm{i}', order=i, titulo_es=f'M{i}')
+        return course
+
+    def _matricular(self, course, vigente=True):
+        enrollment = Enrollment.objects.create(user=self.alumno, course=course)
+        enrollment.activate()
+        if not vigente:
+            Enrollment.objects.filter(pk=enrollment.pk).update(
+                expiration_date=timezone.now() - relativedelta(days=1),
+            )
+        return enrollment
+
+    def _post_curso(self, course, publicado, filas, slug='nuevo'):
+        """Envía la ficha del curso con su inline de módulos. Las filas con 'pk' van primero."""
+        if course is None:
+            url = reverse('admin:catalog_course_add')
+            datos_curso = {'slug': slug, 'titulo_es': 'Nuevo'}
+        else:
+            url = reverse('admin:catalog_course_change', args=[course.pk])
+            datos_curso = {'slug': course.slug, 'titulo_es': course.titulo_es}
+        data = {
+            **datos_curso,
+            'titulo_en': '',
+            'descripcion_es': '',
+            'descripcion_en': '',
+            'modules-TOTAL_FORMS': str(len(filas)),
+            'modules-INITIAL_FORMS': str(sum(1 for f in filas if f.get('pk'))),
+            'modules-MIN_NUM_FORMS': '0',
+            'modules-MAX_NUM_FORMS': '1000',
+        }
+        if publicado:
+            data['is_published'] = 'on'
+        for i, fila in enumerate(filas):
+            if fila.get('pk'):
+                data[f'modules-{i}-id'] = str(fila['pk'])
+            data[f'modules-{i}-course'] = str(course.pk) if course else ''
+            data[f'modules-{i}-order'] = str(i + 1)
+            data[f'modules-{i}-slug'] = fila['slug']
+            data[f'modules-{i}-titulo_es'] = fila['slug'].upper()
+            data[f'modules-{i}-titulo_en'] = ''
+            if fila.get('publicado'):
+                data[f'modules-{i}-is_published'] = 'on'
+            if fila.get('borrar'):
+                data[f'modules-{i}-DELETE'] = 'on'
+        return self.client.post(url, data)
+
+    # --- Publicación en la ficha del curso ---
+
+    def test_publicar_curso_sin_modulos_falla(self):
+        response = self._post_curso(None, publicado=True, filas=[])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, CURSO_SIN_MODULOS)
+        self.assertFalse(Course.objects.filter(slug='nuevo').exists())
+
+    def test_publicar_curso_con_su_primer_modulo_en_el_mismo_envio(self):
+        response = self._post_curso(None, publicado=True, filas=[{'slug': 'uno', 'publicado': True}])
+        self.assertEqual(response.status_code, 302)
+        course = Course.objects.get(slug='nuevo')
+        self.assertTrue(course.is_published)
+        self.assertEqual(course.modules.filter(is_published=True).count(), 1)
+
+    def test_despublicar_en_el_inline_el_ultimo_modulo_falla(self):
+        course = self._curso()
+        m1 = course.modules.get()
+        response = self._post_curso(course, publicado=True, filas=[{'pk': m1.pk, 'slug': 'm1', 'publicado': False}])
+        self.assertContains(response, ULTIMO_MODULO_PUBLICADO)
+        self.assertTrue(Module.objects.get(pk=m1.pk).is_published)
+
+    def test_borrar_en_el_inline_el_ultimo_modulo_falla(self):
+        course = self._curso()
+        m1 = course.modules.get()
+        response = self._post_curso(
+            course, publicado=True, filas=[{'pk': m1.pk, 'slug': 'm1', 'publicado': True, 'borrar': True}],
+        )
+        self.assertContains(response, ULTIMO_MODULO_PUBLICADO)
+        self.assertTrue(Module.objects.filter(pk=m1.pk).exists())
+
+    def test_cambiar_el_modulo_publicado_en_el_mismo_envio_funciona(self):
+        course = self._curso()
+        m1 = course.modules.get()
+        response = self._post_curso(course, publicado=True, filas=[
+            {'pk': m1.pk, 'slug': 'm1', 'publicado': True, 'borrar': True},
+            {'slug': 'm2', 'publicado': True},
+        ])
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(course.modules.values_list('slug', flat=True)), ['m2'])
+
+    def test_despublicar_curso_con_matricula_vigente_falla(self):
+        course = self._curso()
+        self._matricular(course)
+        m1 = course.modules.get()
+        response = self._post_curso(course, publicado=False, filas=[{'pk': m1.pk, 'slug': 'm1', 'publicado': True}])
+        self.assertContains(response, CURSO_CON_MATRICULAS.format(n=1))
+        self.assertTrue(Course.objects.get(pk=course.pk).is_published)
+
+    def test_despublicar_curso_con_matricula_caducada_funciona(self):
+        course = self._curso()
+        self._matricular(course, vigente=False)
+        m1 = course.modules.get()
+        response = self._post_curso(course, publicado=False, filas=[{'pk': m1.pk, 'slug': 'm1', 'publicado': True}])
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Course.objects.get(pk=course.pk).is_published)
+
+    # --- Borrado ---
+
+    def test_eliminar_curso_con_matricula_vigente_desde_la_ficha(self):
+        course = self._curso()
+        self._matricular(course)
+        url = reverse('admin:catalog_course_delete', args=[course.pk])
+        response = self.client.post(url, {'post': 'yes'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, CURSO_CON_MATRICULAS.format(n=1))
+        self.assertTrue(Course.objects.filter(pk=course.pk).exists())
+
+    def test_eliminar_curso_con_matricula_vigente_con_la_accion_masiva(self):
+        course = self._curso()
+        self._matricular(course)
+        response = self.client.post(reverse('admin:catalog_course_changelist'), {
+            'action': 'delete_selected',
+            '_selected_action': [str(course.pk)],
+            'post': 'yes',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, CURSO_CON_MATRICULAS.format(n=1))
+        self.assertTrue(Course.objects.filter(pk=course.pk).exists())
+
+    def test_eliminar_curso_con_matricula_caducada_funciona(self):
+        course = self._curso()
+        self._matricular(course, vigente=False)
+        url = reverse('admin:catalog_course_delete', args=[course.pk])
+        response = self.client.post(url, {'post': 'yes'})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Course.objects.filter(pk=course.pk).exists())
+
+    def test_eliminar_el_ultimo_modulo_publicado_desde_su_ficha(self):
+        course = self._curso()
+        m1 = course.modules.get()
+        url = reverse('admin:catalog_module_delete', args=[m1.pk])
+        response = self.client.post(url, {'post': 'yes'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, ULTIMO_MODULO_PUBLICADO)
+        self.assertTrue(Module.objects.filter(pk=m1.pk).exists())
+
+    def test_eliminar_todos_los_modulos_con_la_accion_masiva(self):
+        course = self._curso(modulos=2)
+        pks = [str(pk) for pk in course.modules.values_list('pk', flat=True)]
+        response = self.client.post(reverse('admin:catalog_module_changelist'), {
+            'action': 'delete_selected',
+            '_selected_action': pks,
+            'post': 'yes',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, ULTIMO_MODULO_PUBLICADO)
+        self.assertEqual(course.modules.count(), 2)
+
+    def test_eliminar_uno_de_dos_modulos_con_la_accion_masiva_funciona(self):
+        course = self._curso(modulos=2)
+        m1 = course.modules.first()
+        response = self.client.post(reverse('admin:catalog_module_changelist'), {
+            'action': 'delete_selected',
+            '_selected_action': [str(m1.pk)],
+            'post': 'yes',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(course.modules.count(), 1)
+
+    # --- Restauración ---
+
+    def test_restaurar_con_el_slug_en_uso_avisa_y_restaura_los_demas(self):
+        ocupado = self._curso(slug='ocupado')
+        libre = self._curso(slug='libre')
+        ocupado.delete()
+        libre.delete()
+        Course.objects.create(slug='ocupado', titulo_es='Otro', is_published=False)
+        response = self.client.post(
+            reverse('admin:catalog_course_changelist') + '?eliminado=si',
+            {'action': 'restaurar_seleccionados', '_selected_action': [str(ocupado.pk), str(libre.pk)]},
+            follow=True,
+        )
+        self.assertContains(response, SLUG_EN_USO.format(slug='ocupado'))
+        self.assertIsNotNone(Course.all_objects.get(pk=ocupado.pk).deleted_at)
+        self.assertIsNone(Course.all_objects.get(pk=libre.pk).deleted_at)

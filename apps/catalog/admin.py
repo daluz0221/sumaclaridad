@@ -1,9 +1,18 @@
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
 
 from core.soft_delete_admin import SoftDeleteAdminMixin
 
-from .models import VIDEO_YA_PUBLICADO, Course, Module, Resource
+from .models import (
+    CURSO_CON_MATRICULAS,
+    CURSO_SIN_MODULOS,
+    ULTIMO_MODULO_PUBLICADO,
+    VIDEO_YA_PUBLICADO,
+    Course,
+    Module,
+    Resource,
+)
 
 
 class ResourceInlineFormSet(BaseInlineFormSet):
@@ -67,8 +76,52 @@ class ResourceInline(admin.TabularInline):
     )
 
 
+class ModuleInlineFormSet(BaseInlineFormSet):
+    """SPEC 09: un curso publicado tiene al menos un módulo publicado, mirando todas las filas del envío.
+
+    Cuenta altas, bajas, cambios de is_published y filas marcadas para borrar.
+    self.instance es el curso con los valores enviados en el mismo formulario.
+    """
+
+    def _construct_form(self, i, **kwargs):
+        form = super()._construct_form(i, **kwargs)
+        form.instance._publicacion_en_formset = True
+        return form
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        course = self.instance
+        if not course.is_published:
+            return
+
+        pks_en_formulario = {f.instance.pk for f in self.forms if f.instance.pk}
+        publicados = 0
+        if course.pk:
+            publicados += (
+                Module.objects.filter(course=course, is_published=True)
+                .exclude(pk__in=pks_en_formulario)
+                .count()
+            )
+        for form in self.forms:
+            data = getattr(form, 'cleaned_data', None)
+            if not data or self._should_delete_form(form):
+                continue
+            if data.get('is_published'):
+                publicados += 1
+        if publicados:
+            return
+
+        estaba_publicado = bool(course.pk) and Course.all_objects.filter(
+            pk=course.pk, is_published=True,
+        ).exists()
+        raise ValidationError(ULTIMO_MODULO_PUBLICADO if estaba_publicado else CURSO_SIN_MODULOS)
+
+
 class ModuleInline(admin.TabularInline):
     model = Module
+    formset = ModuleInlineFormSet
     extra = 1
     fields = ('order', 'slug', 'titulo_es', 'titulo_en', 'is_published')
     prepopulated_fields = {'slug': ('titulo_es',)}
@@ -92,6 +145,14 @@ class CourseAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     )
     inlines = [ModuleInline]
 
+    def motivos_no_eliminable(self, objs):
+        motivos = []
+        for course in objs:
+            vigentes = course.matriculas_vigentes()
+            if vigentes:
+                motivos.append(f'{course}: {CURSO_CON_MATRICULAS.format(n=vigentes)}')
+        return motivos
+
 
 @admin.register(Module)
 class ModuleAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
@@ -101,6 +162,26 @@ class ModuleAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     prepopulated_fields = {'slug': ('titulo_es',)}
     autocomplete_fields = ('course',)
     inlines = [ResourceInline]
+
+    def motivos_no_eliminable(self, objs):
+        """El último módulo publicado de un curso publicado, contando todos los elegidos a la vez."""
+        elegidos = {}
+        for module in objs:
+            if module.is_published and module.deleted_at is None:
+                elegidos.setdefault(module.course_id, []).append(module)
+        motivos = []
+        for course_id, modules in elegidos.items():
+            course = modules[0].course
+            if not course.is_published:
+                continue
+            quedan = (
+                Module.objects.filter(course_id=course_id, is_published=True)
+                .exclude(pk__in=[m.pk for m in modules])
+                .exists()
+            )
+            if not quedan:
+                motivos.extend(f'{m}: {ULTIMO_MODULO_PUBLICADO}' for m in modules)
+        return motivos
 
 
 @admin.register(Resource)

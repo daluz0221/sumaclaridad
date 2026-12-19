@@ -107,14 +107,27 @@ class SoftDeleteAdminMixin:
 
         nested = [_nombre(obj) for obj in objs]
         model_count = {self.model._meta.verbose_name_plural: len(objs)}
-        return nested, model_count, set(), []
+        # Lo que no se puede eliminar va en `protected`: Django muestra la pantalla
+        # «no se puede eliminar» en la ficha y en la acción masiva, sin error 500.
+        protected = self.motivos_no_eliminable(list(objs))
+        return nested, model_count, set(), protected
+
+    def motivos_no_eliminable(self, objs):
+        """Motivos (texto) por los que alguno de `objs` no se puede eliminar. Vacío = se puede."""
+        return []
 
     @admin.action(description='Restaurar seleccionados', permissions=['delete'])
     def restaurar_seleccionados(self, request, queryset):
+        from apps.catalog.models import OperacionNoPermitida
+
         total = 0
         for obj in queryset:
             if obj.deleted_at:
-                obj.restore()
+                try:
+                    obj.restore()
+                except OperacionNoPermitida as error:
+                    self.message_user(request, f'{obj}: {error}', messages.ERROR)
+                    continue
                 total += 1
         self.message_user(request, f'{total} registro(s) restaurado(s).', messages.SUCCESS)
 

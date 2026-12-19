@@ -173,6 +173,9 @@ class Module(TranslatableMixin, SoftDeleteModel):
 
     def clean(self):
         super().clean()
+        # En el inline del curso, la regla la aplica ModuleInlineFormSet con todas las filas.
+        if getattr(self, '_publicacion_en_formset', False):
+            return
         if self.is_published or self.pk is None:
             return
         estaba_publicado = Module.all_objects.filter(pk=self.pk, is_published=True).exists()
@@ -181,8 +184,10 @@ class Module(TranslatableMixin, SoftDeleteModel):
 
     def delete(self, using=None, keep_parents=False, deleted_by=None):
         # La regla va aquí y no en la cascada: eliminar el curso arrastra todos sus módulos.
+        # En el inline del curso, ModuleInlineFormSet ya validó el estado final del envío.
         if (
             self.deleted_at is None
+            and not getattr(self, '_publicacion_en_formset', False)
             and self.is_published
             and self._es_ultimo_publicado_de_curso_publicado()
         ):
