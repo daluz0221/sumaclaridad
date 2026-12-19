@@ -383,6 +383,8 @@ class HomePortadaTests(HomeTestCase):
         )
 
     def test_sin_ningun_curso(self):
+        # SPEC 09: un curso con matrículas vigentes no se elimina. Se caducan antes.
+        Enrollment.objects.update(expiration_date=timezone.now() - timedelta(days=1))
         Course.objects.all().delete()
         for user in (None, self.sin_matricula, self.staff):
             response = self.get_home(user)

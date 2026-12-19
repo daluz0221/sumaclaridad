@@ -9,6 +9,21 @@ VIDEO_YA_PUBLICADO = (
     'Desactívalo primero si quieres publicar este.'
 )
 
+# SPEC 09: reglas de publicación, borrado y restauración del curso.
+CURSO_SIN_MODULOS = 'Un curso necesita al menos un módulo publicado para publicarse.'
+ULTIMO_MODULO_PUBLICADO = (
+    'Es el último módulo publicado de un curso publicado. Primero despublica el curso.'
+)
+CURSO_CON_MATRICULAS = (
+    'El curso tiene {n} matrícula(s) vigente(s). No se puede despublicar ni eliminar '
+    'hasta que caduquen o se desactiven.'
+)
+SLUG_EN_USO = 'Ya hay un curso activo con el slug «{slug}». Cámbialo antes de restaurar este.'
+
+
+class OperacionNoPermitida(Exception):
+    """Borrado o restauración que rompe una regla del curso. El mensaje se muestra en el admin."""
+
 
 class TranslatableMixin:
     """Elige campo *_es / *_en con fallback a español."""
@@ -48,6 +63,43 @@ class Course(TranslatableMixin, SoftDeleteModel):
                 name='unique_alive_course_slug',
             ),
         ]
+
+    def matriculas_vigentes(self):
+        """Número de matrículas vigentes del curso (Enrollment.objects.in_effect())."""
+        if self.pk is None:
+            return 0
+        from apps.enrollment.models import Enrollment
+        return Enrollment.objects.in_effect().filter(course_id=self.pk).count()
+
+    def clean(self):
+        super().clean()
+        if self.is_published or self.pk is None:
+            return
+        estaba_publicado = Course.all_objects.filter(pk=self.pk, is_published=True).exists()
+        if not estaba_publicado:
+            return
+        vigentes = self.matriculas_vigentes()
+        if vigentes:
+            raise ValidationError({'is_published': CURSO_CON_MATRICULAS.format(n=vigentes)})
+
+    def delete(self, using=None, keep_parents=False, deleted_by=None):
+        if self.deleted_at is None:
+            vigentes = self.matriculas_vigentes()
+            if vigentes:
+                raise OperacionNoPermitida(CURSO_CON_MATRICULAS.format(n=vigentes))
+        return super().delete(using=using, keep_parents=keep_parents, deleted_by=deleted_by)
+
+    def restore(self, using=None):
+        if self.deleted_at is not None:
+            en_uso = Course.objects.filter(slug=self.slug).exclude(pk=self.pk).exists()
+            if en_uso:
+                raise OperacionNoPermitida(SLUG_EN_USO.format(slug=self.slug))
+        return super().restore(using=using)
+
+    def _campos_al_eliminar(self):
+        # Un curso eliminado queda sin publicar, y al restaurarlo sigue así.
+        self.is_published = False
+        return ['is_published']
 
     def _despues_de_eliminar(self):
         from apps.pages.models import HomePage
@@ -109,6 +161,33 @@ class Module(TranslatableMixin, SoftDeleteModel):
 
     def localized_resumen(self, lang='es'):
         return self.pick('resumen', lang)
+
+    def _es_ultimo_publicado_de_curso_publicado(self):
+        """Sin contar este módulo, ¿el curso publicado se quedaría sin módulos publicados?"""
+        if not self.course_id or not self.course.is_published:
+            return False
+        otros = Module.objects.filter(course_id=self.course_id, is_published=True)
+        if self.pk is not None:
+            otros = otros.exclude(pk=self.pk)
+        return not otros.exists()
+
+    def clean(self):
+        super().clean()
+        if self.is_published or self.pk is None:
+            return
+        estaba_publicado = Module.all_objects.filter(pk=self.pk, is_published=True).exists()
+        if estaba_publicado and self._es_ultimo_publicado_de_curso_publicado():
+            raise ValidationError({'is_published': ULTIMO_MODULO_PUBLICADO})
+
+    def delete(self, using=None, keep_parents=False, deleted_by=None):
+        # La regla va aquí y no en la cascada: eliminar el curso arrastra todos sus módulos.
+        if (
+            self.deleted_at is None
+            and self.is_published
+            and self._es_ultimo_publicado_de_curso_publicado()
+        ):
+            raise OperacionNoPermitida(ULTIMO_MODULO_PUBLICADO)
+        return super().delete(using=using, keep_parents=keep_parents, deleted_by=deleted_by)
 
     def _despues_de_eliminar(self):
         # SPEC 09: al eliminar un módulo publicado, los alumnos vigentes que ya

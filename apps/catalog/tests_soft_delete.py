@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -25,6 +26,12 @@ def crear_usuario(email='ana@test.com', **extra):
     return User.objects.create_user(email=email, **datos)
 
 
+def caducar_matriculas(course):
+    Enrollment.objects.filter(course=course).update(
+        expiration_date=timezone.now() - timedelta(days=1),
+    )
+
+
 class SoftDeleteCursoTests(TestCase):
     def setUp(self):
         self.course = Course.objects.create(slug='curso', titulo_es='Curso')
@@ -37,6 +44,8 @@ class SoftDeleteCursoTests(TestCase):
         self.user = crear_usuario()
         self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         self.enrollment.activate()
+        # SPEC 09: un curso con matrículas vigentes no se elimina. Se caduca la matrícula.
+        caducar_matriculas(self.course)
 
     def test_borrar_curso_no_lo_quita_de_la_base_y_arrastra_hijos(self):
         self.course.delete()
@@ -228,6 +237,7 @@ class CertificadoFueraDeCascadaTests(TestCase):
         self.certificate = Certificate.objects.get(enrollment=self.enrollment)
 
     def test_eliminar_curso_no_marca_el_certificado(self, _store):
+        caducar_matriculas(self.course)
         self.course.delete()
 
         self.assertFalse(Module.objects.filter(pk=self.module.pk).exists())
@@ -244,6 +254,7 @@ class CertificadoFueraDeCascadaTests(TestCase):
         self.assertTrue(Certificate.objects.filter(pk=self.certificate.pk).exists())
 
     def test_restaurar_curso_no_cambia_el_certificado(self, _store):
+        caducar_matriculas(self.course)
         self.course.delete()
         Course.all_objects.get(pk=self.course.pk).restore()
 

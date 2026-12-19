@@ -1,12 +1,25 @@
 from io import StringIO
 
+from dateutil.relativedelta import relativedelta
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from apps.catalog.i18n import get_content_language
 
-from apps.catalog.models import Course, Module, Resource
+from apps.catalog.models import (
+    CURSO_CON_MATRICULAS,
+    SLUG_EN_USO,
+    ULTIMO_MODULO_PUBLICADO,
+    Course,
+    Module,
+    OperacionNoPermitida,
+    Resource,
+)
+from apps.enrollment.models import Enrollment
 from apps.pages.models import HomePage
 
 
@@ -291,3 +304,101 @@ class UnVideoPublicadoPorModuloTests(TestCase):
             {'titulo': 'Borrador', 'publicado': False},
         ])
         self.assertTrue(formset.is_valid(), formset.errors)
+
+
+class ReglasCursoYModuloTests(TestCase):
+    """SPEC 09, paso 4: reglas del modelo para publicar, eliminar y restaurar."""
+
+    def setUp(self):
+        self.course = Course.objects.create(slug='reglas', titulo_es='Reglas', is_published=True)
+        self.m1 = Module.objects.create(course=self.course, slug='m1', order=1, titulo_es='M1')
+        self.m2 = Module.objects.create(course=self.course, slug='m2', order=2, titulo_es='M2')
+        user = get_user_model().objects.create_user(
+            email='reglas@test.com',
+            password='Secreta123!',
+            name='Ana Perez',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.enrollment = Enrollment.objects.create(user=user, course=self.course)
+        self.enrollment.activate()
+
+    def _caducar(self):
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(
+            expiration_date=timezone.now() - relativedelta(days=1),
+        )
+
+    # Course.clean(): despublicar
+    def test_no_se_despublica_con_matricula_vigente(self):
+        self.course.is_published = False
+        with self.assertRaises(ValidationError) as ctx:
+            self.course.full_clean()
+        self.assertIn(CURSO_CON_MATRICULAS.format(n=1), ctx.exception.message_dict['is_published'])
+
+    def test_se_despublica_con_matricula_solo_caducada(self):
+        self._caducar()
+        self.course.is_published = False
+        self.course.full_clean()
+
+    # Course.delete()
+    def test_no_se_elimina_con_matricula_vigente(self):
+        with self.assertRaisesMessage(OperacionNoPermitida, CURSO_CON_MATRICULAS.format(n=1)):
+            self.course.delete()
+        self.assertTrue(Course.objects.filter(pk=self.course.pk).exists())
+        self.assertTrue(Module.objects.filter(course=self.course).exists())
+        self.assertTrue(Enrollment.objects.filter(pk=self.enrollment.pk).exists())
+
+    def test_eliminar_despublica_y_restaurar_lo_deja_sin_publicar(self):
+        self._caducar()
+        self.course.delete()
+        eliminado = Course.all_objects.get(pk=self.course.pk)
+        self.assertFalse(eliminado.is_published)
+        eliminado.restore()
+        restaurado = Course.objects.get(pk=self.course.pk)
+        self.assertFalse(restaurado.is_published)
+
+    # Course.restore()
+    def test_no_se_restaura_con_el_slug_en_uso(self):
+        self._caducar()
+        self.course.delete()
+        Course.objects.create(slug='reglas', titulo_es='Otro', is_published=False)
+        eliminado = Course.all_objects.get(pk=self.course.pk)
+        with self.assertRaisesMessage(OperacionNoPermitida, SLUG_EN_USO.format(slug='reglas')):
+            eliminado.restore()
+        self.assertIsNotNone(Course.all_objects.get(pk=self.course.pk).deleted_at)
+
+    # Module.clean()
+    def test_no_se_despublica_el_ultimo_modulo_publicado(self):
+        self.m2.is_published = False
+        self.m2.save()
+        self.m1.is_published = False
+        with self.assertRaises(ValidationError) as ctx:
+            self.m1.full_clean()
+        self.assertIn(ULTIMO_MODULO_PUBLICADO, ctx.exception.message_dict['is_published'])
+
+    def test_se_despublica_un_modulo_si_quedan_otros(self):
+        self.m1.is_published = False
+        self.m1.full_clean()
+
+    def test_se_despublica_el_ultimo_si_el_curso_no_esta_publicado(self):
+        self._caducar()
+        Course.objects.filter(pk=self.course.pk).update(is_published=False)
+        self.m2.is_published = False
+        self.m2.save()
+        m1 = Module.objects.get(pk=self.m1.pk)
+        m1.is_published = False
+        m1.full_clean()
+
+    # Module.delete()
+    def test_no_se_elimina_el_ultimo_modulo_publicado(self):
+        self.m2.delete()
+        with self.assertRaisesMessage(OperacionNoPermitida, ULTIMO_MODULO_PUBLICADO):
+            self.m1.delete()
+        self.assertTrue(Module.objects.filter(pk=self.m1.pk).exists())
+
+    def test_se_elimina_el_ultimo_si_el_curso_no_esta_publicado(self):
+        Course.objects.filter(pk=self.course.pk).update(is_published=False)
+        self.m2.delete()
+        m1 = Module.objects.get(pk=self.m1.pk)
+        m1.delete()
+        self.assertFalse(Module.objects.filter(pk=self.m1.pk).exists())
