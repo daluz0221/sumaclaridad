@@ -980,10 +980,11 @@ class PieLegalTests(TestCase):
         return html[html.index('<footer class="site-footer">'):]
 
     def assertEnlacesDelAmbito(self, pie, ambito):
+        # Etiquetas cortas de la maqueta (renderFooter: privacy, terms, consent).
         for documento, nombre in (
-            ('privacidad', 'Política de privacidad'),
-            ('terminos', 'Términos y condiciones'),
-            ('consentimiento', 'Consentimiento de datos'),
+            ('privacidad', 'Privacidad'),
+            ('terminos', 'Términos'),
+            ('consentimiento', 'Consentimiento'),
         ):
             self.assertIn(f'<li><a href="/legal/{documento}/{ambito}/">{nombre}</a></li>', pie)
 

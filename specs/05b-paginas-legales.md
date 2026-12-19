@@ -1,6 +1,6 @@
 # SPEC 05b — Páginas legales
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-18
 > **Objetivo:** Publicar en `/legal/<documento>/<ámbito>/` la pantalla 11 de la maqueta, con privacidad, términos y consentimiento para LATAM y España editables desde el admin, y enlazarla desde el pie, el registro y la cuenta.
@@ -214,25 +214,25 @@ Para no importar `apps.pages` desde `accounts`, las opciones de ámbito se defin
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] `static/css/styles.css` sigue siendo idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
-- [ ] En una base de datos recién migrada hay exactamente 6 textos legales, todos sin publicar, y el admin no permite añadir ni borrar ninguno.
-- [ ] Las 6 URL `/legal/{privacidad|terminos|consentimiento}/{latam|espana}/` responden 200 sin sesión.
-- [ ] Un documento o ámbito que no existe responde 404.
-- [ ] `/legal/` redirige a la privacidad del ámbito del visitante.
-- [ ] El admin no deja publicar un documento sin fecha de vigencia o sin secciones, y muestra el mensaje de la sección 3.5.
-- [ ] Un documento publicado muestra su índice y sus secciones numeradas por posición, con el cuerpo en párrafos y "Última actualización" con su fecha.
-- [ ] Un visitante no ve el cuerpo de un documento sin publicar: ve el aviso "Texto legal pendiente" y, si hay secciones, sus títulos con bloques `skeleton`.
-- [ ] El staff ve el cuerpo completo de un documento sin publicar, con el aviso "Borrador: no publicado".
-- [ ] Un cuerpo con etiquetas HTML se muestra como texto, sin interpretarlas.
-- [ ] Sin cookie, un navegador con `Accept-Language: es-ES` ve los enlaces de España, y uno con `es-MX` los de LATAM.
-- [ ] Cambiar el selector del pie guarda la cookie `ambito_legal` y vuelve a la misma página con los enlaces del nuevo ámbito, también con JS desactivado.
-- [ ] El pie de todas las pantallas tiene "Legal" con privacidad, términos, consentimiento, preguntas frecuentes y el selector de ámbito.
-- [ ] Al registrarse se guardan `consent_scope` y, si el consentimiento de ese ámbito está publicado, su `vigente_desde` en `consent_version`.
-- [ ] Con el consentimiento sin publicar, el registro funciona y guarda `consent_version` vacío.
-- [ ] El registro y la cuenta enlazan al texto de consentimiento y ya no muestran "Texto legal pendiente".
-- [ ] Las capturas de Django y de la maqueta a 390, 768 y 1280 px no tienen diferencias de estructura. Solo varían el texto de las secciones y el estilo de la pestaña actual.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] `static/css/styles.css` sigue siendo idéntico byte a byte a `maqueta_sumaclaridad/css/styles.css`.
+- [x] En una base de datos recién migrada hay exactamente 6 textos legales, todos sin publicar, y el admin no permite añadir ni borrar ninguno.
+- [x] Las 6 URL `/legal/{privacidad|terminos|consentimiento}/{latam|espana}/` responden 200 sin sesión.
+- [x] Un documento o ámbito que no existe responde 404.
+- [x] `/legal/` redirige a la privacidad del ámbito del visitante.
+- [x] El admin no deja publicar un documento sin fecha de vigencia o sin secciones, y muestra el mensaje de la sección 3.5.
+- [x] Un documento publicado muestra su índice y sus secciones numeradas por posición, con el cuerpo en párrafos y "Última actualización" con su fecha.
+- [x] Un visitante no ve el cuerpo de un documento sin publicar: ve el aviso "Texto legal pendiente" y, si hay secciones, sus títulos con bloques `skeleton`.
+- [x] El staff ve el cuerpo completo de un documento sin publicar, con el aviso "Borrador: no publicado".
+- [x] Un cuerpo con etiquetas HTML se muestra como texto, sin interpretarlas.
+- [x] Sin cookie, un navegador con `Accept-Language: es-ES` ve los enlaces de España, y uno con `es-MX` los de LATAM.
+- [x] Cambiar el selector del pie guarda la cookie `ambito_legal` y vuelve a la misma página con los enlaces del nuevo ámbito, también con JS desactivado.
+- [x] El pie de todas las pantallas tiene "Legal" con privacidad, términos, consentimiento, preguntas frecuentes y el selector de ámbito.
+- [x] Al registrarse se guardan `consent_scope` y, si el consentimiento de ese ámbito está publicado, su `vigente_desde` en `consent_version`.
+- [x] Con el consentimiento sin publicar, el registro funciona y guarda `consent_version` vacío.
+- [x] El registro y la cuenta enlazan al texto de consentimiento y ya no muestran "Texto legal pendiente".
+- [x] Las capturas de Django y de la maqueta a 390, 768 y 1280 px no tienen diferencias de estructura. Solo varían el texto de las secciones y el estilo de la pestaña actual.
 
 ---
 

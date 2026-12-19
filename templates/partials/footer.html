@@ -18,9 +18,9 @@
       <nav class="site-footer__group" aria-label="Legal">
         <h2 class="footer-title">Legal</h2>
         <ul class="footer-links">
-          <li><a href="{% url 'legal' 'privacidad' ambito_legal %}">Política de privacidad</a></li>
-          <li><a href="{% url 'legal' 'terminos' ambito_legal %}">Términos y condiciones</a></li>
-          <li><a href="{% url 'legal' 'consentimiento' ambito_legal %}">Consentimiento de datos</a></li>
+          <li><a href="{% url 'legal' 'privacidad' ambito_legal %}">Privacidad</a></li>
+          <li><a href="{% url 'legal' 'terminos' ambito_legal %}">Términos</a></li>
+          <li><a href="{% url 'legal' 'consentimiento' ambito_legal %}">Consentimiento</a></li>
           <li><a href="{% url 'root' %}#faq">Preguntas frecuentes</a></li>
         </ul>
         <form method="post" action="{% url 'legal_ambito' %}">
