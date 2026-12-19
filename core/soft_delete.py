@@ -3,8 +3,9 @@ Borrado lógico: el registro se marca y deja de verse; no se borra de la base.
 
 `objects` oculta los eliminados. `all_objects` los incluye (admin, restore, FKs).
 `delete()` marca `deleted_at` y arrastra en cascada los hijos que también usan
-este mixin. `restore()` recupera el registro y los hijos eliminados en la misma
-cascada (misma marca de tiempo).
+este mixin, salvo los modelos con `fuera_de_cascada = True`. `restore()`
+recupera el registro y los hijos eliminados en la misma cascada (misma marca
+de tiempo).
 """
 from django.conf import settings
 from django.db import models, transaction
@@ -150,6 +151,9 @@ class SoftDeleteModel(models.Model):
                 continue
             modelo = rel.related_model
             if not issubclass(modelo, SoftDeleteModel):
+                continue
+            if getattr(modelo, 'fuera_de_cascada', False):
+                # El hijo solo se elimina directamente (p. ej. Certificate, SPEC 09).
                 continue
             filtro = {rel.field.name: self}
             qs = modelo.all_objects.using(using).filter(**filtro)

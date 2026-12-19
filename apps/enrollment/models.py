@@ -160,6 +160,9 @@ class Enrollment(SoftDeleteModel):
         return approved == total
 
     def issue_certificate_if_ready(self):
+        # SPEC 09: un curso eliminado no emite certificados nuevos.
+        if self.course.deleted_at is not None:
+            return None
         if not self.is_in_effect() or not self.all_modules_approved():
             return None
         existente = Certificate.all_objects.filter(enrollment=self).first()
@@ -224,7 +227,10 @@ class ModuleCompletion(SoftDeleteModel):
 
 
 class Certificate(SoftDeleteModel):
-    
+    # SPEC 09: el certificado sigue vivo aunque se elimine su matrícula, su curso o su usuario.
+    # Solo se elimina si el admin lo elimina directamente.
+    fuera_de_cascada = True
+
     enrollment = models.OneToOneField(
         Enrollment,
         on_delete=models.CASCADE,

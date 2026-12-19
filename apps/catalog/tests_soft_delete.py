@@ -1,6 +1,9 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.catalog.models import Course, Module, Resource
 from apps.enrollment.models import Certificate, Enrollment, ModuleCompletion
@@ -206,3 +209,58 @@ class SoftDeleteCertificadoTests(TestCase):
         )
         enrollment.issue_certificate_if_ready()
         self.assertTrue(Certificate.objects.filter(enrollment=enrollment).exists())
+
+
+@patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+class CertificadoFueraDeCascadaTests(TestCase):
+    """SPEC 09, paso 2: los certificados no entran en la cascada del borrado lógico."""
+
+    def setUp(self):
+        self.user = crear_usuario(email='cascada@test.com')
+        self.course = Course.objects.create(slug='cascada', titulo_es='Cascada')
+        self.module = Module.objects.create(course=self.course, slug='unico', order=1, titulo_es='Único')
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        with patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf'):
+            self.enrollment.activate()
+            row = ModuleCompletion.objects.get(enrollment=self.enrollment)
+            row.estado = ModuleCompletion.Estado.APROBADO
+            row.save()
+        self.certificate = Certificate.objects.get(enrollment=self.enrollment)
+
+    def test_eliminar_curso_no_marca_el_certificado(self, _store):
+        self.course.delete()
+
+        self.assertFalse(Module.objects.filter(pk=self.module.pk).exists())
+        self.assertFalse(Enrollment.objects.filter(pk=self.enrollment.pk).exists())
+        self.assertFalse(ModuleCompletion.objects.filter(enrollment=self.enrollment).exists())
+        self.assertTrue(Certificate.objects.filter(pk=self.certificate.pk).exists())
+
+    def test_eliminar_matricula_no_marca_el_certificado(self, _store):
+        self.enrollment.delete()
+        self.assertTrue(Certificate.objects.filter(pk=self.certificate.pk).exists())
+
+    def test_eliminar_usuario_no_marca_el_certificado(self, _store):
+        self.user.delete()
+        self.assertTrue(Certificate.objects.filter(pk=self.certificate.pk).exists())
+
+    def test_restaurar_curso_no_cambia_el_certificado(self, _store):
+        self.course.delete()
+        Course.all_objects.get(pk=self.course.pk).restore()
+
+        cert = Certificate.all_objects.get(pk=self.certificate.pk)
+        self.assertIsNone(cert.deleted_at)
+        self.assertEqual(cert.codigo, self.certificate.codigo)
+        self.assertEqual(Certificate.all_objects.filter(enrollment=self.enrollment).count(), 1)
+
+    def test_curso_eliminado_no_emite_certificados(self, _store):
+        otro = crear_usuario(email='otro@test.com')
+        enrollment = Enrollment.objects.create(user=otro, course=self.course)
+        enrollment.activate()
+        ModuleCompletion.objects.filter(enrollment=enrollment).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+        Course.all_objects.filter(pk=self.course.pk).update(deleted_at=timezone.now())
+        enrollment = Enrollment.objects.get(pk=enrollment.pk)
+
+        self.assertIsNone(enrollment.issue_certificate_if_ready())
+        self.assertFalse(Certificate.all_objects.filter(enrollment=enrollment).exists())
