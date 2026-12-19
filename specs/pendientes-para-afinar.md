@@ -35,7 +35,10 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 
 - **Origen:** SPEC 06 (maqueta base y cuenta).
 - **Fecha:** 2026-12-14
-- **Situación actual:** el único correo existente (`templates/accounts/password_reset_email.html` + `password_reset_subject.txt`) es texto plano sin diseño. El backend de correo es de consola.
+- **Situación actual:** hay dos correos, los dos en texto plano sin diseño:
+  - recuperación de contraseña (`templates/accounts/password_reset_email.html` + `password_reset_subject.txt`);
+  - aviso de caducidad a −15 días, desde la SPEC 04 (`templates/notifications/aviso_caducidad_email.txt` + `aviso_caducidad_subject.txt`).
+- El backend de correo es de consola.
 - **Correos previstos por el plan:** recuperación de contraseña, bienvenida, copia del formulario de contacto, aviso de reseña recibida y aviso de caducidad a −15 días.
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Diseña el cliente una maqueta de correo, o se deriva de `maqueta_sumaclaridad/` (colores, marca, tipografía con fuentes de respaldo)?
@@ -281,3 +284,16 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Situación actual:** en `maqueta_sumaclaridad/11-legal.html` las pestañas de documento y de ámbito son botones, y la actual se marca con `aria-pressed="true"`. En Django son enlaces, porque cada combinación tiene su URL, y la actual lleva `aria-current="page"` (`aria-pressed` no es válido en un enlace). `styles.css` solo marca `.tab[aria-pressed="true"]` y no se edita, así que `templates/pages/legal.html` pone a la pestaña actual un `style` en línea con los mismos colores (`background: var(--tinta); color: var(--blanco)`).
 - **Lo que se quiere:** que la maqueta añada la regla `.tab[aria-current="page"]` con el mismo aspecto que `.tab[aria-pressed="true"]`. Al copiar el `styles.css` nuevo, se quita el `style` en línea de la plantilla.
 - **Spec:** sin asignar.
+
+## 17. Programar `avisar_caducidad` una vez al día
+
+- **Origen:** SPEC 04 (aviso de caducidad a −15 días).
+- **Fecha:** 2026-12-19
+- **Situación actual:** el comando `avisar_caducidad` existe y es idempotente, pero nadie lo ejecuta. Si no se programa, los alumnos pierden el acceso sin aviso.
+- **Lo que se quiere:** ejecutarlo de forma automática una vez al día en producción, y detectar cuándo termina con código de salida 1 (algún envío falló).
+- **Además:** fijar `SITE_URL` con el dominio real. Sin él, los enlaces del correo apuntan a `localhost`.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Dónde corre: cron del servidor, un servicio cron en Docker o el planificador del proveedor de hosting?
+  - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
+  - ¿Quién se entera si falla, y cómo?
+- **Spec:** SPEC 08 (producción).

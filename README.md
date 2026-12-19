@@ -96,6 +96,23 @@ Política de privacidad, términos y condiciones y consentimiento de datos, para
 
 Las reglas están en `apps/pages/services.py` y las vistas en `apps/pages/views.py`.
 
+## Aviso de caducidad
+La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` envía un correo de texto plano a cada alumno cuya matrícula vigente caduca en 15 días o menos.
+- **Ejecución:** una vez al día, de forma automática (cron). No se lanza desde el admin. La programación diaria llega con la SPEC 08. Hasta entonces se lanza a mano:
+
+  docker compose exec web python manage.py avisar_caducidad
+
+- **Simulación:** `--dry-run` lista a quién se avisaría, sin enviar correos ni marcar nada.
+- **A quién avisa:** matrículas vigentes (acceso activo y sin caducar) que caducan en 15 días o menos. Si un día no se ejecuta, el aviso sale al siguiente.
+- **A quién no:** usuarios inactivos, staff, matrículas con certificado emitido y cursos sin publicar.
+- **Una sola vez por fecha de caducidad:** al enviar, la matrícula guarda la fecha avisada (`aviso_caducidad_para`). Repetir el comando no reenvía nada. Si la matrícula se renueva, su fecha de caducidad cambia y se vuelve a avisar cuando entra en la ventana.
+- **Fallos:** si falla un envío, el comando sigue con los demás, no marca esa matrícula (se reintenta al día siguiente) y termina con código de salida 1.
+- **Enlace del correo:** `{SITE_URL}/curso/<slug>/`. `SITE_URL` se configura en `.env` (por defecto `http://localhost:8000`). En producción hay que fijarla con el dominio real, o los enlaces apuntarán a `localhost`.
+- **Correo:** hoy sale por la consola de `web` (`EMAIL_BACKEND` de consola), hasta integrar un proveedor real. Las plantillas están en `templates/notifications/`.
+- **Admin → Matrículas:** columna y filtro "Aviso de caducidad" ("Avisada" / "Sin avisar"), de solo lectura.
+
+La selección está en `Enrollment.objects.por_avisar_caducidad()` (`apps/enrollment/models.py`) y el envío en `apps/notifications/services.py`.
+
 ## Tests
 docker compose exec web python manage.py test
 
