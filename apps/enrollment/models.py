@@ -1,10 +1,11 @@
+import logging
 import uuid
 
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
 from datetime import timedelta
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
@@ -18,6 +19,8 @@ from core.soft_delete import (
 )
 
 DIAS_AVISO_CADUCIDAD = 15
+
+logger = logging.getLogger(__name__)
 
 
 class EnrollmentQuerySet(SoftDeleteQuerySet):
@@ -243,3 +246,39 @@ class Certificate(SoftDeleteModel):
 
     def __str__(self):
         return self.codigo
+
+
+def emitir_certificados_del_curso(course_id):
+    """
+    SPEC 09: emite el certificado a cada matrícula vigente del curso que ya tiene
+    aprobados todos los módulos publicados y aún no tiene certificado vivo.
+
+    Se llama al despublicar o eliminar un módulo publicado, después del commit.
+    Si el curso está eliminado no hace nada. Si una emisión falla (p. ej. S3),
+    se registra en el log y se sigue con las demás.
+    """
+    from apps.catalog.models import Course
+
+    if not Course.objects.filter(pk=course_id).exists():
+        return []
+
+    emitidos = []
+    matriculas = (
+        Enrollment.objects.in_effect()
+        .filter(course_id=course_id)
+        .exclude(certificado_vivo())
+        .select_related('course', 'user')
+    )
+    for enrollment in matriculas:
+        try:
+            with transaction.atomic():
+                certificado = enrollment.issue_certificate_if_ready()
+        except Exception:
+            logger.exception(
+                'No se pudo emitir el certificado de la matrícula %s (curso %s).',
+                enrollment.pk, course_id,
+            )
+            continue
+        if certificado is not None:
+            emitidos.append(certificado)
+    return emitidos

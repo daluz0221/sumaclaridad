@@ -373,6 +373,102 @@ class CertificadoModulosPublicadosTests(TestCase):
         self.assertTrue(response.context['certificate_ready'])
 
 
+class EmisionAlQuitarModuloTests(TestCase):
+    """SPEC 09, paso 3: al despublicar o eliminar un módulo se emiten los certificados que correspondan."""
+
+    def setUp(self):
+        self.course = Course.objects.create(slug='curso-emision', titulo_es='Curso Emisión', is_published=True)
+        self.m1 = Module.objects.create(course=self.course, slug='m1', order=1, titulo_es='M1')
+        self.m2 = Module.objects.create(course=self.course, slug='m2', order=2, titulo_es='M2')
+        self.pendiente = Module.objects.create(course=self.course, slug='m3', order=3, titulo_es='M3')
+        self.alumnos = [self._alumno(i) for i in (1, 2)]
+
+    def _alumno(self, n):
+        user = User.objects.create_user(
+            email=f'emision{n}@test.com',
+            password='Secreta123!',
+            name=f'Alumno {n}',
+            phone='3001234567',
+            position='Jefe',
+        )
+        enrollment = Enrollment.objects.create(user=user, course=self.course)
+        enrollment.activate()
+        ModuleCompletion.objects.filter(
+            enrollment=enrollment, module__in=[self.m1, self.m2],
+        ).update(estado=ModuleCompletion.Estado.APROBADO)
+        return enrollment
+
+    def _certificados(self):
+        return Certificate.objects.filter(enrollment__course=self.course).count()
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+    def test_despublicar_el_pendiente_emite_el_certificado(self, _store):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.pendiente.is_published = False
+            self.pendiente.save()
+        self.assertEqual(self._certificados(), 2)
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+    def test_eliminar_el_pendiente_emite_el_certificado(self, _store):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.pendiente.delete()
+        self.assertEqual(self._certificados(), 2)
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+    def test_eliminar_el_curso_no_emite_certificados(self, _store):
+        Enrollment.objects.filter(course=self.course).update(
+            expiration_date=timezone.now() - relativedelta(days=1),
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.course.delete()
+        self.assertEqual(Certificate.all_objects.filter(enrollment__course=self.course).count(), 0)
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+    def test_no_emite_a_matriculas_caducadas_ni_desactivadas(self, _store):
+        caducada, desactivada = self.alumnos
+        Enrollment.objects.filter(pk=caducada.pk).update(
+            expiration_date=timezone.now() - relativedelta(days=1),
+        )
+        Enrollment.objects.filter(pk=desactivada.pk).update(active_access=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.pendiente.delete()
+        self.assertEqual(self._certificados(), 0)
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+    def test_no_duplica_un_certificado_ya_emitido(self, _store):
+        primero = self.alumnos[0]
+        ModuleCompletion.objects.filter(enrollment=primero, module=self.pendiente).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+        existente = primero.issue_certificate_if_ready()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.pendiente.delete()
+        self.assertEqual(Certificate.all_objects.filter(enrollment=primero).count(), 1)
+        self.assertEqual(Certificate.objects.get(enrollment=primero).pk, existente.pk)
+        self.assertEqual(self._certificados(), 2)
+
+    def test_un_fallo_no_frena_a_las_demas_ni_al_modulo(self):
+        with patch(
+            'apps.documents.services.store_certificate_pdf',
+            side_effect=[RuntimeError('S3 caído'), 'certificates/test.pdf'],
+        ), self.assertLogs('apps.enrollment.models', level='ERROR'):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.pendiente.is_published = False
+                self.pendiente.save()
+        self.assertFalse(Module.objects.get(pk=self.pendiente.pk).is_published)
+        self.assertEqual(self._certificados(), 1)
+
+    @patch('apps.documents.services.store_certificate_pdf', return_value='certificates/test.pdf')
+    def test_publicar_un_modulo_nuevo_no_cambia_el_certificado(self, _store):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.pendiente.delete()
+        antes = list(Certificate.objects.filter(enrollment__course=self.course).values_list('pk', 'codigo'))
+        with self.captureOnCommitCallbacks(execute=True):
+            Module.objects.create(course=self.course, slug='m4', order=4, titulo_es='M4')
+        despues = list(Certificate.objects.filter(enrollment__course=self.course).values_list('pk', 'codigo'))
+        self.assertEqual(antes, despues)
+
+
 class EnrollmentInEffectQuerySetTests(TestCase):
     """SPEC 02 · D1: una sola regla de vigencia."""
 

@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 
 from core.soft_delete import SoftDeleteModel
 
@@ -109,6 +109,15 @@ class Module(TranslatableMixin, SoftDeleteModel):
 
     def localized_resumen(self, lang='es'):
         return self.pick('resumen', lang)
+
+    def _despues_de_eliminar(self):
+        # SPEC 09: al eliminar un módulo publicado, los alumnos vigentes que ya
+        # tienen aprobados los demás publicados reciben su certificado.
+        if not self.is_published:
+            return
+        from apps.enrollment.models import emitir_certificados_del_curso
+        course_id = self.course_id
+        transaction.on_commit(lambda: emitir_certificados_del_curso(course_id))
 
 
 class Resource(TranslatableMixin, SoftDeleteModel):
