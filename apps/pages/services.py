@@ -62,3 +62,15 @@ def ambito_del_visitante(request) -> str:
     cabecera = request.META.get('HTTP_ACCEPT_LANGUAGE', '')
     primera = cabecera.split(',')[0].split(';')[0].strip().lower()
     return 'espana' if primera == 'es-es' else 'latam'
+
+
+def secciones_numeradas(documento) -> list:
+    """
+    Secciones del documento con su número por posición (1, 2…) y su ancla
+    `seccion-{n}`. El admin no escribe números: se ponen aquí.
+    """
+    secciones = list(documento.secciones.all())
+    for numero, seccion in enumerate(secciones, start=1):
+        seccion.numero = numero
+        seccion.ancla = f'seccion-{numero}'
+    return secciones

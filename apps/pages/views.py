@@ -1,17 +1,24 @@
 from urllib.parse import urlencode
 
-from django.shortcuts import redirect
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from apps.reviews.models import Review
 from apps.reviews.services import nombre_publico
 
-from .legal import AMBITOS, COOKIE_AMBITO, COOKIE_AMBITO_MAX_AGE
-from .models import HomePage
-from .services import con_marcadores, curso_de_la_home, estado_visitante
+from .legal import AMBITOS, COOKIE_AMBITO, COOKIE_AMBITO_MAX_AGE, DOCUMENTOS
+from .models import HomePage, LegalDocument
+from .services import (
+    ambito_del_visitante,
+    con_marcadores,
+    curso_de_la_home,
+    estado_visitante,
+    secciones_numeradas,
+)
 
 
 # Los puntos del carrusel caben en el móvil.
@@ -150,3 +157,51 @@ class CambiarAmbitoView(View):
                 httponly=True,
             )
         return response
+
+
+# Etiquetas cortas de las pestañas de documento (maqueta_sumaclaridad/11-legal.html).
+PESTANAS_DOCUMENTO = {
+    'privacidad': 'Privacidad',
+    'terminos': 'Términos',
+    'consentimiento': 'Consentimiento',
+}
+
+
+class LegalView(TemplateView):
+    """
+    Pantalla 11 · Legal (SPEC 05b): /legal/<documento>/<ambito>/.
+
+    La URL manda: muestra ese documento y ese ámbito, sea cual sea la cookie.
+    Sin publicar, el visitante ve el aviso y los títulos; el staff, el borrador completo.
+    """
+
+    template_name = 'pages/legal.html'
+
+    def get_context_data(self, documento, ambito, **kwargs):
+        if documento not in dict(DOCUMENTOS) or ambito not in dict(AMBITOS):
+            raise Http404
+        legal = get_object_or_404(LegalDocument, documento=documento, ambito=ambito)
+        staff = self.request.user.is_staff
+        context = super().get_context_data(**kwargs)
+        context.update(
+            legal=legal,
+            secciones=secciones_numeradas(legal),
+            mostrar_texto=legal.publicado or staff,
+            borrador=not legal.publicado and staff,
+            pestanas_documento=[
+                (clave, PESTANAS_DOCUMENTO[clave], reverse('legal', args=[clave, ambito]), clave == documento)
+                for clave, _ in DOCUMENTOS
+            ],
+            pestanas_ambito=[
+                (clave, nombre, reverse('legal', args=[documento, clave]), clave == ambito)
+                for clave, nombre in AMBITOS
+            ],
+        )
+        return context
+
+
+class LegalIndexView(RedirectView):
+    """/legal/: la política de privacidad del ámbito del visitante."""
+
+    def get_redirect_url(self, *args, **kwargs):
+        return reverse('legal', args=['privacidad', ambito_del_visitante(self.request)])

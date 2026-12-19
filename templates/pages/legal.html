@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% comment %}
+  Pantalla 11 · Legal (maqueta_sumaclaridad/11-legal.html), SPEC 05b.
+  Las pestañas son enlaces: la actual lleva aria-current="page" y, como styles.css solo marca
+  .tab[aria-pressed="true"], un style en línea con los mismos colores (pendiente de regla en la maqueta).
+  Estados: publicado · sin publicar (visitante: aviso y títulos con skeleton) · sin publicar y staff (borrador).
+{% endcomment %}
+{% block full_title %}{{ legal.get_documento_display }} · {{ legal.get_ambito_display }} · Suma Claridad{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}
+<section class="page-hero on-dark">
+  <div class="container">
+    <p class="eyebrow">Legal</p>
+    <h1 class="display display--m">{{ legal.get_documento_display }}</h1>
+    <p class="lead">Ámbito: <strong>{{ legal.get_ambito_display }}</strong></p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<div class="band band--tight band--papel" style="padding-bottom:88px">
+  <div class="container">
+
+    <div class="legal-controls">
+      <div>
+        <span class="legal-controls__label" id="doc-label">Documento</span>
+        <div class="tabs" role="group" aria-labelledby="doc-label">
+          {% for clave, etiqueta, url, actual in pestanas_documento %}
+            <a class="tab" href="{{ url }}"{% if actual %} aria-current="page" style="background: var(--tinta); color: var(--blanco)"{% endif %}>{{ etiqueta }}</a>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <span class="legal-controls__label" id="scope-label">Ámbito geográfico</span>
+        <div class="tabs" role="group" aria-labelledby="scope-label">
+          {% for clave, etiqueta, url, actual in pestanas_ambito %}
+            <a class="tab" href="{{ url }}"{% if actual %} aria-current="page" style="background: var(--tinta); color: var(--blanco)"{% endif %}>{{ etiqueta }}</a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div{% if secciones %} class="legal-layout"{% endif %}>
+      {% if secciones %}
+        <nav class="toc" aria-labelledby="toc-title">
+          <p class="toc__title" id="toc-title">En esta página</p>
+          <ol>
+            {% for seccion in secciones %}
+              <li><a href="#{{ seccion.ancla }}">{{ seccion.numero }}. {{ seccion.titulo_es }}</a></li>
+            {% endfor %}
+          </ol>
+        </nav>
+      {% endif %}
+
+      <article class="container--text" style="margin:0">
+        {% if borrador %}
+          <div class="pending-banner" role="note">
+            <p class="pending-banner__title">Borrador: no publicado</p>
+            <p>Solo el equipo ve este texto. Los visitantes ven el aviso de texto pendiente.</p>
+          </div>
+        {% elif not legal.publicado %}
+          <div class="pending-banner" role="note">
+            <p class="pending-banner__title">Texto legal pendiente</p>
+            <p>Esta página muestra la estructura del documento. La redacción jurídica para el ámbito <strong>{{ legal.get_ambito_display }}</strong> está pendiente.</p>
+          </div>
+        {% endif %}
+
+        {% for seccion in secciones %}
+          <section class="legal-section" id="{{ seccion.ancla }}" aria-labelledby="{{ seccion.ancla }}-titulo">
+            <h2 id="{{ seccion.ancla }}-titulo">{{ seccion.numero }}. {{ seccion.titulo_es }}</h2>
+            {% if mostrar_texto %}
+              {{ seccion.cuerpo_es|linebreaks }}
+            {% else %}
+              <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+            {% endif %}
+          </section>
+        {% endfor %}
+
+        {% if secciones %}
+          <p class="meta" style="margin-top:24px">Última actualización: {% if mostrar_texto and legal.vigente_desde %}{{ legal.vigente_desde|date:"j \d\e F \d\e Y" }}{% else %}pendiente{% endif %}.</p>
+        {% endif %}
+      </article>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="papel" %}{% endblock %}

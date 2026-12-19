@@ -809,3 +809,162 @@ class CambiarAmbitoTests(TestCase):
         self.assertEqual(response.context['ambito_legal'], 'espana')
         self.client.cookies['ambito_legal'] = 'latam'
         self.assertEqual(self.client.get('/').context['ambito_legal'], 'latam')
+
+
+class LegalPageTests(TestCase):
+    """SPEC 05b · paso 4: pantalla 11, /legal/<documento>/<ambito>/."""
+
+    PENDIENTE = 'Texto legal pendiente'
+    BORRADOR = 'Borrador: no publicado'
+
+    def setUp(self):
+        self.documento = LegalDocument.objects.get(documento='privacidad', ambito='latam')
+        self.url = reverse('legal', args=['privacidad', 'latam'])
+
+    def con_secciones(self, publicado=False):
+        # El orden manda sobre la creación: "Datos" va primero aunque se cree después.
+        LegalSection.objects.create(
+            documento=self.documento, orden=20, titulo_es='Responsable',
+            cuerpo_es='Primer párrafo.\n\nSegundo párrafo.',
+        )
+        LegalSection.objects.create(
+            documento=self.documento, orden=10, titulo_es='Datos que se piden',
+            cuerpo_es='Nombre y email.',
+        )
+        if publicado:
+            LegalDocument.objects.filter(pk=self.documento.pk).update(
+                publicado=True, vigente_desde=date(2026, 12, 18),
+            )
+
+    def test_los_seis_documentos_responden_200(self):
+        usuarios = {
+            'sin sesión': None,
+            'con sesión': crear_usuario('alumno-legal@test.com'),
+            'staff': crear_usuario('staff-legal@test.com', is_staff=True),
+        }
+        for caso, usuario in usuarios.items():
+            if usuario:
+                self.client.force_login(usuario)
+            for legal in LegalDocument.objects.all():
+                url = f'/legal/{legal.documento}/{legal.ambito}/'
+                with self.subTest(caso=caso, url=url):
+                    response = self.client.get(url)
+                    self.assertEqual(response.status_code, 200)
+                    titulo = f'{legal.get_documento_display()} · {legal.get_ambito_display()} · Suma Claridad'
+                    self.assertContains(response, f'<title>{titulo}</title>')
+                    self.assertContains(
+                        response, f'<h1 class="display display--m">{legal.get_documento_display()}</h1>',
+                    )
+                    self.assertContains(
+                        response, f'Ámbito: <strong>{legal.get_ambito_display()}</strong>', html=True,
+                    )
+
+    def test_documento_o_ambito_inexistente_responde_404(self):
+        for url in ('/legal/terminos/usa/', '/legal/cookies/latam/', '/legal/privacidad/'):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_legal_redirige_segun_cookie_y_accept_language(self):
+        self.assertEqual(reverse('legal_index'), '/legal/')
+        casos = [
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-ES'}, None, '/legal/privacidad/espana/'),
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-MX'}, None, '/legal/privacidad/latam/'),
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-MX'}, 'espana', '/legal/privacidad/espana/'),
+            ({'HTTP_ACCEPT_LANGUAGE': 'es-ES'}, 'latam', '/legal/privacidad/latam/'),
+        ]
+        for cabeceras, cookie, destino in casos:
+            with self.subTest(cabeceras=cabeceras, cookie=cookie):
+                self.client.cookies.clear()
+                if cookie:
+                    self.client.cookies['ambito_legal'] = cookie
+                response = self.client.get('/legal/', **cabeceras)
+                self.assertRedirects(response, destino, fetch_redirect_response=False)
+
+    def test_la_url_manda_sobre_la_cookie(self):
+        self.client.cookies['ambito_legal'] = 'espana'
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Ámbito: <strong>LATAM</strong>', html=True)
+
+    def test_publicado_numera_por_posicion_y_separa_parrafos(self):
+        self.con_secciones(publicado=True)
+        response = self.client.get(self.url)
+        self.assertContains(response, '<li><a href="#seccion-1">1. Datos que se piden</a></li>', html=True)
+        self.assertContains(response, '<li><a href="#seccion-2">2. Responsable</a></li>', html=True)
+        self.assertContains(response, '<section class="legal-section" id="seccion-1" aria-labelledby="seccion-1-titulo">')
+        self.assertContains(response, '<h2 id="seccion-2-titulo">2. Responsable</h2>', html=True)
+        self.assertContains(response, '<p>Primer párrafo.</p>', html=True)
+        self.assertContains(response, '<p>Segundo párrafo.</p>', html=True)
+        self.assertContains(response, 'Última actualización: 18 de diciembre de 2026.')
+        self.assertNotContains(response, self.PENDIENTE)
+        self.assertNotContains(response, self.BORRADOR)
+        self.assertNotContains(response, 'class="skeleton"')
+
+    def test_sin_publicar_el_visitante_ve_titulos_y_aviso_sin_cuerpo(self):
+        self.con_secciones()
+        LegalDocument.objects.filter(pk=self.documento.pk).update(vigente_desde=date(2026, 12, 18))
+        response = self.client.get(self.url)
+        self.assertContains(response, self.PENDIENTE)
+        self.assertContains(response, 'para el ámbito <strong>LATAM</strong> está pendiente', html=False)
+        self.assertContains(response, '<li><a href="#seccion-1">1. Datos que se piden</a></li>', html=True)
+        self.assertContains(response, '<h2 id="seccion-2-titulo">2. Responsable</h2>', html=True)
+        self.assertContains(response, '<div class="skeleton" aria-hidden="true">', count=2)
+        self.assertContains(response, 'Última actualización: pendiente.')
+        self.assertNotContains(response, 'Primer párrafo')
+        self.assertNotContains(response, 'Nombre y email')
+        self.assertNotContains(response, self.BORRADOR)
+
+    def test_sin_publicar_y_sin_secciones_solo_el_aviso(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, self.PENDIENTE)
+        self.assertNotContains(response, 'class="toc"')
+        self.assertNotContains(response, 'class="legal-layout"')
+        self.assertNotContains(response, 'legal-section')
+        self.assertNotContains(response, 'Última actualización')
+
+    def test_el_staff_ve_el_borrador_completo(self):
+        self.con_secciones()
+        self.client.force_login(crear_usuario('staff-borrador@test.com', is_staff=True))
+        response = self.client.get(self.url)
+        self.assertContains(response, self.BORRADOR)
+        self.assertContains(response, 'Solo el equipo ve este texto.')
+        self.assertNotContains(response, self.PENDIENTE)
+        self.assertContains(response, '<p>Primer párrafo.</p>', html=True)
+        self.assertNotContains(response, 'class="skeleton"')
+
+    def test_un_alumno_no_ve_el_borrador(self):
+        self.con_secciones()
+        self.client.force_login(crear_usuario('alumno-borrador@test.com'))
+        response = self.client.get(self.url)
+        self.assertContains(response, self.PENDIENTE)
+        self.assertNotContains(response, 'Primer párrafo')
+
+    def test_el_html_del_cuerpo_se_escapa(self):
+        LegalSection.objects.create(
+            documento=self.documento, orden=1, titulo_es='<b>Título</b>',
+            cuerpo_es='<script>alert(1)</script> y <a href="x">enlace</a>',
+        )
+        LegalDocument.objects.filter(pk=self.documento.pk).update(
+            publicado=True, vigente_desde=date(2026, 12, 18),
+        )
+        response = self.client.get(self.url)
+        self.assertContains(response, '&lt;script&gt;alert(1)&lt;/script&gt;')
+        self.assertContains(response, '&lt;a href=&quot;x&quot;&gt;enlace&lt;/a&gt;')
+        self.assertContains(response, '1. &lt;b&gt;Título&lt;/b&gt;')
+        self.assertNotContains(response, '<script>alert(1)')
+        self.assertNotContains(response, '<b>Título</b>')
+
+    def test_las_pestanas_enlazan_bien_y_solo_la_actual_lleva_aria_current(self):
+        response = self.client.get(reverse('legal', args=['terminos', 'espana']))
+        html = response.content.decode()
+        pestanas = re.findall(r'<a class="tab" href="([^"]+)"( aria-current="page")?[^>]*>([^<]+)</a>', html)
+        self.assertEqual(
+            pestanas,
+            [
+                ('/legal/privacidad/espana/', '', 'Privacidad'),
+                ('/legal/terminos/espana/', ' aria-current="page"', 'Términos'),
+                ('/legal/consentimiento/espana/', '', 'Consentimiento'),
+                ('/legal/terminos/latam/', '', 'LATAM'),
+                ('/legal/terminos/espana/', ' aria-current="page"', 'España'),
+            ],
+        )
+        self.assertNotIn('aria-pressed', html.split('legal-controls')[1].split('legal-layout')[0])
