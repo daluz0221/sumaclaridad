@@ -189,6 +189,9 @@ EMAIL_BACKEND = os.getenv(
 )
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@jefesapunto.com')
 
+# URL pública del sitio, para los enlaces absolutos de los correos enviados sin request.
+SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000').rstrip('/')
+
 # Bunny Stream
 # BUNNY_API_KEY es la API Key de gestión de la librería. El embed no la usa.
 BUNNY_LIBRARY_ID = os.getenv('BUNNY_LIBRARY_ID', '')

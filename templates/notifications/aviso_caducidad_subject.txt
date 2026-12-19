@@ -1,0 +1,1 @@
+{% autoescape off %}Tu acceso a {{ curso }} caduca el {{ fecha }}{% endautoescape %}
