@@ -1,6 +1,6 @@
 # SPEC 04 — Aviso de caducidad a −15 días
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-12-18
 > **Objetivo:** Un comando de management idempotente que envía un correo de texto plano a cada alumno cuya matrícula vigente caduca en 15 días o menos, una sola vez por fecha de caducidad.
