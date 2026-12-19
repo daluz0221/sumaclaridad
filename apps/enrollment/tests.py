@@ -1244,3 +1244,72 @@ class SinAppCssTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, 'app.css')
+
+
+class BotonCertificadoLimiteTests(TestCase):
+    """SPEC 09 · paso 7: en la pantalla 08 el botón cambia según el límite de descarga."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='boton08@test.com',
+            password='Secreta123!',
+            name='Ana Boton',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.course = Course.objects.create(slug='curso-boton', titulo_es='Curso Botón', is_published=True)
+        self.module = Module.objects.create(
+            course=self.course, slug='unico', order=1, titulo_es='Único', is_published=True,
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        ModuleCompletion.objects.filter(enrollment=self.enrollment).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+        self.url = reverse('curso:module_list', kwargs={'course_slug': self.course.slug})
+        self.cert_url = reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
+        self.client.force_login(self.user)
+
+    def _certificado(self, ultima_descarga=None):
+        return Certificate.objects.create(
+            enrollment=self.enrollment,
+            idioma='es',
+            codigo='cert-08',
+            generado_en=timezone.now(),
+            s3_key='certificates/1/cert-08.pdf',
+            ultima_descarga=ultima_descarga,
+        )
+
+    def test_sin_certificado_aun_muestra_el_boton(self):
+        response = self.client.get(self.url)
+        self.assertIsNone(response.context['certificate'])
+        self.assertTrue(response.context['puede_descargar'])
+        self.assertContains(response, self.cert_url)
+        self.assertContains(response, 'Descargar certificado')
+
+    def test_certificado_sin_descargar_muestra_el_boton(self):
+        self._certificado()
+        response = self.client.get(self.url)
+        self.assertTrue(response.context['puede_descargar'])
+        self.assertContains(response, self.cert_url)
+        self.assertNotContains(response, 'Podrás volver a descargarlo')
+
+    def test_con_el_limite_activo_muestra_la_fecha_en_vez_del_boton(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        self._certificado(ultima_descarga=datetime(2026, 12, 19, 20, 30, tzinfo=ZoneInfo('UTC')))
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 20, 1, 0, tzinfo=ZoneInfo('UTC'))):
+            response = self.client.get(self.url)
+        self.assertFalse(response.context['puede_descargar'])
+        self.assertNotContains(response, self.cert_url)
+        self.assertContains(
+            response,
+            'Podrás volver a descargarlo a partir del 20 de diciembre de 2026 a las 15:30.',
+        )
+
+    def test_pasado_el_limite_vuelve_el_boton(self):
+        from datetime import timedelta
+        self._certificado(ultima_descarga=timezone.now() - timedelta(hours=25))
+        response = self.client.get(self.url)
+        self.assertTrue(response.context['puede_descargar'])
+        self.assertContains(response, self.cert_url)

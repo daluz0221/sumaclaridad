@@ -91,6 +91,36 @@
       {% endif %}
     </section>
 
+    {% if certificados %}
+      {% comment %}SPEC 09: sin diseño propio en la maqueta (pendiente 19); usa los componentes de «Matrícula».{% endcomment %}
+      <section class="card" id="certificados" aria-labelledby="cert-title" style="scroll-margin-top:16px">
+        <div class="card__head">
+          <h2 id="cert-title" class="card__title">Mis certificados</h2>
+        </div>
+        <table class="rtable">
+          <caption class="sr-only">Tus certificados</caption>
+          <thead>
+            <tr><th scope="col">Curso</th><th scope="col">Emisión</th><th scope="col"><span class="sr-only">Acción</span></th></tr>
+          </thead>
+          <tbody>
+            {% for item in certificados %}
+              <tr>
+                <td class="rtable__course" data-label="Curso">{{ item.curso_titulo }}</td>
+                <td data-label="Emisión">Emitido el {{ item.generado_en|date:"j M Y"|lower }}</td>
+                <td class="rtable__action">
+                  {% if item.puede_descargar %}
+                    <a class="btn btn--primary btn--sm" href="{% url 'accounts:certificate_download' item.certificate.codigo %}">Descargar</a>
+                  {% else %}
+                    <span class="meta">Podrás volver a descargarlo a partir del {{ item.proxima_descarga_texto }}.</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+    {% endif %}
+
     <section class="card" id="opinion" aria-labelledby="op-title" style="scroll-margin-top:16px">
       <div class="card__head">
         <h2 id="op-title" class="card__title">Tu opinión</h2>

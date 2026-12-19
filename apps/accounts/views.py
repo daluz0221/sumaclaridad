@@ -12,7 +12,9 @@ from django.contrib.auth.views import (
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, TemplateView
 from apps.catalog.i18n import get_content_language
+from apps.documents.services import fecha_hora_larga
 from apps.enrollment.access import access_denied_context
+from apps.enrollment.models import Certificate
 from apps.pages.services import ambito_del_visitante
 from apps.reviews.services import contexto_opinion
 
@@ -70,9 +72,35 @@ class ProfileView(LoginRequiredMixin, TemplateView):
                 'vigente': vigente,
             })
         context['enrollment_items'] = items
+        context['certificados'] = self._certificados(lang)
         context.update(self._estado_principal(items))
         context.update(contexto_opinion(self.request.user))
         return context
+
+    def _certificados(self, lang):
+        """
+        SPEC 09 · "Mis certificados": los certificados vivos del usuario, del más
+        reciente al más antiguo, también de matrículas o cursos eliminados (los
+        joins y `select_related` no aplican el gestor por defecto).
+        """
+        certificados = (
+            Certificate.objects
+            .filter(enrollment__user=self.request.user)
+            .select_related('enrollment__course')
+            .order_by('-generado_en', '-pk')
+        )
+        items = []
+        for certificate in certificados:
+            proxima = certificate.proxima_descarga()
+            items.append({
+                'certificate': certificate,
+                'curso_titulo': certificate.enrollment.course.localized_titulo(lang),
+                'generado_en': certificate.generado_en,
+                'puede_descargar': certificate.puede_descargar(),
+                'proxima_descarga': proxima,
+                'proxima_descarga_texto': fecha_hora_larga(proxima) if proxima else '',
+            })
+        return items
 
     @staticmethod
     def _estado_principal(items):

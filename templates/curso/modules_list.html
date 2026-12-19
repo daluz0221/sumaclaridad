@@ -96,8 +96,12 @@
             <p class="meta" style="margin:0">{{ module_count }} módulo{{ module_count|pluralize }} completado{{ module_count|pluralize }}</p>
           </div>
           <div class="ticket__stub">
-            <a class="btn btn--primary btn--block" href="{% url 'curso:certificate_download' course.slug %}">Descargar certificado</a>
-            <p class="meta" style="margin:0">Archivo PDF con tu nombre.</p>
+            {% if puede_descargar %}
+              <a class="btn btn--primary btn--block" href="{% url 'curso:certificate_download' course.slug %}">Descargar certificado</a>
+              <p class="meta" style="margin:0">Archivo PDF con tu nombre.</p>
+            {% else %}
+              <p class="meta" style="margin:0">Podrás volver a descargarlo a partir del {{ proxima_descarga_texto }}.</p>
+            {% endif %}
           </div>
         </div>
       </div>

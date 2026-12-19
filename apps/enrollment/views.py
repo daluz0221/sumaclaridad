@@ -5,9 +5,9 @@ from apps.catalog.i18n import get_content_language
 from apps.catalog.models import Course, Module, Resource
 
 from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
-from apps.enrollment.models import Enrollment, ModuleCompletion
+from apps.enrollment.models import Certificate, Enrollment, ModuleCompletion
 
-from apps.documents.services import is_s3_pdf_key
+from apps.documents.services import fecha_hora_larga, is_s3_pdf_key
 from apps.media_video.services import build_embed_url
 
 def _lang(user):
@@ -119,6 +119,16 @@ class CourseModuleListView(CourseEnrollmentRequiredMixin, ListView):
             and self.enrollment.is_in_effect()
             and self.enrollment.all_modules_approved()
         )
+        # SPEC 09: límite de una descarga cada 24 horas. Si aún no hay certificado,
+        # la primera descarga lo emite.
+        certificate = (
+            Certificate.objects.filter(enrollment=self.enrollment).first()
+            if self.enrollment else None
+        )
+        proxima = certificate.proxima_descarga() if certificate else None
+        context['certificate'] = certificate
+        context['puede_descargar'] = certificate is None or certificate.puede_descargar()
+        context['proxima_descarga_texto'] = fecha_hora_larga(proxima) if proxima else ''
         return context
 
 class ModuleDetailView(CourseEnrollmentRequiredMixin, DetailView):

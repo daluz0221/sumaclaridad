@@ -595,3 +595,109 @@ class ConsentimientoLegalTests(TestCase):
         self.assertNotContains(self.client.get(reverse('accounts:register')), 'Texto legal pendiente')
         self.registrar()
         self.assertNotContains(self.client.get(reverse('accounts:profile')), 'Texto legal pendiente')
+
+
+class MisCertificadosTests(TestCase):
+    """SPEC 09 · paso 7: sección «Mis certificados» en la pantalla 06."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='certs@test.com',
+            password='Secreta123!',
+            name='Ana Certificados',
+            phone='3001234567',
+            position='Jefe',
+        )
+        self.course = Course.objects.create(slug='curso-certs', titulo_es='Curso Certificados')
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.client.login(email='certs@test.com', password='Secreta123!')
+
+    def _certificado(self, **kwargs):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        from apps.enrollment.models import Certificate
+        datos = {
+            'enrollment': self.enrollment,
+            'idioma': 'es',
+            'codigo': 'cert-abc',
+            'generado_en': datetime(2026, 12, 10, 15, 0, tzinfo=ZoneInfo('UTC')),
+            's3_key': 'certificates/1/cert-abc.pdf',
+        }
+        datos.update(kwargs)
+        return Certificate.objects.create(**datos)
+
+    def _get(self):
+        return self.client.get(reverse('accounts:profile'))
+
+    def test_sin_certificados_no_aparece_la_seccion(self):
+        response = self._get()
+        self.assertNotContains(response, 'Mis certificados')
+        self.assertEqual(response.context['certificados'], [])
+
+    def test_con_un_certificado_aparece_con_su_descarga(self):
+        certificate = self._certificado()
+        response = self._get()
+        self.assertContains(response, 'Mis certificados')
+        self.assertContains(response, 'Curso Certificados')
+        self.assertContains(response, 'Emitido el 10 dic 2026')
+        self.assertContains(
+            response,
+            f'<a class="btn btn--primary btn--sm" href="{reverse("accounts:certificate_download", kwargs={"codigo": certificate.codigo})}">Descargar</a>',
+            html=True,
+        )
+        self.assertNotContains(response, 'Podrás volver a descargarlo')
+
+    def test_sale_el_certificado_de_un_curso_eliminado(self):
+        self._certificado()
+        self.course.delete()
+        response = self._get()
+        self.assertContains(response, 'Mis certificados')
+        self.assertContains(response, 'Curso Certificados')
+
+    def test_con_el_limite_activo_muestra_la_fecha_en_vez_del_boton(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        from zoneinfo import ZoneInfo
+        certificate = self._certificado(
+            ultima_descarga=datetime(2026, 12, 19, 20, 30, tzinfo=ZoneInfo('UTC')),
+        )
+        with patch('django.utils.timezone.now', return_value=datetime(2026, 12, 20, 1, 0, tzinfo=ZoneInfo('UTC'))):
+            response = self._get()
+        self.assertContains(
+            response,
+            'Podrás volver a descargarlo a partir del 20 de diciembre de 2026 a las 15:30.',
+        )
+        self.assertNotContains(
+            response, reverse('accounts:certificate_download', kwargs={'codigo': certificate.codigo}),
+        )
+
+    def test_pasado_el_limite_vuelve_el_boton(self):
+        from datetime import timedelta
+        certificate = self._certificado(ultima_descarga=timezone.now() - timedelta(hours=25))
+        response = self._get()
+        self.assertContains(
+            response, reverse('accounts:certificate_download', kwargs={'codigo': certificate.codigo}),
+        )
+        self.assertNotContains(response, 'Podrás volver a descargarlo')
+
+    def test_orden_del_mas_reciente_al_mas_antiguo(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        otro_curso = Course.objects.create(slug='otro-curso', titulo_es='Otro Curso')
+        otra = Enrollment.objects.create(user=self.user, course=otro_curso)
+        self._certificado()
+        self._certificado(
+            enrollment=otra, codigo='cert-nuevo',
+            generado_en=datetime(2026, 12, 15, 15, 0, tzinfo=ZoneInfo('UTC')),
+        )
+        titulos = [c['curso_titulo'] for c in self._get().context['certificados']]
+        self.assertEqual(titulos, ['Otro Curso', 'Curso Certificados'])
+
+    def test_no_muestra_certificados_de_otros_usuarios(self):
+        otro = User.objects.create_user(
+            email='ajeno@test.com', password='Secreta123!', name='Ajeno',
+            phone='3007654321', position='Jefe',
+        )
+        ajena = Enrollment.objects.create(user=otro, course=self.course)
+        self._certificado(enrollment=ajena)
+        self.assertNotContains(self._get(), 'Mis certificados')
