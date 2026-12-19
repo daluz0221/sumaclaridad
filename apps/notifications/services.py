@@ -11,7 +11,7 @@ from apps.enrollment.models import Enrollment
 FORMATO_FECHA_LARGA = r'j \d\e F \d\e Y'
 
 
-def _contexto_aviso_caducidad(enrollment):
+def contexto_aviso_caducidad(enrollment):
     user = enrollment.user
     course = enrollment.course
     caducidad = timezone.localtime(enrollment.expiration_date)
@@ -34,7 +34,7 @@ def enviar_aviso_caducidad(enrollment):
 
     Si el envío falla, la excepción sube y la matrícula queda sin marcar.
     """
-    contexto = _contexto_aviso_caducidad(enrollment)
+    contexto = contexto_aviso_caducidad(enrollment)
     asunto = ' '.join(
         render_to_string('notifications/aviso_caducidad_subject.txt', contexto).splitlines()
     ).strip()

@@ -1,9 +1,13 @@
 from datetime import datetime, timedelta
+from io import StringIO
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.mail import send_mail as send_mail_real
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -132,3 +136,96 @@ class EnviarAvisoCaducidadTests(AvisoCaducidadBase):
         self.assertEqual(enrollment.user.role, rol_antes)
         self.assertFalse(ModuleCompletion.objects.filter(enrollment=enrollment).exists())
         self.assertFalse(Certificate.objects.filter(enrollment=enrollment).exists())
+
+
+class AvisarCaducidadCommandTests(AvisoCaducidadBase):
+    """SPEC 04: comando avisar_caducidad."""
+
+    def _run(self, *args):
+        out, err = StringIO(), StringIO()
+        call_command('avisar_caducidad', *args, stdout=out, stderr=err)
+        return out.getvalue(), err.getvalue()
+
+    def _marcada(self, enrollment):
+        enrollment.refresh_from_db()
+        return enrollment.aviso_caducidad_para == enrollment.expiration_date
+
+    def test_envia_y_marca_las_matriculas_por_avisar(self):
+        a = self._enrollment(self._en_dias(5))
+        b = self._enrollment(self._en_dias(14))
+        fuera = self._enrollment(self._en_dias(30))
+
+        out, _ = self._run()
+
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(
+            sorted(m.to[0] for m in mail.outbox),
+            sorted([a.user.email, b.user.email]),
+        )
+        self.assertTrue(self._marcada(a))
+        self.assertTrue(self._marcada(b))
+        self.assertFalse(self._marcada(fuera))
+        self.assertIn(f'Avisado: {a.user.email} — Jefes a Punto — caduca el ', out)
+        self.assertIn('Avisos enviados: 2. Fallos: 0.', out)
+
+    def test_segunda_ejecucion_no_envia_ninguno(self):
+        self._enrollment(self._en_dias(5))
+        self._enrollment(self._en_dias(14))
+
+        self._run()
+        mail.outbox.clear()
+        out, _ = self._run()
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIn('Avisos enviados: 0. Fallos: 0.', out)
+
+    def test_matricula_renovada_vuelve_a_avisarse(self):
+        enrollment = self._enrollment(self._en_dias(5))
+        Enrollment.objects.filter(pk=enrollment.pk).update(
+            aviso_caducidad_para=enrollment.expiration_date - timedelta(days=180),
+        )
+
+        self._run()
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(self._marcada(enrollment))
+
+    def test_dry_run_lista_sin_enviar_ni_marcar(self):
+        a = self._enrollment(self._en_dias(5))
+        b = self._enrollment(self._en_dias(14))
+
+        out, _ = self._run('--dry-run')
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(self._marcada(a))
+        self.assertFalse(self._marcada(b))
+        self.assertIn(f'Se avisaría: {a.user.email} — Jefes a Punto — caduca el ', out)
+        self.assertIn(f'Se avisaría: {b.user.email} — Jefes a Punto — caduca el ', out)
+        self.assertIn('Simulación: 2 aviso(s) por enviar.', out)
+
+    def test_si_falla_un_envio_sigue_con_los_demas_y_termina_con_error(self):
+        falla = self._enrollment(self._en_dias(5))
+        ok = self._enrollment(self._en_dias(14))
+
+        def send_mail_que_falla(subject, message, from_email, recipient_list, **kwargs):
+            if recipient_list == [falla.user.email]:
+                raise ConnectionError('SMTP caído')
+            return send_mail_real(subject, message, from_email, recipient_list, **kwargs)
+
+        out, err = StringIO(), StringIO()
+        with patch('apps.notifications.services.send_mail', side_effect=send_mail_que_falla):
+            with self.assertRaises(CommandError):
+                call_command('avisar_caducidad', stdout=out, stderr=err)
+
+        self.assertEqual([m.to for m in mail.outbox], [[ok.user.email]])
+        self.assertTrue(self._marcada(ok))
+        self.assertFalse(self._marcada(falla))
+        self.assertIn(f'Error: {falla.user.email} — Jefes a Punto: SMTP caído', err.getvalue())
+        self.assertIn('Avisos enviados: 1. Fallos: 1.', out.getvalue())
+
+    def test_sin_matriculas_por_avisar_termina_sin_error(self):
+        out, err = self._run()
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertIn('Avisos enviados: 0. Fallos: 0.', out)
+        self.assertEqual(err, '')
