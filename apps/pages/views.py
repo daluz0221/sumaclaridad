@@ -1,11 +1,15 @@
 from urllib.parse import urlencode
 
+from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views import View
 from django.views.generic import TemplateView
 
 from apps.reviews.models import Review
 from apps.reviews.services import nombre_publico
 
+from .legal import AMBITOS, COOKIE_AMBITO, COOKIE_AMBITO_MAX_AGE
 from .models import HomePage
 from .services import con_marcadores, curso_de_la_home, estado_visitante
 
@@ -117,3 +121,32 @@ class HomeView(TemplateView):
             boton_secundario=boton_secundario,
         )
         return context
+
+
+class CambiarAmbitoView(View):
+    """
+    Selector de ámbito del pie (SPEC 05b): guarda la cookie y vuelve a `next`.
+
+    Solo POST. Un ámbito inválido no cambia la cookie. Un `next` que no es del
+    mismo sitio vuelve a la portada.
+    """
+
+    http_method_names = ['post']
+
+    def post(self, request):
+        destino = request.POST.get('next', '')
+        if not url_has_allowed_host_and_scheme(
+            destino, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+        ):
+            destino = '/'
+        response = redirect(destino)
+        ambito = request.POST.get('ambito')
+        if ambito in dict(AMBITOS):
+            response.set_cookie(
+                COOKIE_AMBITO,
+                ambito,
+                max_age=COOKIE_AMBITO_MAX_AGE,
+                samesite='Lax',
+                httponly=True,
+            )
+        return response

@@ -4,6 +4,8 @@ from django.db.models import Exists, OuterRef
 
 from apps.catalog.models import Course, Module
 
+from .legal import AMBITOS, COOKIE_AMBITO
+
 MARCADOR = '{modulos}'
 # [con uno|con varios]: una única barra y sin corchetes dentro.
 SINGULAR_PLURAL = re.compile(r'\[([^\[\]|]*)\|([^\[\]|]*)\]')
@@ -47,3 +49,16 @@ def estado_visitante(user, course) -> str:
     if course and user.enrollments.in_effect().filter(course=course).exists():
         return 'con-acceso'
     return 'sin-acceso'
+
+
+def ambito_del_visitante(request) -> str:
+    """
+    Ámbito legal del visitante (SPEC 05b): la cookie si es válida; si no,
+    España cuando la primera etiqueta de Accept-Language es es-ES, y LATAM en los demás casos.
+    """
+    cookie = request.COOKIES.get(COOKIE_AMBITO)
+    if cookie in dict(AMBITOS):
+        return cookie
+    cabecera = request.META.get('HTTP_ACCEPT_LANGUAGE', '')
+    primera = cabecera.split(',')[0].split(';')[0].strip().lower()
+    return 'espana' if primera == 'es-es' else 'latam'

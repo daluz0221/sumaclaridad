@@ -26,5 +26,6 @@ urlpatterns = [
     path('accounts/', include('apps.accounts.urls')),
     path('accounts/', include('apps.reviews.urls')),
     path('curso/', include('apps.enrollment.urls')),
+    path('legal/', include('apps.pages.urls')),
     path('media/public/<path:path>', serve_public_media, name='public_media'),
 ]

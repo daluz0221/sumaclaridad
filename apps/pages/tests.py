@@ -4,14 +4,19 @@ from datetime import date, timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError
-from django.test import SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalog.models import Course, Module
 from apps.enrollment.models import Enrollment
 from apps.pages.models import HomePage, LegalDocument, LegalSection
-from apps.pages.services import con_marcadores, curso_de_la_home, estado_visitante
+from apps.pages.services import (
+    ambito_del_visitante,
+    con_marcadores,
+    curso_de_la_home,
+    estado_visitante,
+)
 from apps.reviews.models import Review
 
 
@@ -735,3 +740,72 @@ class LegalDocumentAdminTests(TestCase):
         self.assertNotIn('consent_version', form.fields)
         self.assertContains(response, 'field-consent_scope')
         self.assertContains(response, 'field-consent_version')
+
+
+class AmbitoDelVisitanteTests(SimpleTestCase):
+    """SPEC 05b · paso 3: cookie ambito_legal y, sin ella, Accept-Language."""
+
+    def ambito(self, idioma=None, cookie=None):
+        request = RequestFactory().get('/')
+        if idioma is not None:
+            request.META['HTTP_ACCEPT_LANGUAGE'] = idioma
+        if cookie is not None:
+            request.COOKIES['ambito_legal'] = cookie
+        return ambito_del_visitante(request)
+
+    def test_sin_cookie_es_es_da_espana(self):
+        for idioma in ('es-ES', 'es-es', 'es-ES,es;q=0.9,en;q=0.8', 'es-ES;q=0.9'):
+            with self.subTest(idioma=idioma):
+                self.assertEqual(self.ambito(idioma), 'espana')
+
+    def test_sin_cookie_lo_demas_da_latam(self):
+        for idioma in ('es-MX', 'es', 'en-US', '', None, 'en-US,es-ES;q=0.9'):
+            with self.subTest(idioma=idioma):
+                self.assertEqual(self.ambito(idioma), 'latam')
+
+    def test_la_cookie_valida_manda_y_la_invalida_se_ignora(self):
+        self.assertEqual(self.ambito('es-ES', cookie='latam'), 'latam')
+        self.assertEqual(self.ambito('es-MX', cookie='espana'), 'espana')
+        self.assertEqual(self.ambito('es-ES', cookie='usa'), 'espana')
+        self.assertEqual(self.ambito('es-MX', cookie=''), 'latam')
+
+
+class CambiarAmbitoTests(TestCase):
+    """SPEC 05b · paso 3: el selector del pie guarda la cookie y vuelve a la página."""
+
+    url = '/legal/ambito/'
+
+    def test_la_url_tiene_nombre(self):
+        self.assertEqual(reverse('legal_ambito'), self.url)
+
+    def test_el_post_guarda_la_cookie_y_vuelve_a_next(self):
+        response = self.client.post(self.url, {'ambito': 'espana', 'next': '/accounts/login/?x=1'})
+        self.assertRedirects(response, '/accounts/login/?x=1', fetch_redirect_response=False)
+        cookie = response.cookies['ambito_legal']
+        self.assertEqual(cookie.value, 'espana')
+        self.assertEqual(cookie['max-age'], 60 * 60 * 24 * 365)
+        self.assertEqual(cookie['samesite'], 'Lax')
+        self.assertTrue(cookie['httponly'])
+
+    def test_un_next_externo_o_vacio_vuelve_a_la_portada(self):
+        for destino in ('https://otro.com/', '//otro.com/', 'javascript:alert(1)', ''):
+            with self.subTest(next=destino):
+                response = self.client.post(self.url, {'ambito': 'latam', 'next': destino})
+                self.assertRedirects(response, '/', fetch_redirect_response=False)
+                self.assertEqual(response.cookies['ambito_legal'].value, 'latam')
+
+    def test_un_ambito_invalido_no_cambia_la_cookie(self):
+        self.client.cookies['ambito_legal'] = 'espana'
+        response = self.client.post(self.url, {'ambito': 'usa', 'next': '/'})
+        self.assertRedirects(response, '/', fetch_redirect_response=False)
+        self.assertNotIn('ambito_legal', response.cookies)
+        self.assertEqual(self.client.cookies['ambito_legal'].value, 'espana')
+
+    def test_un_get_responde_405(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+
+    def test_las_plantillas_reciben_el_ambito(self):
+        response = self.client.get('/', HTTP_ACCEPT_LANGUAGE='es-ES')
+        self.assertEqual(response.context['ambito_legal'], 'espana')
+        self.client.cookies['ambito_legal'] = 'latam'
+        self.assertEqual(self.client.get('/').context['ambito_legal'], 'latam')
