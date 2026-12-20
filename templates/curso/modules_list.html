@@ -8,6 +8,23 @@
 {% endcomment %}
 {% block title %}{{ course_titulo }}{% endblock %}
 {% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block before_main %}
+{% if certificate_ready %}
+  {% comment %}
+    SPEC 09 (punto 8 de pendientes): aviso de curso completado, fuera de <main> como en la maqueta.
+    La cifra en número, como el resto de contadores (SPEC 06b). El cierre solo dura la visita (app.js).
+  {% endcomment %}
+  <div class="sysmsg sysmsg--success" role="status">
+    <div class="container sysmsg__inner">
+      <span class="sysmsg__icon" aria-hidden="true">✓</span>
+      <p class="sysmsg__text">{% if module_count == 1 %}Completaste el módulo.{% else %}Completaste los {{ module_count }} módulos.{% endif %} Tu certificado ya está disponible.</p>
+      <button type="button" class="sysmsg__close" data-dismiss aria-label="Cerrar mensaje">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}
 {% block content %}
 <section class="band band--dark on-dark" style="padding-top:0" aria-labelledby="course-title">
   <div class="container">

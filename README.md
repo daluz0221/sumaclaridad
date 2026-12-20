@@ -51,6 +51,10 @@ El diseño de la plataforma sale de `maqueta_sumaclaridad/` (HTML, CSS y JS est�
 - `styles.css` es el único CSS de diseño (el `app.css` provisional se retiró en la SPEC 06b). Donde la maqueta no tiene regla para un caso real (imagen real dentro de un marcador, iframe del vídeo), las plantillas usan un `style` en línea mínimo.
 - Página de inicio: pantalla 01 (`templates/pages/home.html`).
 - Pantallas del curso: 07 Mis cursos (`templates/curso/home.html`), 08 Módulos (`modules_list.html`, incluye la 12 "Curso completado" cuando todos los módulos están aprobados) y 09 Detalle de módulo (`module_detail.html`). El vídeo muestra el póster de la maqueta y carga el reproductor de Bunny al pulsar play.
+- **El vídeo necesita JavaScript:** el reproductor de Bunny no funciona sin JS, ni siquiera dentro de su iframe. Sin JS, el marco del vídeo muestra "Para ver el vídeo, activa JavaScript en tu navegador." (`<noscript>` de `module_detail.html`).
+- **Bloque `before_main`** (`templates/base.html`): lo que la maqueta pone entre la cabecera y `<main>`. Lo usan la barra del curso de la 09 (`course-bar` con migas, botón "Módulos" e índice `module-index`) y el aviso "Curso completado" de la 08.
+- **`module-index`:** la maqueta lo dibuja con 6 columnas fijas. La plantilla pone `style="grid-template-columns: repeat(N, 1fr)"` en línea, con N = módulos visibles, hasta que la maqueta tenga su regla (`specs/pendientes-para-afinar.md`, punto 20).
+- **"Mis certificados"** (Mi cuenta, pantalla 06) no tiene diseño propio en la maqueta: se arma con las `card` de esa pantalla (`specs/pendientes-para-afinar.md`, punto 19).
 
 ## Página de inicio
 Todo el contenido se edita en Admin → Página de inicio. Son fijos los textos de los botones, que dependen de la sesión, y la numeración. La migración `pages.0002` carga los textos iniciales.
@@ -113,12 +117,32 @@ La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` e
 
 La selección está en `Enrollment.objects.por_avisar_caducidad()` (`apps/enrollment/models.py`) y el envío en `apps/notifications/services.py`.
 
+## Publicar y eliminar cursos
+El admin aplica estas reglas en la ficha del curso, en la del módulo y en las acciones masivas. Muestra el motivo, sin error 500. `Course.delete()` y `Module.delete()` aplican las mismas reglas fuera del admin.
+- **Publicar un curso** exige al menos un módulo publicado. Se puede publicar el curso y añadir su primer módulo publicado en el mismo envío.
+- **Un curso publicado no se queda sin módulos publicados:** no se despublica ni se elimina su último módulo publicado. Primero se despublica el curso.
+- **Matrículas vigentes:** un curso con matrículas vigentes no se despublica ni se elimina. Con matrículas solo caducadas o desactivadas, sí.
+- **Eliminar un curso lo despublica.** Restaurarlo lo deja sin publicar.
+- **Restaurar un curso** no se puede si otro curso activo usa su slug. Hay que cambiar el slug antes. La acción "Restaurar seleccionados" avisa y sigue con los demás.
+
+"Matrícula vigente" es siempre `Enrollment.objects.in_effect()`. Las reglas están en `apps/catalog/models.py` y el admin en `apps/catalog/admin.py`.
+
+## Certificado
+- **Cuándo se emite:** cuando el alumno tiene aprobados todos los módulos **publicados** del curso. Los módulos sin publicar o eliminados no cuentan. Un curso sin módulos publicados no da certificado.
+- **Emisión automática:** al despublicar o eliminar un módulo publicado, se emite el certificado a cada matrícula vigente del curso que queda con todo aprobado. Si una falla, queda en el log y se sigue con las demás. Eliminar el curso entero no emite nada.
+- **Nunca se revoca:** publicar un módulo nuevo no cambia los certificados emitidos. No se emiten certificados nuevos de un curso eliminado.
+- **Descarga:** desde la pantalla 08 (`/curso/<slug>/certificado/`, con matrícula vigente) y desde Mi cuenta → "Mis certificados" (`/accounts/certificados/<codigo>/`), también con la matrícula caducada o el curso eliminado. Nadie descarga el certificado de otro usuario: responde 404.
+- **Límite:** una descarga cada 24 horas por certificado, sumando las dos pantallas (`Certificate.ultima_descarga`). Mientras tanto, las dos pantallas muestran desde qué fecha y hora (de Bogotá) se puede volver a descargar.
+
+La emisión está en `apps/enrollment/models.py` y `apps/enrollment/signals.py`, y la entrega del PDF en `apps/documents/services.py`.
+
 ## Borrado lógico
 Todo lo que se puede eliminar se marca y deja de verse; no se borra de la base.
 - **Qué entra:** usuarios, cursos, módulos, recursos, matrículas, avances, certificados, opiniones, datos/pasos/preguntas de la Home, secciones legales, y los correos enviados (recuperación de contraseña y aviso de caducidad).
 - **Qué no se borra:** la página de inicio, la configuración de opiniones y los seis textos legales. El admin no deja eliminarlos.
 - **Admin:** el listado muestra solo los activos. El filtro «Eliminado» enseña los retirados. La acción «Restaurar seleccionados» los recupera, junto con lo que se eliminó en la misma cascada.
-- **Cascada:** al eliminar un curso se marcan sus módulos, recursos, matrículas, avances y certificados. Al eliminar un usuario se marcan sus matrículas y opiniones, y la cuenta queda inactiva.
+- **Cascada:** al eliminar un curso se marcan sus módulos, recursos, matrículas y avances, y el curso queda sin publicar. Al eliminar un usuario se marcan sus matrículas y opiniones, y la cuenta queda inactiva.
+- **Los certificados no entran en la cascada:** siguen vivos aunque se elimine su curso, su matrícula o su usuario. Solo se eliminan si el admin los elimina directamente.
 - **Unicidad:** el slug del curso y el del módulo solo tienen que ser únicos entre los registros activos. El email de un usuario eliminado sigue reservado: Django exige que el campo de acceso sea único.
 - **Correos:** cada envío queda en Admin → Correos enviados. Retirarlo del admin no lo borra de la base.
 

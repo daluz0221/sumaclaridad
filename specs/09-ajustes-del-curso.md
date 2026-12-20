@@ -252,6 +252,7 @@ Mensajes nuevos, como constantes junto a `VIDEO_YA_PUBLICADO`:
 10. **Vídeo sin JavaScript (punto 9).**
     - Con `BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_SECURITY_KEY` y un módulo con vídeo publicado y `video_ref` válido, seguir los pasos del punto 9 de pendientes.
     - Si falla, corregir `templates/curso/module_detail.html` (por ejemplo, ocultar el póster y el botón de play sin JS) y repetir.
+    - **Resultado (2026-12-19):** falló. El reproductor de Bunny (`player.mediadelivery.net/embed/…`) está hecho con *web components* y carga el vídeo en HLS con JavaScript. Al desactivar JS en el navegador también se desactiva dentro de su iframe, y el reproductor no se monta. Su página tiene el fondo transparente, así que se veían el póster y el botón de play a través del iframe vacío. Ningún cambio de nuestra página lo arregla. Decisión del usuario: el vídeo necesita JS. Sin JS, el `<noscript>` ya no carga el iframe: tapa el póster y el botón con el aviso "Para ver el vídeo, activa JavaScript en tu navegador.". Test: `VideoPosterMaquetaTests.test_sin_js_avisa_en_vez_de_cargar_el_reproductor`.
 11. **README y pendientes.**
     - README:
       - sección nueva "Publicar y eliminar cursos", con las reglas de 3.5;
@@ -292,7 +293,7 @@ Mensajes nuevos, como constantes junto a `VIDEO_YA_PUBLICADO`:
 - [ ] El índice de la 09 tiene tantas columnas como módulos visibles.
 - [ ] Con el curso completado, la pantalla 08 muestra arriba el aviso con la cifra de módulos, y el botón de cerrar lo oculta.
 - [ ] Sin el curso completado, el aviso no aparece.
-- [ ] Con JavaScript desactivado, en un navegador real, el vídeo de la 09 se reproduce y tapa el póster y el botón de play.
+- [ ] Con JavaScript desactivado, en un navegador real, el marco del vídeo de la 09 muestra el aviso "Para ver el vídeo, activa JavaScript en tu navegador." y tapa el póster y el botón de play. (Antes: "el vídeo se reproduce". Cambiado en el paso 10: el reproductor de Bunny necesita JS.)
 - [ ] El README explica las reglas de publicación y borrado, el certificado y el límite de descarga.
 - [ ] `specs/pendientes-para-afinar.md` tiene asignadas las specs 09 a 13 y los puntos nuevos 19, 20 y 21.
 
@@ -341,6 +342,8 @@ Mensajes nuevos, como constantes junto a `VIDEO_YA_PUBLICADO`:
 - **Sí:** el aviso usa la cifra ("6") y no la palabra ("seis") de la maqueta, como el resto de contadores de la SPEC 06b. Con 1 módulo, "Completaste el módulo.".
 - **Sí:** bloque `before_main` en `base.html` para la barra y el aviso, que en la maqueta van fuera de `<main>`.
 - **Sí:** el punto 9 entra como verificación manual con Bunny real.
+- **Sí:** el vídeo necesita JavaScript (paso 10, decisión del usuario del 2026-12-19). Sin JS, aviso en el marco del vídeo.
+- **No:** `<video>` nativo con el MP4 de Bunny para el caso sin JS. Obliga a activar "MP4 fallback", a firmar las URLs del CDN con otro sistema de tokens y deja el MP4 descargable con "Guardar vídeo", lo que choca con "Solo reproducción en línea".
 - **Sí:** todo en una sola spec (decisión del usuario), aunque crece a 11 pasos.
 - **No:** migración de datos para cursos publicados sin módulos. No hay producción.
 

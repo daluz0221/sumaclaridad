@@ -229,7 +229,7 @@
 
   /* ---------- Vídeo: póster + play que carga el iframe de Bunny ---------- */
 
-  // La URL firmada va en data-embed-src del .video__frame. Sin JS, el <noscript> trae el iframe.
+  // La URL firmada va en data-embed-src del .video__frame. Sin JS no hay vídeo: el <noscript> muestra un aviso.
   function playVideo(button) {
     const frame = button.closest('.video__frame');
     if (!frame || !frame.dataset.embedSrc) return;

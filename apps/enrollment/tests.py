@@ -1186,11 +1186,14 @@ class VideoPosterMaquetaTests(TestCase):
         self.assertContains(response, f'data-embed-src="{escape(embed_url)}"', html=False)
         self.assertContains(response, 'Delegación efectiva · Vídeo del módulo')
 
-    def test_el_iframe_solo_esta_dentro_de_noscript(self):
+    def test_sin_js_avisa_en_vez_de_cargar_el_reproductor(self):
+        # SPEC 09, paso 10: el reproductor de Bunny necesita JS, así que sin JS no se carga ningún iframe.
         html = self.client.get(self.url).content.decode()
-        self.assertEqual(html.count('<iframe'), 1)
-        noscript = html.split('<noscript>', 1)[1].split('</noscript>', 1)[0]
-        self.assertIn('<iframe', noscript)
+        self.assertNotIn('<iframe', html)
+        frame = html.split('class="video__frame"', 1)[1].split('<figcaption', 1)[0]
+        noscript = frame.split('<noscript>', 1)[1].split('</noscript>', 1)[0]
+        self.assertIn('Para ver el vídeo, activa JavaScript en tu navegador.', noscript)
+        self.assertIn('position:absolute;inset:0', noscript)
 
     def test_video_pendiente_muestra_estado_vacio(self):
         self.video.video_ref = 'pending://m1-video'
@@ -1418,3 +1421,62 @@ class BarraCursoModuloTests(TestCase):
         indice = self._indice(self._get(self.mods[0]))
         self.assertIn('repeat(7, 1fr)', indice)
         self.assertEqual(indice.count('class="module-index__link"'), 7)
+
+
+class AvisoCursoCompletadoTests(TestCase):
+    """SPEC 09 · paso 9: aviso «Curso completado» arriba de la pantalla 08."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='aviso08@test.com', password='Secreta123!', name='Ana Aviso',
+            phone='3001112233', position='Jefa',
+        )
+        self.course = Course.objects.create(slug='curso-aviso', titulo_es='Suma Claridad', is_published=True)
+        self.client.force_login(self.user)
+
+    def _matricular(self, n_modulos, aprobar=True):
+        for n in range(1, n_modulos + 1):
+            Module.objects.create(
+                course=self.course, slug=f'm{n}', order=n, titulo_es=f'Tema {n}', is_published=True,
+            )
+        enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        enrollment.activate()
+        if aprobar:
+            ModuleCompletion.objects.filter(enrollment=enrollment).update(
+                estado=ModuleCompletion.Estado.APROBADO,
+            )
+        return enrollment
+
+    def _partes(self):
+        response = self.client.get(reverse('curso:module_list', kwargs={'course_slug': self.course.slug}))
+        self.assertEqual(response.status_code, 200)
+        antes_de_main, _, en_main = response.content.decode().partition('<main id="main">')
+        return antes_de_main, en_main
+
+    def test_completado_muestra_el_aviso_fuera_de_main_con_la_cifra(self):
+        self._matricular(6)
+        antes_de_main, en_main = self._partes()
+        self.assertInHTML(
+            '<p class="sysmsg__text">Completaste los 6 módulos. Tu certificado ya está disponible.</p>',
+            antes_de_main,
+        )
+        self.assertIn('sysmsg sysmsg--success', antes_de_main)
+        self.assertIn('<button type="button" class="sysmsg__close" data-dismiss aria-label="Cerrar mensaje">', antes_de_main)
+        self.assertNotIn('Tu certificado ya está disponible.', en_main)
+
+    def test_con_un_modulo_va_en_singular(self):
+        self._matricular(1)
+        antes_de_main, _ = self._partes()
+        self.assertInHTML(
+            '<p class="sysmsg__text">Completaste el módulo. Tu certificado ya está disponible.</p>',
+            antes_de_main,
+        )
+
+    def test_sin_completar_no_aparece(self):
+        enrollment = self._matricular(3, aprobar=False)
+        ModuleCompletion.objects.filter(enrollment=enrollment, module__order__lt=3).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+        antes_de_main, en_main = self._partes()
+        self.assertNotIn('Tu certificado ya está disponible.', antes_de_main + en_main)
+        self.assertNotIn('sysmsg--success', antes_de_main)

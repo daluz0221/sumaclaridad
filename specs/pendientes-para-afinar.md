@@ -17,7 +17,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Dónde se registra el estado pendiente: un campo en `Certificate`, o un modelo nuevo de "subidas pendientes"?
   - ¿Se avisa al admin si se agotan los reintentos?
   - ¿Debe permitirse el guardado local en producción solo para este caso, a pesar de la regla `DEBUG=True` de SPEC 02?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 12 (archivos en S3).
 
 ## 2. Páginas de error 404 y 500 personalizadas
 
@@ -29,7 +29,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿También 403 (hoy `accounts/access_denied.html`) y 400 pasan al mismo estilo?
   - ¿Va junto con la aplicación de la maqueta (SPEC 06) o en una spec propia?
   - ¿La 500 debe ser HTML estático sin contexto (no puede depender de la base de datos)?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 11 (páginas públicas).
 
 ## 3. Maquetación de los correos
 
@@ -47,7 +47,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Estilos en línea a mano o con una herramienta (por ejemplo `premailer`)?
   - ¿Se prueba en clientes reales (Gmail, Outlook, Apple Mail) antes del go-live?
   - ¿Va junto con la integración de Resend/SES o en una spec propia?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 13 (correos y marca).
 
 ## 4. Registro con la sesión iniciada
 
@@ -59,7 +59,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Redirige al perfil, igual que el login, o muestra un aviso "Ya tienes una cuenta" con enlace a Mi cuenta?
   - ¿Se aplica lo mismo a recuperar contraseña con la sesión iniciada?
   - ¿Va junto con la Home pública (SPEC 05) o en una spec propia?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 10 (cuenta y seguridad).
 
 ## 5. El certificado exige aprobar también los módulos no publicados
 
@@ -79,7 +79,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - Si se despublica un módulo y con eso un alumno pasa a tener todos los publicados aprobados, ¿se emite el certificado automáticamente (señal al guardar `Module`) o en la siguiente aprobación?
   - ¿Hace falta un comando de management para revisar las matrículas existentes y emitir los certificados que ya correspondan?
   - ¿Va como spec propia o junto con otra del curso?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 09.
 
 ## 6. Todas las imágenes de la web, administrables y en S3
 
@@ -106,7 +106,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Los SVG decorativos del CSS, iconos y logotipo quedan fuera de la regla? (Recomendación: sí. Son diseño, no contenido, y viven en la maqueta.)
   - ¿Cómo se pasan a S3 las imágenes subidas en local antes del go-live: se vuelven a subir a mano o con un comando?
   - ¿Va junto con la SPEC 08 (producción) o en una spec propia antes del go-live?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 12 (archivos en S3).
 
 ## 7. Barra del curso en el detalle de módulo (pantalla 09)
 
@@ -122,7 +122,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Preguntas a resolver cuando se haga la spec:**
   - `.module-index__list` usa `grid-template-columns: repeat(6, 1fr)` en `styles.css`. Con más o menos de 6 módulos (por ejemplo, 7 en la vista de staff), ¿se acepta que parta en dos filas, o se pide a la maqueta una regla que se adapte al número de módulos? (`styles.css` no se edita en Django.)
   - ¿Se mantiene "Ver todos los módulos" en el paginador, además del botón "Módulos" de la barra, como en la maqueta?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 09.
 
 ## 8. Aviso de curso completado en la pantalla 08
 
@@ -136,7 +136,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿El aviso se muestra siempre que el curso está completado, o solo la primera vez (habría que guardar que el alumno ya lo vio o lo cerró)?
   - ¿Cerrar el aviso es solo para esa visita (JS) o se recuerda entre visitas?
   - ¿Va junto con el punto 7 en una spec "ajustes de maqueta del curso"?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 09.
 
 ## 9. Comprobar en un navegador el vídeo de la 09 con JavaScript desactivado
 
@@ -150,7 +150,8 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   3. Abrir la pantalla 09 de ese módulo con un alumno con matrícula vigente.
   4. **Se espera:** el reproductor de Bunny ocupa el marco del vídeo (tapa el póster y el botón de play) y el vídeo se reproduce.
 - **Si falla:** corregir en `templates/curso/module_detail.html` (por ejemplo, ocultar el póster y el botón sin JS) y volver a comprobar.
-- **Spec:** sin asignar.
+- **Resultado (2026-12-19, SPEC 09 paso 10):** comprobado en Chrome con Bunny real. Con JS el vídeo se reproduce. Sin JS no: el reproductor de Bunny también necesita JS dentro de su iframe. Decisión del usuario: el vídeo necesita JS, y sin JS el marco muestra "Para ver el vídeo, activa JavaScript en tu navegador." en lugar del iframe.
+- **Spec:** SPEC 09 (paso 10). Resuelto.
 
 ## 10. Formulario de contacto
 
@@ -171,7 +172,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Qué número de WhatsApp y qué correo del negocio se usan, y dónde se configuran: variables de entorno o admin?
   - Sin reCAPTCHA, ¿qué protección mínima contra spam lleva (campo trampa, límite de envíos)?
   - ¿Hace falta la casilla de consentimiento de datos, como en el registro?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 11 (páginas públicas).
 
 ## 11. Subir los PDF de módulo desde el admin
 
@@ -197,7 +198,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Qué forma tiene la key: `pdfs/<curso>/<modulo>/<nombre>.pdf`, como en la ayuda actual del campo, o con un identificador único para no sobrescribir archivos?
   - Al reemplazar un PDF o borrar el recurso, ¿se borra el archivo anterior o se conserva?
   - ¿`pdf_ref` queda visible como solo lectura o se oculta? ¿Qué pasa con los valores `pending://` y las keys ya escritas a mano?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 12 (archivos en S3).
 
 ## 12. Retirar el nombre anterior del curso ("Jefes a Punto")
 
@@ -216,7 +217,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se renombra la base de datos local? Con el volumen de Docker ya creado, cambiar `POSTGRES_DB` o `POSTGRES_USER` en `.env` no la renombra: hay que recrearla o migrarla a mano. (Recomendación: usar el nombre nuevo solo en producción, que se crea desde cero.)
   - Al cambiar el slug de un curso cambian sus URL (`/curso/<slug>/`). ¿Hace falta redirigir las anteriores? (Recomendación: no, si se hace antes del go-live.)
   - ¿Va junto con la maquetación de los correos (punto 3) o como un cambio pequeño aparte, antes?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 13 (correos y marca).
 
 ## 13. PDF para pedir al cliente los datos del curso
 
@@ -262,7 +263,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿La sección de la Home lleva un enlace "Ver todas las preguntas"?
   - ¿Las preguntas se agrupan por temas?
   - ¿Se siguen editando dentro de "Página de inicio" en el admin, o pasan a una pantalla propia?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 11 (páginas públicas).
 
 ## 15. Volver a aceptar el consentimiento cuando cambia de versión
 
@@ -275,7 +276,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se pide en cada versión nueva, o solo cuando el admin marca el cambio como relevante?
   - ¿Qué pasa si el usuario no acepta: se desactiva la cuenta, se le ofrece borrarla?
   - ¿Hace falta guardar el texto exacto de cada versión (instantáneas), o basta con la fecha?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 10 (cuenta y seguridad).
 
 ## 16. Regla de la maqueta para la pestaña actual como enlace (`.tab[aria-current]`)
 
@@ -283,7 +284,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-18
 - **Situación actual:** en `maqueta_sumaclaridad/11-legal.html` las pestañas de documento y de ámbito son botones, y la actual se marca con `aria-pressed="true"`. En Django son enlaces, porque cada combinación tiene su URL, y la actual lleva `aria-current="page"` (`aria-pressed` no es válido en un enlace). `styles.css` solo marca `.tab[aria-pressed="true"]` y no se edita, así que `templates/pages/legal.html` pone a la pestaña actual un `style` en línea con los mismos colores (`background: var(--tinta); color: var(--blanco)`).
 - **Lo que se quiere:** que la maqueta añada la regla `.tab[aria-current="page"]` con el mismo aspecto que `.tab[aria-pressed="true"]`. Al copiar el `styles.css` nuevo, se quita el `style` en línea de la plantilla.
-- **Spec:** sin asignar.
+- **Spec:** SPEC 11 (páginas públicas).
 
 ## 17. Programar `avisar_caducidad` una vez al día
 
@@ -319,4 +320,54 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se aplica también a la recuperación de contraseña y al futuro formulario de contacto (punto 10)?
   - En producción, detrás de Caddy, ¿de dónde se toma la IP real del cliente (`X-Forwarded-For`)?
   - ¿Qué caché se usa en producción para los contadores (hoy no hay `CACHES` configurado; la de memoria local no se comparte entre procesos de Gunicorn)?
+- **Spec:** SPEC 10 (cuenta y seguridad).
+
+## 19. Diseño de «Mis certificados» en la maqueta (pantalla 06)
+
+- **Origen:** SPEC 09.
+- **Fecha:** 2026-12-19
+- **Situación actual:** la sección "Mis certificados" de Mi cuenta (`templates/accounts/profile.html`) no tiene diseño propio en la maqueta. Se armó con los componentes de la pantalla 06 (`card`, `card__head`, `card__title`, `btn`): una fila por certificado con el título del curso, "Emitido el {fecha}" y el botón "Descargar", o el texto del límite de 24 horas.
+- **Lo que se quiere:** que la maqueta (`maqueta_sumaclaridad/06-perfil.html` y `css/styles.css`) dibuje la sección: la lista de certificados, el estado con el límite activo y el certificado de un curso eliminado. Después se copia `styles.css` y se ajusta la plantilla.
+- **Spec:** sin asignar (pedido a la maqueta).
+
+## 20. Regla de la maqueta para `module-index` con cualquier número de módulos
+
+- **Origen:** SPEC 09.
+- **Fecha:** 2026-12-19
+- **Situación actual:** `styles.css` fija `.module-index__list { grid-template-columns: repeat(6, 1fr); }`. La pantalla 09 lo corrige con un `style` en línea, `repeat(N, 1fr)`, con N = módulos visibles (`templates/curso/module_detail.html`).
+- **Lo que se quiere:** una regla de la maqueta que se adapte al número de módulos (por ejemplo, `grid-auto-flow: column; grid-auto-columns: 1fr`), y qué pasa con muchos módulos (¿se parte en dos filas, hay scroll horizontal?). Con la regla, se quita el `style` en línea.
+- **Spec:** sin asignar (pedido a la maqueta).
+
+## 21. Conflicto de slug al restaurar módulos y otros registros con borrado lógico
+
+- **Origen:** SPEC 09.
+- **Fecha:** 2026-12-19
+- **Situación actual:** el slug del curso y el del módulo solo son únicos entre los registros activos. La SPEC 09 resolvió el caso del curso: `Course.restore()` lanza `OperacionNoPermitida(SLUG_EN_USO)` si otro curso activo usa su slug. Para el módulo, y para cualquier otro modelo con una unicidad parcial, no hay comprobación: restaurarlo puede chocar con la restricción de la base de datos y dar error 500 en el admin.
+- **Lo que se quiere:** que la restauración compruebe cada unicidad parcial antes de restaurar, también la de los registros que vuelven en la misma cascada, y que el admin muestre el motivo como en el curso.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Una comprobación genérica en `core/soft_delete.py`, a partir de las `UniqueConstraint` con condición de cada modelo, o una por modelo?
+  - Si un hijo de la cascada choca, ¿no se restaura nada o se restaura todo menos ese hijo?
 - **Spec:** sin asignar.
+
+## 22. Subir el vídeo desde el admin y procesarlo en Bunny
+
+- **Origen:** petición del usuario.
+- **Fecha:** 2026-12-19
+- **Requisito del usuario:** el vídeo de un recurso se sube desde el admin, y por detrás se hace todo el proceso de carga en Bunny Stream.
+- **Situación actual:**
+  - `Resource.video_ref` (`apps/catalog/models.py`) es un campo de texto. El vídeo se sube a mano en el panel de Bunny y se copia su identificador en el admin.
+  - `apps/media_video/services.py` solo genera la URL firmada del reproductor (`BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_SECURITY_KEY`). No hay cliente de la API de Bunny Stream.
+  - No hay cola de tareas (Celery, RQ o similar) en el proyecto.
+- **Lo que haría falta:**
+  1. **Crear el vídeo** en Bunny Stream con su API. Necesita la API key de la librería, que es distinta de la clave de firma que se usa hoy.
+  2. **Subir el archivo** sin pasar por una petición normal de Django: un vídeo puede pesar cientos de MB y se cortaría por tiempo o por límite de tamaño (Django, Gunicorn y Caddy). Lo habitual es que el navegador suba directo a Bunny por TUS, con una firma generada en el servidor.
+  3. **Seguir el estado** de la codificación en Bunny (subiendo, procesando, listo, error), con un webhook o consultando la API, y mostrarlo en el admin.
+  4. **Rellenar `video_ref`** solo, con el identificador del vídeo en Bunny.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Subida directa desde el navegador con webhook, sin cola de tareas, o se añade una cola?
+  - ¿Qué ve el alumno si el módulo está publicado y su vídeo aún se procesa o falló? ¿Se impide publicar un recurso de vídeo que no esté listo?
+  - Al reemplazar el vídeo o eliminar el recurso (borrado lógico), ¿se borra el vídeo en Bunny o se conserva?
+  - ¿Tamaño y formatos máximos?
+  - ¿`video_ref` queda visible como solo lectura? ¿Qué pasa con los valores `pending://` y los identificadores ya escritos a mano?
+  - ¿Comparte patrón de subida directa con los PDF y las imágenes de la SPEC 12?
+- **Spec:** sin asignar (recomendado: una SPEC 14 propia, aparte de la SPEC 12, porque Bunny tiene otra API, otras credenciales y otro flujo).
