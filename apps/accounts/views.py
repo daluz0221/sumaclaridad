@@ -46,7 +46,14 @@ class RegisterView(CreateView):
         return kwargs
 
     def form_valid(self, form):
+        # SPEC 10: 5 cuentas por hora por IP. El contador solo suma cuando la cuenta se crea.
+        maximo, ventana = limites.REGISTROS_POR_IP
+        clave_ip = limites.clave_ip('registro', limites.ip_cliente(self.request))
+        if limites.alcanzado(clave_ip, maximo):
+            form.add_error(None, 'Demasiados registros desde tu conexión. Inténtalo más tarde.')
+            return self.form_invalid(form)
         response = super().form_valid(form)
+        limites.sumar(clave_ip, ventana)
         # Con varios backends (SPEC 10, axes) hay que indicar con cuál entra.
         login(self.request, self.object, backend='django.contrib.auth.backends.ModelBackend')
         messages.success(self.request, 'Cuenta creada correctamente.')

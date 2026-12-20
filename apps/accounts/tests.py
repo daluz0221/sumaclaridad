@@ -795,6 +795,57 @@ class LimitesUnitTests(TestCase):
             self.assertFalse(limites.superado('limites:ventana', 3, 3600))
 
 
+class LimiteRegistroTests(TestCase):
+    """SPEC 10 · paso 6: 5 cuentas creadas por hora por IP."""
+
+    ERROR = 'Demasiados registros desde tu conexión. Inténtalo más tarde.'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _registrar(self, n, ip='10.0.0.1', **overrides):
+        data = {
+            'name': 'Persona Registro',
+            'email': f'reg{n}@empresa.com',
+            'phone_prefix': '+57',
+            'phone_number': '300 123 4567',
+            'position': 'Analista',
+            'company': '',
+            'profession': '',
+            'password1': 'Claridad2026!',
+            'password2': 'Claridad2026!',
+            'accepted_consent': True,
+        }
+        data.update(overrides)
+        return Client().post(reverse('accounts:register'), data, REMOTE_ADDR=ip)
+
+    def test_la_sexta_cuenta_desde_la_misma_ip_no_se_crea(self):
+        for n in range(5):
+            self.assertEqual(self._registrar(n).status_code, 302)
+        response = self._registrar(5)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.ERROR)
+        self.assertFalse(User.objects.filter(email='reg5@empresa.com').exists())
+
+    def test_desde_otra_ip_si_se_crea(self):
+        for n in range(5):
+            self._registrar(n)
+        response = self._registrar(5, ip='10.0.0.2')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.filter(email='reg5@empresa.com').exists())
+
+    def test_un_registro_con_errores_no_suma(self):
+        for n in range(10):
+            response = self._registrar(f'mal{n}', accepted_consent='')
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, self.ERROR)
+        for n in range(5):
+            self.assertEqual(self._registrar(n).status_code, 302)
+        self.assertContains(self._registrar(5), self.ERROR)
+
+
 class PasswordResetMaquetaTests(TestCase):
     """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
 

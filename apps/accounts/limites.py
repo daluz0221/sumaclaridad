@@ -54,6 +54,12 @@ def sumar(clave_cache, ventana_segundos):
     return datos['n']
 
 
+def alcanzado(clave_cache, maximo):
+    """True si el contador ya llegó a `maximo` dentro de su ventana. No suma."""
+    datos = _leer(clave_cache, time.time())
+    return bool(datos) and datos['n'] >= maximo
+
+
 def superado(clave_cache, maximo, ventana_segundos):
     """Suma 1 al contador de `clave_cache` y devuelve True si pasa de `maximo` dentro de la ventana."""
     return sumar(clave_cache, ventana_segundos) > maximo
