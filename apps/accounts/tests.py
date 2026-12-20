@@ -524,6 +524,56 @@ class FuerzaBrutaLoginTests(TestCase):
         self.assertFalse(AccessLog.objects.exists())
 
 
+class PantallaBloqueoTests(TestCase):
+    """SPEC 10 · paso 3: el bloqueado ve la pantalla 03 (o el login del admin) con el motivo."""
+
+    TEXTO = ('Demasiados intentos fallidos. Vuelve a intentarlo en 30 minutos o '
+             '<a href="{}">recupera tu contraseña</a>.')
+
+    def _bloquear(self, email, url=None):
+        url = url or reverse('accounts:login')
+        response = None
+        for _ in range(6):
+            response = Client().post(url, {'username': email, 'password': 'incorrecta'},
+                                     REMOTE_ADDR='10.0.0.1')
+        return response
+
+    def _texto(self):
+        return self.TEXTO.format(reverse('accounts:password_reset'))
+
+    def test_el_bloqueado_ve_la_pantalla_03_con_el_aviso(self):
+        User.objects.create_user(email='bloq@test.com', password='Secreta123!', name='B',
+                                 phone='3001112233', position='Jefa')
+        response = self._bloquear('bloq@test.com')
+        self.assertEqual(response.status_code, 429)
+        self.assertTemplateUsed(response, 'accounts/login.html')
+        self.assertContains(response, 'sysmsg sysmsg--error', status_code=429)
+        self.assertContains(response, self._texto(), html=True, status_code=429)
+        # Formulario vacío y sin el aviso de credenciales incorrectas.
+        self.assertNotContains(response, 'value="bloq@test.com"', status_code=429)
+        self.assertNotContains(response, 'No pudimos iniciar sesión', status_code=429)
+
+    def test_el_mensaje_es_el_mismo_con_un_correo_inexistente(self):
+        response = self._bloquear('nadie@test.com')
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, self._texto(), html=True, status_code=429)
+
+    def test_el_login_del_admin_muestra_el_motivo(self):
+        User.objects.create_superuser(email='jefe@test.com', password='Secreta123!', name='Jefe',
+                                      phone='3000000001', position='Admin')
+        response = self._bloquear('jefe@test.com', url=reverse('admin:login'))
+        self.assertEqual(response.status_code, 429)
+        self.assertTemplateUsed(response, 'admin/login.html')
+        self.assertContains(response, 'errornote', status_code=429)
+        self.assertContains(response, 'Demasiados intentos fallidos.', status_code=429)
+        self.assertContains(response, 'href="{}"'.format(reverse('accounts:password_reset')),
+                            status_code=429)
+
+    def test_sin_bloqueo_no_hay_aviso(self):
+        response = Client().get(reverse('accounts:login'))
+        self.assertNotContains(response, 'Demasiados intentos fallidos')
+
+
 class PasswordResetMaquetaTests(TestCase):
     """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
 

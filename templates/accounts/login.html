@@ -2,6 +2,20 @@
 {% comment %}Pantalla 03 · Ingreso (maqueta_sumaclaridad/03-ingreso.html, estados vacío y error).{% endcomment %}
 {% block title %}Entrar{% endblock %}
 {% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block before_main %}
+{% if bloqueo %}
+{% comment %}SPEC 10 · bloqueo por fuerza bruta (apps/accounts/lockout.py): aviso sysmsg de error.{% endcomment %}
+<div class="sysmsg sysmsg--error" role="alert">
+  <div class="container sysmsg__inner">
+    <span class="sysmsg__icon" aria-hidden="true">!</span>
+    <p class="sysmsg__text">{{ bloqueo }}</p>
+    <button type="button" class="sysmsg__close" data-dismiss aria-label="Cerrar mensaje">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
 {% block content %}
 <section class="page-hero on-dark">
   <div class="container container--narrow">

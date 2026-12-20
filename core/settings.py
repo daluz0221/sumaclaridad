@@ -201,6 +201,8 @@ AXES_RESET_ON_SUCCESS = True
 AXES_USERNAME_FORM_FIELD = 'username'
 # Solo se guardan los fallos, nunca los inicios de sesión correctos (RGPD).
 AXES_DISABLE_ACCESS_LOG = True
+# Pantalla de bloqueo: la 03 con el aviso sysmsg; en /admin/, el login del admin con el error.
+AXES_LOCKOUT_CALLABLE = 'apps.accounts.lockout.respuesta_bloqueo'
 # Número de proxies delante de Django. Vacío en local; 1 detrás de Caddy (SPEC 08).
 _axes_proxy_count = os.getenv('AXES_IPWARE_PROXY_COUNT', '').strip()
 AXES_IPWARE_PROXY_COUNT = int(_axes_proxy_count) if _axes_proxy_count else None
