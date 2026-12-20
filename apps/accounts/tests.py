@@ -574,6 +574,120 @@ class PantallaBloqueoTests(TestCase):
         self.assertNotContains(response, 'Demasiados intentos fallidos')
 
 
+class DesbloqueoTests(TestCase):
+    """SPEC 10 · paso 4: desbloqueo al recuperar la contraseña, desde el admin y por tiempo."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email='desb@test.com', password='Secreta123!', name='D',
+                                             phone='3001112233', position='Jefa')
+
+    def _login(self, password, ip='10.0.0.1'):
+        client = Client()
+        response = client.post(reverse('accounts:login'), {'username': 'desb@test.com', 'password': password},
+                               REMOTE_ADDR=ip)
+        return client, response
+
+    def _bloquear(self):
+        for _ in range(5):
+            self._login('incorrecta')
+        _, response = self._login('Secreta123!')
+        self.assertEqual(response.status_code, 429)
+
+    def _entra(self, password='Secreta123!'):
+        client, response = self._login(password)
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+        self.assertIn('_auth_user_id', client.session)
+
+    def test_recuperar_la_contrasena_desbloquea_el_correo(self):
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        self._bloquear()
+        client = Client(REMOTE_ADDR='10.0.0.99')
+        confirm_url = reverse('accounts:password_reset_confirm', kwargs={
+            'uidb64': urlsafe_base64_encode(force_bytes(self.user.pk)),
+            'token': default_token_generator.make_token(self.user),
+        })
+        response = client.get(confirm_url, follow=True)
+        client.post(response.redirect_chain[-1][0], {
+            'new_password1': 'NuevaClave2026!',
+            'new_password2': 'NuevaClave2026!',
+        })
+        from axes.models import AccessAttempt
+        self.assertFalse(AccessAttempt.objects.filter(username='desb@test.com').exists())
+        self._entra('NuevaClave2026!')
+
+    def test_borrar_el_intento_en_el_admin_desbloquea(self):
+        from axes.models import AccessAttempt
+        self._bloquear()
+        admin_user = User.objects.create_superuser(email='admin@test.com', password='Secreta123!', name='A',
+                                                   phone='3000000001', position='Admin')
+        admin_client = Client()
+        admin_client.force_login(admin_user)
+        attempt = AccessAttempt.objects.get(username='desb@test.com')
+        response = admin_client.post(
+            reverse('admin:axes_accessattempt_delete', args=[attempt.pk]), {'post': 'yes'})
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(AccessAttempt.objects.filter(pk=attempt.pk).exists())
+        self._entra()
+
+    def test_pasados_30_minutos_se_vuelve_a_entrar(self):
+        from datetime import timedelta
+        from axes.models import AccessAttempt
+        self._bloquear()
+        AccessAttempt.objects.update(attempt_time=timezone.now() - timedelta(minutes=31))
+        self._entra()
+
+    def test_a_los_29_minutos_sigue_bloqueado(self):
+        from datetime import timedelta
+        from axes.models import AccessAttempt
+        self._bloquear()
+        AccessAttempt.objects.update(attempt_time=timezone.now() - timedelta(minutes=29))
+        _, response = self._login('Secreta123!')
+        self.assertEqual(response.status_code, 429)
+
+
+class LimpiarIntentosAccesoTests(TestCase):
+    """SPEC 10 · paso 4: el comando borra los intentos de más de 30 días."""
+
+    def _intento(self, username, dias):
+        from datetime import timedelta
+        from axes.models import AccessAttempt, AccessFailureLog
+        datos = dict(username=username, ip_address='10.0.0.1', user_agent='', http_accept='',
+                     path_info='/accounts/login/')
+        attempt = AccessAttempt.objects.create(get_data='', post_data='', failures_since_start=1, **datos)
+        log = AccessFailureLog.objects.create(**datos)
+        cuando = timezone.now() - timedelta(days=dias)
+        AccessAttempt.objects.filter(pk=attempt.pk).update(attempt_time=cuando)
+        AccessFailureLog.objects.filter(pk=log.pk).update(attempt_time=cuando)
+
+    def setUp(self):
+        self._intento('viejo@test.com', 31)
+        self._intento('reciente@test.com', 29)
+
+    def _ejecutar(self, *args):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command('limpiar_intentos_acceso', *args, stdout=out)
+        return out.getvalue()
+
+    def test_borra_los_de_mas_de_30_dias_y_conserva_los_recientes(self):
+        from axes.models import AccessAttempt, AccessFailureLog
+        salida = self._ejecutar()
+        self.assertIn('Borrados 1 intento(s) y 1 registro(s) de fallos', salida)
+        for modelo in (AccessAttempt, AccessFailureLog):
+            with self.subTest(modelo=modelo.__name__):
+                self.assertEqual(list(modelo.objects.values_list('username', flat=True)), ['reciente@test.com'])
+
+    def test_dry_run_no_borra_nada(self):
+        from axes.models import AccessAttempt, AccessFailureLog
+        salida = self._ejecutar('--dry-run')
+        self.assertIn('Simulación: se borrarían 1 intento(s) y 1 registro(s) de fallos', salida)
+        self.assertEqual(AccessAttempt.objects.count(), 2)
+        self.assertEqual(AccessFailureLog.objects.count(), 2)
+
+
 class PasswordResetMaquetaTests(TestCase):
     """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
 

@@ -1,3 +1,4 @@
+from axes.utils import reset as axes_reset
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -138,6 +139,13 @@ class UserPasswordResetConfirmView(PasswordResetConfirmView):
     form_class = MaquetaSetPasswordForm
     template_name = 'accounts/password_reset_confirm.html'
     success_url = reverse_lazy('accounts:password_reset_complete')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        # SPEC 10: quien recupera la contraseña demuestra ser el dueño del correo;
+        # se borran sus bloqueos de axes desde cualquier IP.
+        axes_reset(username=form.user.email)
+        return response
 
 class UserPasswordResetCompleteView(PasswordResetCompleteView):
     template_name = 'accounts/password_reset_complete.html'
