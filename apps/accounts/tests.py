@@ -846,6 +846,122 @@ class LimiteRegistroTests(TestCase):
         self.assertContains(self._registrar(5), self.ERROR)
 
 
+class HistorialConsentimientosTests(TestCase):
+    """SPEC 10 · paso 7: cada aceptación queda en `ConsentimientoAceptado`."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _publicar(self, ambito, vigente_desde):
+        legal = LegalDocument.objects.get(documento='consentimiento', ambito=ambito)
+        LegalSection.objects.create(documento=legal, orden=1, titulo_es='Datos', cuerpo_es='Texto.')
+        legal.publicado = True
+        legal.vigente_desde = vigente_desde
+        legal.save()
+
+    def _registrar(self):
+        self.client.cookies['ambito_legal'] = 'espana'
+        response = self.client.post(reverse('accounts:register'), {
+            'name': 'Ana María Torres',
+            'email': 'ana@empresa.com',
+            'phone_prefix': '+34',
+            'phone_number': '600 123 456',
+            'position': 'Jefa de operaciones',
+            'company': '',
+            'profession': '',
+            'password1': 'Claridad2026!',
+            'password2': 'Claridad2026!',
+            'accepted_consent': True,
+        })
+        self.assertEqual(response.status_code, 302)
+        return User.objects.get(email='ana@empresa.com')
+
+    def test_el_registro_crea_su_historial_con_ambito_y_version(self):
+        from apps.accounts.models import ConsentimientoAceptado
+        self._publicar('espana', date(2026, 6, 1))
+        user = self._registrar()
+        registro = ConsentimientoAceptado.objects.get(user=user)
+        self.assertEqual(registro.origen, ConsentimientoAceptado.Origen.REGISTRO)
+        self.assertEqual(registro.ambito, 'espana')
+        self.assertEqual(registro.version, date(2026, 6, 1))
+        self.assertEqual(registro.aceptado_en, user.consent_date)
+
+    def test_con_el_texto_sin_publicar_la_version_queda_nula(self):
+        from apps.accounts.models import ConsentimientoAceptado
+        user = self._registrar()
+        registro = ConsentimientoAceptado.objects.get(user=user)
+        self.assertEqual(registro.ambito, 'espana')
+        self.assertIsNone(registro.version)
+
+    def test_la_migracion_de_datos_crea_uno_por_usuario_con_consentimiento(self):
+        import importlib
+        from django.apps import apps as django_apps
+        from apps.accounts.models import ConsentimientoAceptado
+        migracion = importlib.import_module(
+            'apps.accounts.migrations.0007_historial_consentimientos_existentes')
+        con = User.objects.create_user(email='con@test.com', password='x', name='C', phone='1', position='p')
+        con.accepted_consent = True
+        con.consent_date = timezone.now()
+        con.consent_scope = 'latam'
+        con.consent_version = date(2026, 1, 15)
+        con.save()
+        eliminado = User.objects.create_user(email='elim@test.com', password='x', name='E', phone='1',
+                                             position='p')
+        eliminado.accepted_consent = True
+        eliminado.consent_date = timezone.now()
+        eliminado.save()
+        eliminado.delete()
+        User.objects.create_user(email='sin@test.com', password='x', name='S', phone='1', position='p')
+        sin_fecha = User.objects.create_user(email='sinfecha@test.com', password='x', name='F', phone='1',
+                                             position='p')
+        sin_fecha.accepted_consent = True
+        sin_fecha.save()
+
+        migracion.crear_historial(django_apps, None)
+
+        registros = ConsentimientoAceptado.objects.all()
+        self.assertEqual(sorted(r.user.email for r in registros), ['con@test.com', 'elim@test.com'])
+        registro = registros.get(user=con)
+        self.assertEqual(registro.origen, ConsentimientoAceptado.Origen.MIGRACION)
+        self.assertEqual(registro.get_origen_display(), 'Anterior a la SPEC 10')
+        self.assertEqual((registro.ambito, registro.version, registro.aceptado_en),
+                         ('latam', date(2026, 1, 15), con.consent_date))
+
+    def test_el_admin_no_permite_anadir_cambiar_ni_eliminar(self):
+        from apps.accounts.models import ConsentimientoAceptado
+        user = self._registrar()
+        registro = ConsentimientoAceptado.objects.get(user=user)
+        admin_user = User.objects.create_superuser(email='admin@test.com', password='x', name='A',
+                                                   phone='1', position='Admin')
+        client = Client()
+        client.force_login(admin_user)
+
+        listado = client.get(reverse('admin:accounts_consentimientoaceptado_changelist'))
+        self.assertContains(listado, 'ana@empresa.com')
+        ficha = reverse('admin:accounts_consentimientoaceptado_change', args=[registro.pk])
+        self.assertEqual(client.get(ficha).status_code, 200)
+
+        self.assertEqual(client.get(reverse('admin:accounts_consentimientoaceptado_add')).status_code, 403)
+        client.post(ficha, {'ambito': 'latam', 'origen': 'migracion'})
+        registro.refresh_from_db()
+        self.assertEqual((registro.ambito, registro.origen), ('espana', 'registro'))
+        borrar = reverse('admin:accounts_consentimientoaceptado_delete', args=[registro.pk])
+        self.assertEqual(client.post(borrar, {'post': 'yes'}).status_code, 403)
+        self.assertTrue(ConsentimientoAceptado.objects.filter(pk=registro.pk).exists())
+
+    def test_la_ficha_del_usuario_muestra_el_historial(self):
+        user = self._registrar()
+        admin_user = User.objects.create_superuser(email='admin@test.com', password='x', name='A',
+                                                   phone='1', position='Admin')
+        client = Client()
+        client.force_login(admin_user)
+        response = client.get(reverse('admin:accounts_user_change', args=[user.pk]))
+        self.assertContains(response, 'Historial de consentimientos')
+        self.assertContains(response, 'Registro')
+
+
 class PasswordResetMaquetaTests(TestCase):
     """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
 

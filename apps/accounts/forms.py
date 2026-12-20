@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 from django.utils import timezone
 from django.contrib.auth.forms import (
     AuthenticationForm,
@@ -12,6 +13,8 @@ from django.template.loader import render_to_string
 from apps.notifications.models import SentEmail
 from apps.notifications.services import registrar_correo
 from apps.pages.models import LegalDocument
+
+from .models import ConsentimientoAceptado
 
 User = get_user_model()
 
@@ -200,7 +203,10 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
             .first()
         )
         if commit:
-            user.save()
+            with transaction.atomic():
+                user.save()
+                # SPEC 10: historial de consentimientos, también con la versión vacía.
+                ConsentimientoAceptado.registrar(user, ConsentimientoAceptado.Origen.REGISTRO)
         return user
 
 

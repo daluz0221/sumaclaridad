@@ -68,3 +68,46 @@ class User(SoftDeleteModel, AbstractBaseUser, PermissionsMixin):
     def _campos_al_restaurar(self):
         self.is_active = True
         return ['is_active']
+
+
+class ConsentimientoAceptado(models.Model):
+    """
+    SPEC 10 · historial de aceptaciones del consentimiento: quién aceptó qué versión y cuándo.
+
+    Es un registro legal (RGPD): no usa el borrado lógico, no entra en la cascada del
+    usuario (PROTECT) y en el admin es de solo lectura. No guarda la IP.
+    `User.consent_*` sigue siendo la última aceptación.
+    """
+
+    class Origen(models.TextChoices):
+        REGISTRO = 'registro', 'Registro'
+        REACEPTACION = 'reaceptacion', 'Nueva versión'
+        MIGRACION = 'migracion', 'Anterior a la SPEC 10'
+
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name='consentimientos', verbose_name='usuario',
+    )
+    ambito = models.CharField('ámbito', max_length=10, choices=AMBITOS)
+    # vigente_desde del texto aceptado; None si no estaba publicado.
+    version = models.DateField('versión', null=True, blank=True)
+    aceptado_en = models.DateTimeField('aceptado el')
+    origen = models.CharField(max_length=15, choices=Origen.choices)
+
+    class Meta:
+        ordering = ['-aceptado_en']
+        verbose_name = 'consentimiento aceptado'
+        verbose_name_plural = 'historial de consentimientos'
+
+    def __str__(self):
+        return f'{self.user} · {self.get_ambito_display()} · {self.version or "sin versión"}'
+
+    @classmethod
+    def registrar(cls, user, origen):
+        """Crea el registro con la última aceptación guardada en el usuario."""
+        return cls.objects.create(
+            user=user,
+            ambito=user.consent_scope,
+            version=user.consent_version,
+            aceptado_en=user.consent_date,
+            origen=origen,
+        )
