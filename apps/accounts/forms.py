@@ -1,4 +1,5 @@
 from django import forms
+from django.db import transaction
 from django.utils import timezone
 from django.contrib.auth.forms import (
     AuthenticationForm,
@@ -12,6 +13,8 @@ from django.template.loader import render_to_string
 from apps.notifications.models import SentEmail
 from apps.notifications.services import registrar_correo
 from apps.pages.models import LegalDocument
+
+from .models import ConsentimientoAceptado
 
 User = get_user_model()
 
@@ -200,8 +203,23 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
             .first()
         )
         if commit:
-            user.save()
+            with transaction.atomic():
+                user.save()
+                # SPEC 10: historial de consentimientos, también con la versión vacía.
+                ConsentimientoAceptado.registrar(user, ConsentimientoAceptado.Origen.REGISTRO)
         return user
+
+
+class ConsentimientoForm(MaquetaFormMixin, forms.Form):
+    """SPEC 10 · volver a aceptar el consentimiento vigente. Mismo error que el registro."""
+
+    accepted_consent = forms.BooleanField(
+        label='Acepto el tratamiento de mis datos según el texto de consentimiento.',
+        widget=forms.CheckboxInput(attrs={
+            'data-msg-required': 'Marca la casilla de consentimiento para crear la cuenta.',
+        }),
+        error_messages={'required': 'Marca la casilla de consentimiento para crear la cuenta.'},
+    )
 
 
 class LoginForm(MaquetaFormMixin, AuthenticationForm):

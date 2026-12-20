@@ -4,6 +4,7 @@ from apps.documents.views import MiCertificadoDownloadView
 
 from .views import (
     AccessDeniedView,
+    ConsentimientoView,
     ProfileView,
     RegisterView,
     UserLoginView,
@@ -26,5 +27,6 @@ urlpatterns = [
     path('password-reset/done/', UserPasswordResetDoneView.as_view(), name='password_reset_done'),
     path('password-reset/confirm/<uidb64>/<token>/', UserPasswordResetConfirmView.as_view(), name='password_reset_confirm'),
     path('password-reset/complete/', UserPasswordResetCompleteView.as_view(), name='password_reset_complete'),
+    path('consentimiento/', ConsentimientoView.as_view(), name='consentimiento'),
     path('access-denied/', AccessDeniedView.as_view(), name='access_denied'),
 ]

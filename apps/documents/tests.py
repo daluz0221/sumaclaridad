@@ -71,7 +71,7 @@ class PdfDownloadGuardTests(TestCase):
         self.assertIn('/accounts/login/', response.url)
 
     def test_sin_matricula_403(self):
-        self.client.login(email='alum@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='alum@test.com'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
 
@@ -80,7 +80,7 @@ class PdfDownloadGuardTests(TestCase):
     def test_matricula_vigente_redirige_a_url_firmada(self, _mock):
         enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         enrollment.activate()
-        self.client.login(email='alum@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='alum@test.com'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, 'https://signed.example/file.pdf')
@@ -90,7 +90,7 @@ class PdfDownloadGuardTests(TestCase):
         self.resource.save(update_fields=['pdf_ref'])
         enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         enrollment.activate()
-        self.client.login(email='alum@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='alum@test.com'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 404)
 
@@ -136,7 +136,7 @@ class CertificateDownloadTests(TestCase):
 
     def test_pendiente_redirige_al_listado(self):
         # SPEC 06b: el certificado no disponible redirige a la pantalla 08 (antes, 403).
-        self.client.login(email='cert-dl@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='cert-dl@test.com'))
         response = self.client.get(self.url)
         self.assertRedirects(
             response,
@@ -157,7 +157,7 @@ class CertificateDownloadTests(TestCase):
             generado_en=timezone.now(),
             s3_key='certificates/1/abc123.pdf',
         )
-        self.client.login(email='cert-dl@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='cert-dl@test.com'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, 'https://signed.example/cert.pdf')
@@ -173,7 +173,7 @@ class CertificateDownloadTests(TestCase):
             generado_en=timezone.now(),
             s3_key='certificates/1/abc123.pdf',
         )
-        self.client.login(email='cert-dl@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='cert-dl@test.com'))
         response = self.client.get(self.url)
         # SPEC 06b: redirige a la pantalla 08 en vez de 403; no se entrega el PDF.
         self.assertRedirects(
@@ -260,7 +260,7 @@ class LocalDownloadTests(TestCase):
         self.enrollment.activate()
 
     def _aprobar_desde_admin(self):
-        self.client.login(email='admin-local@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='admin-local@test.com'))
         row = ModuleCompletion.objects.get(enrollment=self.enrollment, module=self.module)
         response = self.client.post(
             reverse('admin:enrollment_modulecompletion_changelist'),
@@ -278,7 +278,7 @@ class LocalDownloadTests(TestCase):
 
     def test_descargar_certificado_local_devuelve_pdf(self):
         self._aprobar_desde_admin()
-        self.client.login(email='local@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='local@test.com'))
         response = self.client.get(
             reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
         )
@@ -309,7 +309,7 @@ class LocalDownloadTests(TestCase):
         save_private('pdfs/curso-local/unico/guia.pdf', _minimal_pdf_bytes())
         url = self._pdf_resource('pdfs/curso-local/unico/guia.pdf')
 
-        self.client.login(email='local@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='local@test.com'))
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/pdf')
@@ -325,13 +325,13 @@ class LocalDownloadTests(TestCase):
         from apps.documents.storage import save_private
         save_private('pdfs/curso-local/unico/guia.pdf', _minimal_pdf_bytes())
         url = self._pdf_resource('pdfs/curso-local/unico/guia.pdf')
-        self.client.login(email='local@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='local@test.com'))
         self.client.get(url)
         self.assertFalse((Path(self._tmp.name) / 'tmp').exists())
 
     def test_pdf_ref_fuera_del_almacenamiento_responde_404(self):
         url = self._pdf_resource('../../core/settings.py')
-        self.client.login(email='local@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='local@test.com'))
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
@@ -382,7 +382,7 @@ class CertificateDownloadLimitTests(TestCase):
         self.url_perfil = reverse('accounts:profile')
 
     def _login(self, email='limite@test.com'):
-        self.client.login(email=email, password='Secreta123!')
+        self.client.force_login(User.objects.get(email=email))
 
     def _mensajes(self, response):
         return [str(m) for m in response.wsgi_request._messages]

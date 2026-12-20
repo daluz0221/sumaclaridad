@@ -175,7 +175,7 @@ class LegalDocumentAdmin(admin.ModelAdmin):
     """Seis documentos fijos, creados por migración: se editan, no se añaden ni se borran."""
 
     list_display = ('documento', 'ambito', 'publicado', 'vigente_desde', 'actualizado_en')
-    fields = ('documento', 'ambito', 'publicado', 'vigente_desde', 'actualizado_en')
+    fields = ('documento', 'ambito', 'publicado', 'vigente_desde', 'correo_contacto', 'actualizado_en')
     readonly_fields = ('documento', 'ambito', 'actualizado_en')
     inlines = [LegalSectionInline]
 

@@ -4,10 +4,47 @@ from django.utils.translation import gettext_lazy as _
 
 from core.soft_delete_admin import SoftDeleteAdminMixin
 
-from .models import User
+from .models import ConsentimientoAceptado, User
+
+CAMPOS_CONSENTIMIENTO = ('ambito', 'version', 'aceptado_en', 'origen')
+
+
+class SoloLecturaMixin:
+    """SPEC 10: el historial de consentimientos es un registro legal; nadie lo añade, cambia ni elimina."""
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class ConsentimientoAceptadoInline(SoloLecturaMixin, admin.TabularInline):
+    model = ConsentimientoAceptado
+    fields = CAMPOS_CONSENTIMIENTO
+    readonly_fields = CAMPOS_CONSENTIMIENTO
+    extra = 0
+    can_delete = False
+    verbose_name_plural = 'Historial de consentimientos'
+
+
+@admin.register(ConsentimientoAceptado)
+class ConsentimientoAceptadoAdmin(SoloLecturaMixin, admin.ModelAdmin):
+    list_display = ('user', 'ambito', 'version', 'aceptado_en', 'origen')
+    list_filter = ('ambito', 'origen')
+    search_fields = ('user__email', 'user__name')
+    list_select_related = ('user',)
+    date_hierarchy = 'aceptado_en'
+    fields = ('user',) + CAMPOS_CONSENTIMIENTO
+    readonly_fields = fields
+
 
 @admin.register(User)
 class UserAdmin(SoftDeleteAdminMixin, DjangoUserAdmin):
+    inlines = [ConsentimientoAceptadoInline]
     ordering = ('-date_joined',)
     list_display = (
         'email',

@@ -1,10 +1,13 @@
 asgiref==3.12.1
 charset-normalizer==3.4.9
 Django==5.2
+django-axes[ipware]==9.1.0
+django-ipware==9.0.1
 pillow==12.3.0
 psycopg2-binary==2.9.10
 python-dateutil==2.9.0.post0
 python-dotenv==1.1.0
+python-ipware==5.0.1
 reportlab==5.0.0
 boto3==1.43.108
 botocore==1.43.108

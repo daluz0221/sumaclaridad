@@ -1,6 +1,6 @@
 # SPEC 10 — Cuenta y seguridad: fuerza bruta, límites de envío, registro con sesión y consentimiento vigente
 
-> **Estado:** Borrador
+> **Estado:** Implementado
 > **Depende de:** SPEC 05b, SPEC 06
 > **Fecha:** 2026-12-19
 > **Objetivo:** Que el login resista la fuerza bruta, que el registro y la recuperación de contraseña no se puedan usar en masa, que el registro no se muestre con la sesión iniciada y que cada alumno acepte el consentimiento vigente antes de usar la parte privada.
@@ -143,6 +143,7 @@ En `core/settings.py`:
 | `AXES_COOLOFF_TIME` | `timedelta(minutes=30)` |
 | `AXES_LOCKOUT_PARAMETERS` | `[['username', 'ip_address']]` |
 | `AXES_RESET_ON_SUCCESS` | `True` |
+| `AXES_USERNAME_FORM_FIELD` | `'username'` (el login y el admin envían el correo en ese campo; sin esto axes usa `USERNAME_FIELD` y no bloquea por correo) |
 | `AXES_DISABLE_ACCESS_LOG` | `True` (no guarda los inicios de sesión correctos) |
 | `AXES_LOCKOUT_CALLABLE` | `'apps.accounts.lockout.respuesta_bloqueo'` |
 | `AXES_IPWARE_PROXY_COUNT` | de `.env` (`AXES_IPWARE_PROXY_COUNT`). Vacía en local. `1` detrás de Caddy (SPEC 08) |
@@ -277,34 +278,34 @@ Comportamiento:
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] Un usuario con la sesión iniciada que entra en `/accounts/register/` acaba en Mi cuenta.
-- [ ] Recuperar contraseña sigue accesible con la sesión iniciada.
-- [ ] Tras 5 fallos con el mismo correo desde la misma IP, el login queda bloqueado 30 minutos, también con la contraseña correcta.
-- [ ] El mismo correo desde otra IP puede iniciar sesión.
-- [ ] Un correo inexistente se bloquea igual y muestra el mismo mensaje.
-- [ ] El bloqueado ve la pantalla 03 con "Demasiados intentos fallidos. Vuelve a intentarlo en 30 minutos o recupera tu contraseña." y el enlace a recuperar.
-- [ ] `/admin/login/` se bloquea con las mismas reglas y muestra el motivo, sin error 500.
-- [ ] Recuperar la contraseña desbloquea el correo.
-- [ ] Borrar el intento en Admin → Axes → Access attempts desbloquea.
-- [ ] No se guarda ningún registro de los inicios de sesión correctos.
-- [ ] `limpiar_intentos_acceso` borra los intentos de más de 30 días y conserva los recientes.
-- [ ] Más de 3 recuperaciones por hora al mismo correo, o más de 10 desde la misma IP, no envían correo y muestran la misma pantalla de "correo enviado".
-- [ ] Más de 5 cuentas por hora desde la misma IP no se crean y el formulario muestra el error.
-- [ ] Los contadores se comparten entre procesos: viven en PostgreSQL (`DatabaseCache`), y `createcachetable` se ejecuta al arrancar el contenedor.
-- [ ] Cada registro y cada reaceptación crean un `ConsentimientoAceptado` con el ámbito, la versión y la fecha.
-- [ ] Los usuarios que ya tenían consentimiento tienen un registro con origen "Anterior a la SPEC 10".
-- [ ] El historial se ve en el admin y no se puede añadir, cambiar ni eliminar.
-- [ ] Al publicar una `vigente_desde` posterior a la del alumno, el alumno no entra a ninguna página privada hasta aceptarla.
-- [ ] Con el consentimiento pendiente, la Home, los textos legales, cerrar sesión y recuperar contraseña siguen accesibles.
-- [ ] Un usuario sin ámbito ve el consentimiento del ámbito del visitante, y al aceptar se guarda en su perfil.
-- [ ] El staff nunca ve la pantalla del consentimiento.
-- [ ] Sin consentimiento publicado en el ámbito del alumno, no se le pide nada.
-- [ ] Con `correo_contacto`, la pantalla muestra "Si no estás de acuerdo, escríbenos a {correo} para darte de baja."; sin él, no muestra la frase.
-- [ ] Tras aceptar, el alumno vuelve a la página que había pedido.
-- [ ] El README explica el bloqueo, los límites, la caché y el consentimiento vigente.
-- [ ] `specs/pendientes-para-afinar.md` marca los puntos 4, 15 y 18 como resueltos, actualiza el 10 y el 17 y tiene el punto nuevo 23.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] Un usuario con la sesión iniciada que entra en `/accounts/register/` acaba en Mi cuenta.
+- [x] Recuperar contraseña sigue accesible con la sesión iniciada.
+- [x] Tras 5 fallos con el mismo correo desde la misma IP, el login queda bloqueado 30 minutos, también con la contraseña correcta.
+- [x] El mismo correo desde otra IP puede iniciar sesión.
+- [x] Un correo inexistente se bloquea igual y muestra el mismo mensaje.
+- [x] El bloqueado ve la pantalla 03 con "Demasiados intentos fallidos. Vuelve a intentarlo en 30 minutos o recupera tu contraseña." y el enlace a recuperar.
+- [x] `/admin/login/` se bloquea con las mismas reglas y muestra el motivo, sin error 500.
+- [x] Recuperar la contraseña desbloquea el correo.
+- [x] Borrar el intento en Admin → Axes → Access attempts desbloquea.
+- [x] No se guarda ningún registro de los inicios de sesión correctos.
+- [x] `limpiar_intentos_acceso` borra los intentos de más de 30 días y conserva los recientes.
+- [x] Más de 3 recuperaciones por hora al mismo correo, o más de 10 desde la misma IP, no envían correo y muestran la misma pantalla de "correo enviado".
+- [x] Más de 5 cuentas por hora desde la misma IP no se crean y el formulario muestra el error.
+- [x] Los contadores se comparten entre procesos: viven en PostgreSQL (`DatabaseCache`), y `createcachetable` se ejecuta al arrancar el contenedor.
+- [x] Cada registro y cada reaceptación crean un `ConsentimientoAceptado` con el ámbito, la versión y la fecha.
+- [x] Los usuarios que ya tenían consentimiento tienen un registro con origen "Anterior a la SPEC 10".
+- [x] El historial se ve en el admin y no se puede añadir, cambiar ni eliminar.
+- [x] Al publicar una `vigente_desde` posterior a la del alumno, el alumno no entra a ninguna página privada hasta aceptarla.
+- [x] Con el consentimiento pendiente, la Home, los textos legales, cerrar sesión y recuperar contraseña siguen accesibles.
+- [x] Un usuario sin ámbito ve el consentimiento del ámbito del visitante, y al aceptar se guarda en su perfil.
+- [x] El staff nunca ve la pantalla del consentimiento.
+- [x] Sin consentimiento publicado en el ámbito del alumno, no se le pide nada.
+- [x] Con `correo_contacto`, la pantalla muestra "Si no estás de acuerdo, escríbenos a {correo} para darte de baja."; sin él, no muestra la frase.
+- [x] Tras aceptar, el alumno vuelve a la página que había pedido.
+- [x] El README explica el bloqueo, los límites, la caché y el consentimiento vigente.
+- [x] `specs/pendientes-para-afinar.md` marca los puntos 4, 15 y 18 como resueltos, actualiza el 10 y el 17 y tiene el punto nuevo 23.
 
 ---
 

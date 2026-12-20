@@ -730,9 +730,35 @@ class LegalDocumentAdminTests(TestCase):
         self.assertNotContains(self.client.get(self.url), borrar)
         self.assertEqual(LegalDocument.objects.count(), 6)
 
+    def test_correo_de_contacto_se_guarda_desde_el_admin(self):
+        """SPEC 10 · paso 8."""
+        self.assertContains(self.client.get(self.url), 'name="correo_contacto"')
+        data = self._payload(publicado=False, vigente_desde='')
+        data['correo_contacto'] = 'privacidad@sumaclaridad.com'
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.documento.refresh_from_db()
+        self.assertEqual(self.documento.correo_contacto, 'privacidad@sumaclaridad.com')
+
+    def test_correo_de_contacto_puede_quedar_vacio(self):
+        """SPEC 10 · paso 8."""
+        LegalDocument.objects.filter(pk=self.documento.pk).update(correo_contacto='antes@sumaclaridad.com')
+        data = self._payload(publicado=False, vigente_desde='')
+        data['correo_contacto'] = ''
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+        self.documento.refresh_from_db()
+        self.assertEqual(self.documento.correo_contacto, '')
+
+    def test_correo_de_contacto_invalido_no_guarda(self):
+        """SPEC 10 · paso 8."""
+        data = self._payload(publicado=False, vigente_desde='')
+        data['correo_contacto'] = 'no-es-un-correo'
+        self.assertEqual(self.client.post(self.url, data).status_code, 200)
+        self.documento.refresh_from_db()
+        self.assertEqual(self.documento.correo_contacto, '')
+
     def test_documento_y_ambito_son_de_solo_lectura(self):
         form = self.client.get(self.url).context['adminform'].form
-        self.assertEqual(set(form.fields), {'publicado', 'vigente_desde'})
+        self.assertEqual(set(form.fields), {'publicado', 'vigente_desde', 'correo_contacto'})
 
     def test_el_usuario_muestra_ambito_y_version_de_solo_lectura(self):
         usuario = crear_usuario('consentimiento@test.com')

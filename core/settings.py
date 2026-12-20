@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 import os
 from dotenv import load_dotenv
@@ -46,6 +47,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'axes',
 ]
 
 
@@ -70,9 +72,13 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # SPEC 10: consentimiento vigente pendiente → pantalla para aceptarlo (antes del curso).
+    'apps.accounts.middleware.ConsentimientoMiddleware',
     'apps.accounts.middleware.EnrollmentMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # SPEC 10: django-axes va al final de la lista.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'core.urls'
@@ -178,10 +184,41 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# SPEC 10 · caché compartida en PostgreSQL para los límites de envío (apps/accounts/limites.py).
+# Se comparte entre los procesos de Gunicorn sin añadir servicios. La tabla la crea
+# `createcachetable` al arrancar el contenedor (docker/entrypoint.sh).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'cache_django',
+    }
+}
+
 LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'accounts:profile'
 LOGOUT_REDIRECT_URL = 'accounts:login'
 
+# SPEC 10 · fuerza bruta en el login con django-axes.
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=30)
+# Se bloquea la combinación de correo e IP: los alumnos de una oficina comparten IP.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_RESET_ON_SUCCESS = True
+# El login y el admin envían el correo en el campo 'username' (AuthenticationForm).
+# Sin esto, axes usaría USERNAME_FIELD ('email') y no sabría qué correo falla.
+AXES_USERNAME_FORM_FIELD = 'username'
+# Solo se guardan los fallos, nunca los inicios de sesión correctos (RGPD).
+AXES_DISABLE_ACCESS_LOG = True
+# Pantalla de bloqueo: la 03 con el aviso sysmsg; en /admin/, el login del admin con el error.
+AXES_LOCKOUT_CALLABLE = 'apps.accounts.lockout.respuesta_bloqueo'
+# Número de proxies delante de Django. Vacío en local; 1 detrás de Caddy (SPEC 08).
+_axes_proxy_count = os.getenv('AXES_IPWARE_PROXY_COUNT', '').strip()
+AXES_IPWARE_PROXY_COUNT = int(_axes_proxy_count) if _axes_proxy_count else None
+AXES_VERBOSE = False
 
 EMAIL_BACKEND = os.getenv(
     'EMAIL_BACKEND',

@@ -23,6 +23,7 @@ El comando se puede repetir: no duplica nada ni borra los módulos añadidos a m
 - Curso (requiere matrícula activa): http://localhost:8000/curso/
 - Opinión del alumno (requiere sesión): http://localhost:8000/accounts/opinion/
 - Textos legales: http://localhost:8000/legal/ — públicos. Redirige a la política de privacidad del ámbito del visitante.
+- Aceptar el consentimiento vigente (requiere sesión): http://localhost:8000/accounts/consentimiento/
 
 ## Idioma
 La interfaz y el contenido se muestran solo en español.
@@ -97,8 +98,32 @@ Política de privacidad, términos y condiciones y consentimiento de datos, para
 - **Versión:** la fecha "vigente desde", que se muestra como "Última actualización". No cambia sola: se cambia a mano cuando el cambio es relevante. Una errata no la cambia.
 - **Ámbito del visitante:** decide los enlaces del pie, del registro y de la cuenta. Es la cookie `ambito_legal` (un año), que se guarda con el selector del pie. Sin cookie, España si la primera preferencia de idioma del navegador es `es-ES`, y LATAM en los demás casos. La página legal muestra siempre el ámbito de su URL.
 - **Al registrarse** se guardan en el usuario el ámbito (`consent_scope`) y la fecha de vigencia del consentimiento de ese ámbito (`consent_version`). Si ese consentimiento no está publicado, la versión queda vacía y la cuenta se crea igual. Los usuarios anteriores a la SPEC 05b no tienen ámbito ni versión. Los dos campos se ven en Admin → Users, de solo lectura.
+- **Volver a aceptar el consentimiento:** al publicar el consentimiento de un ámbito con una "vigente desde" posterior a la versión del alumno (o con el alumno sin versión), el alumno no entra a ninguna página privada hasta aceptarlo. Todas lo llevan a `/accounts/consentimiento/?next=<página>`, y al aceptar vuelve a la página que había pedido.
+  - **Siguen accesibles:** la Home, los textos legales, cerrar sesión, recuperar contraseña, los archivos estáticos y el admin. Es una lista blanca: cualquier página privada nueva queda protegida sola.
+  - **Nunca se pide** al staff ni a los superusuarios, ni si el consentimiento del ámbito no está publicado.
+  - **Usuarios sin ámbito:** ven el consentimiento del ámbito del visitante, y al aceptar se guarda en su perfil.
+  - **Correo de contacto:** campo "correo de contacto" de cada texto legal, en Admin → Textos legales. Solo lo muestra la pantalla del consentimiento: "Si no estás de acuerdo, escríbenos a {correo} para darte de baja.". Sin correo, no aparece la frase.
+- **Historial de consentimientos:** Admin → Historial de consentimientos, y un bloque de solo lectura en la ficha de cada usuario. Cada registro y cada nueva aceptación guardan el ámbito, la versión ("vigente desde") y la fecha. Los usuarios que ya tenían consentimiento antes de la SPEC 10 tienen un registro con origen "Anterior a la SPEC 10". Nadie puede añadir, cambiar ni eliminar registros. No se guarda la IP. `consent_scope`, `consent_version` y `consent_date` del usuario siguen siendo la última aceptación.
 
-Las reglas están en `apps/pages/services.py` y las vistas en `apps/pages/views.py`.
+Las reglas están en `apps/pages/services.py` y las vistas en `apps/pages/views.py`. El consentimiento pendiente está en `apps/accounts/services.py` y `apps/accounts/middleware.py`.
+
+## Seguridad de la cuenta
+- **Bloqueo del login (django-axes):** tras 5 fallos con el mismo correo desde la misma IP, ese correo queda bloqueado 30 minutos desde esa IP, también con la contraseña correcta. Aplica a `/accounts/login/` y a `/admin/login/`. Cuenta también los correos que no existen, y el mensaje es el mismo. Un inicio de sesión correcto pone el contador a cero.
+- **Pantalla de bloqueo:** la de "Entrar" con el aviso "Demasiados intentos fallidos. Vuelve a intentarlo en 30 minutos o recupera tu contraseña." (estado 429). En `/admin/login/`, el formulario del admin con el mismo mensaje.
+- **Desbloqueo:** al pasar los 30 minutos, al terminar la recuperación de contraseña (desbloquea ese correo desde cualquier IP) o borrando el intento en Admin → Axes → Access attempts.
+- **Qué se guarda:** solo los intentos fallidos, con la IP. Los inicios de sesión correctos no se guardan. El comando `limpiar_intentos_acceso` borra los intentos de más de 30 días (`--dry-run` solo los cuenta). La SPEC 08 lo programa a diario. Hasta entonces:
+
+  docker compose exec web python manage.py limpiar_intentos_acceso
+
+- **Límites de envío:**
+  - recuperar contraseña: 3 correos por hora por dirección (sin distinguir mayúsculas) y 10 por hora por IP. Por encima no se envía nada, pero se muestra la misma pantalla de "correo enviado", y queda un aviso en el log con el correo enmascarado;
+  - registro: 5 cuentas creadas por hora por IP. Por encima, el formulario muestra "Demasiados registros desde tu conexión. Inténtalo más tarde.". Los envíos con errores no cuentan.
+- **Caché:** los contadores viven en PostgreSQL (`DatabaseCache`, tabla `cache_django`), compartidos entre procesos. `docker/entrypoint.sh` ejecuta `createcachetable` al arrancar el contenedor.
+- **IP real detrás de un proxy:** `AXES_IPWARE_PROXY_COUNT` en `.env`. Vacío en local. En producción, detrás de Caddy, `1` (SPEC 08). Sin ese valor, todos los alumnos comparten la IP del proxy en los límites de recuperación y registro.
+- **Registro con la sesión iniciada:** `/accounts/register/` lleva a Mi cuenta. Recuperar contraseña sigue accesible con la sesión iniciada, porque Mi cuenta no tiene "cambiar contraseña".
+- **Tests:** `client.login()` no funciona con axes (no pasa `request`). Usa `client.force_login(user)`, o `@override_settings(AXES_ENABLED=False)` si el test prueba la autenticación en sí.
+
+La configuración está en `core/settings.py`, la pantalla de bloqueo en `apps/accounts/lockout.py` y los límites en `apps/accounts/limites.py`.
 
 ## Aviso de caducidad
 La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` envía un correo de texto plano a cada alumno cuya matrícula vigente caduca en 15 días o menos.
@@ -145,6 +170,8 @@ Todo lo que se puede eliminar se marca y deja de verse; no se borra de la base.
 - **Los certificados no entran en la cascada:** siguen vivos aunque se elimine su curso, su matrícula o su usuario. Solo se eliminan si el admin los elimina directamente.
 - **Unicidad:** el slug del curso y el del módulo solo tienen que ser únicos entre los registros activos. El email de un usuario eliminado sigue reservado: Django exige que el campo de acceso sea único.
 - **Correos:** cada envío queda en Admin → Correos enviados. Retirarlo del admin no lo borra de la base.
+- **Historial de consentimientos (`ConsentimientoAceptado`):** no se elimina nunca, ni en la cascada del usuario. Es la prueba legal de quién aceptó qué versión y cuándo.
+- **Intentos de acceso (axes):** borrar un `AccessAttempt` en el admin, o con `limpiar_intentos_acceso`, es un borrado real.
 
 La regla está en `core/soft_delete.py`. El admin usa `core/soft_delete_admin.py`.
 

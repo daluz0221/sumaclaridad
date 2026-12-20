@@ -16,6 +16,12 @@
   <div class="container container--narrow">
     <form id="register-form" method="post" novalidate data-validate>
       {% csrf_token %}
+      {% if form.non_field_errors %}
+        {% comment %}SPEC 10: error general (p. ej., demasiados registros desde la misma IP).{% endcomment %}
+        <div class="alert" role="alert">
+          {% for error in form.non_field_errors %}<p class="alert__title">{{ error }}</p>{% endfor %}
+        </div>
+      {% endif %}
       {% include "partials/error_summary.html" with form=form %}
 
       {% include "partials/form_field.html" with field=form.name %}

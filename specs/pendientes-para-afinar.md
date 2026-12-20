@@ -59,7 +59,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Redirige al perfil, igual que el login, o muestra un aviso "Ya tienes una cuenta" con enlace a Mi cuenta?
   - ¿Se aplica lo mismo a recuperar contraseña con la sesión iniciada?
   - ¿Va junto con la Home pública (SPEC 05) o en una spec propia?
-- **Spec:** SPEC 10 (cuenta y seguridad).
+- **Spec:** SPEC 10 (paso 1). Resuelto: el registro con la sesión iniciada redirige a Mi cuenta. Recuperar contraseña sigue accesible, porque Mi cuenta no tiene "cambiar contraseña".
 
 ## 5. El certificado exige aprobar también los módulos no publicados
 
@@ -163,14 +163,14 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - formulario de contacto;
   - enlace `wa.me` a WhatsApp;
   - copia de cada mensaje al correo del negocio, por el backend de consola mientras no haya proveedor de correo real;
-  - sin reCAPTCHA por ahora (va con la spec de integraciones externas).
+  - reCAPTCHA en el formulario (decidido en la SPEC 10: el reCAPTCHA se descartó para el registro y se usa en los formularios de contacto).
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Quién diseña la pantalla: se añade a la maqueta, o se deriva de sus componentes (tarjeta, campos, avisos)?
   - ¿Es una página propia, una sección de la Home (SPEC 05) o solo enlaces en el pie?
   - ¿Qué campos tiene y cuáles son obligatorios? ¿Se rellenan solos con la sesión iniciada?
   - ¿Los mensajes se guardan en la base de datos y se ven en el admin, o solo se envían por correo?
   - ¿Qué número de WhatsApp y qué correo del negocio se usan, y dónde se configuran: variables de entorno o admin?
-  - Sin reCAPTCHA, ¿qué protección mínima contra spam lleva (campo trampa, límite de envíos)?
+  - ¿reCAPTCHA v2 (casilla) o v3 (invisible)? ¿Lleva además un límite de envíos por IP, como el registro (`apps/accounts/limites.py`, SPEC 10)?
   - ¿Hace falta la casilla de consentimiento de datos, como en el registro?
 - **Spec:** SPEC 11 (páginas públicas).
 
@@ -276,7 +276,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se pide en cada versión nueva, o solo cuando el admin marca el cambio como relevante?
   - ¿Qué pasa si el usuario no acepta: se desactiva la cuenta, se le ofrece borrarla?
   - ¿Hace falta guardar el texto exacto de cada versión (instantáneas), o basta con la fecha?
-- **Spec:** SPEC 10 (cuenta y seguridad).
+- **Spec:** SPEC 10 (pasos 7 a 10). Resuelto: pantalla `/accounts/consentimiento/` y middleware que bloquea lo privado hasta aceptar cuando "vigente desde" es posterior a la versión del alumno; historial `ConsentimientoAceptado`; `correo_contacto` en cada texto legal para quien no esté de acuerdo. Sin instantáneas del texto: basta con el ámbito y la fecha.
 
 ## 16. Regla de la maqueta para la pestaña actual como enlace (`.tab[aria-current]`)
 
@@ -292,7 +292,10 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-19
 - **Situación actual:** el comando `avisar_caducidad` existe y es idempotente, pero nadie lo ejecuta. Si no se programa, los alumnos pierden el acceso sin aviso.
 - **Lo que se quiere:** ejecutarlo de forma automática una vez al día en producción, y detectar cuándo termina con código de salida 1 (algún envío falló).
-- **Además:** fijar `SITE_URL` con el dominio real. Sin él, los enlaces del correo apuntan a `localhost`.
+- **Además:**
+  - fijar `SITE_URL` con el dominio real. Sin él, los enlaces del correo apuntan a `localhost`;
+  - programar también `limpiar_intentos_acceso` una vez al día (SPEC 10: borra los intentos de login fallidos de más de 30 días);
+  - fijar `AXES_IPWARE_PROXY_COUNT=1` detrás de Caddy y comprobarlo al desplegar (SPEC 10). Sin él, todos los alumnos comparten la IP del proxy en los límites de recuperación de contraseña y registro.
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Dónde corre: cron del servidor, un servicio cron en Docker o el planificador del proveedor de hosting?
   - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
@@ -320,7 +323,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se aplica también a la recuperación de contraseña y al futuro formulario de contacto (punto 10)?
   - En producción, detrás de Caddy, ¿de dónde se toma la IP real del cliente (`X-Forwarded-For`)?
   - ¿Qué caché se usa en producción para los contadores (hoy no hay `CACHES` configurado; la de memoria local no se comparte entre procesos de Gunicorn)?
-- **Spec:** SPEC 10 (cuenta y seguridad).
+- **Spec:** SPEC 10 (pasos 2 a 6). Resuelto: `django-axes` bloquea correo + IP tras 5 fallos durante 30 minutos, en el login y en el admin; límites de envío en recuperar contraseña y registro con `DatabaseCache`. El reCAPTCHA del registro queda **descartado** (decisión del usuario): lo sustituye el límite de 5 cuentas por hora por IP. El reCAPTCHA va en el formulario de contacto (punto 10).
 
 ## 19. Diseño de «Mis certificados» en la maqueta (pantalla 06)
 
@@ -371,3 +374,11 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿`video_ref` queda visible como solo lectura? ¿Qué pasa con los valores `pending://` y los identificadores ya escritos a mano?
   - ¿Comparte patrón de subida directa con los PDF y las imágenes de la SPEC 12?
 - **Spec:** sin asignar (recomendado: una SPEC 14 propia, aparte de la SPEC 12, porque Bunny tiene otra API, otras credenciales y otro flujo).
+
+## 23. Diseño de la pantalla «Acepta el consentimiento vigente» en la maqueta
+
+- **Origen:** SPEC 10.
+- **Fecha:** 2026-12-20
+- **Situación actual:** la pantalla `/accounts/consentimiento/` (`templates/accounts/consentimiento.html`) no tiene diseño propio en la maqueta. Se armó con los componentes de las pantallas 02 y 03 (`page-hero on-dark`, `auth`, `field`, `check`, `btn--primary`, `note--box`, `link-btn`): título, fecha de la versión, enlace al texto, casilla obligatoria, botón "Aceptar", "Cerrar sesión" y la frase del correo de contacto.
+- **Lo que se quiere:** que la maqueta dibuje la pantalla, con el estado de error de la casilla y con y sin la frase del correo de contacto. Después se copia `styles.css` y se ajusta la plantilla.
+- **Spec:** sin asignar (pedido a la maqueta).
