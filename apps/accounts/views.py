@@ -14,8 +14,11 @@ from django.contrib.auth.views import (
 )
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
-from django.urls import reverse_lazy
-from django.views.generic import CreateView, TemplateView
+from django.db import transaction
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.generic import CreateView, FormView, TemplateView
 from apps.catalog.i18n import get_content_language
 from apps.documents.services import fecha_hora_larga
 from apps.enrollment.access import access_denied_context
@@ -24,7 +27,9 @@ from apps.pages.services import ambito_del_visitante
 from apps.reviews.services import contexto_opinion
 
 from . import limites
-from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
+from .models import ConsentimientoAceptado
+from .services import ambito_del_usuario, consentimiento_pendiente
+from .forms import ConsentimientoForm, LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +185,56 @@ class UserPasswordResetConfirmView(PasswordResetConfirmView):
 
 class UserPasswordResetCompleteView(PasswordResetCompleteView):
     template_name = 'accounts/password_reset_complete.html'
+
+class ConsentimientoView(LoginRequiredMixin, FormView):
+    """
+    SPEC 10 · volver a aceptar el consentimiento vigente (/accounts/consentimiento/).
+
+    Sin nada pendiente, redirige a `next` (si es segura) o a Mi cuenta. Al aceptar,
+    guarda en el usuario el ámbito, la versión y la fecha, crea el historial con
+    origen "Nueva versión" y vuelve a `next`.
+    """
+
+    form_class = ConsentimientoForm
+    template_name = 'accounts/consentimiento.html'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            self.documento = consentimiento_pendiente(request.user, request)
+            if self.documento is None:
+                return redirect(self._destino())
+        return super().dispatch(request, *args, **kwargs)
+
+    def _destino(self):
+        siguiente = self.request.POST.get('next') or self.request.GET.get('next')
+        if siguiente and url_has_allowed_host_and_scheme(
+            siguiente,
+            allowed_hosts={self.request.get_host()},
+            require_https=self.request.is_secure(),
+        ):
+            return siguiente
+        return reverse('accounts:profile')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update({
+            'documento': self.documento,
+            'ambito': self.documento.ambito,
+            'next': self.request.POST.get('next') or self.request.GET.get('next', ''),
+        })
+        return context
+
+    def form_valid(self, form):
+        user = self.request.user
+        user.accepted_consent = True
+        user.consent_scope = ambito_del_usuario(user, self.request)
+        user.consent_version = self.documento.vigente_desde
+        user.consent_date = timezone.now()
+        with transaction.atomic():
+            user.save(update_fields=['accepted_consent', 'consent_scope', 'consent_version', 'consent_date'])
+            ConsentimientoAceptado.registrar(user, ConsentimientoAceptado.Origen.REACEPTACION)
+        return redirect(self._destino())
+
 
 class AccessDeniedView(TemplateView):
     template_name = 'accounts/access_denied.html'

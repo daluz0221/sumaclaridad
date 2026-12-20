@@ -1,7 +1,50 @@
+from urllib.parse import urlencode
+
 from django.shortcuts import redirect
 from django.urls import reverse
 
 from apps.enrollment.access import render_access_denied
+
+from .services import consentimiento_pendiente
+
+
+class ConsentimientoMiddleware:
+    """
+    SPEC 10 · lleva a /accounts/consentimiento/?next=<ruta> a todo usuario autenticado,
+    no staff, con el consentimiento vigente pendiente.
+
+    Funciona con lista blanca: solo pasan la Home y las rutas públicas de abajo. Así
+    cualquier página privada nueva queda protegida sin tocar este middleware.
+    """
+
+    RUTAS_EXACTAS = ('/',)
+    PREFIJOS_PERMITIDOS = (
+        '/legal/',
+        '/accounts/logout/',
+        '/accounts/consentimiento/',
+        '/accounts/password-reset/',
+        '/static/',
+        '/media/',
+        '/admin/',
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def _permitida(self, path):
+        return path in self.RUTAS_EXACTAS or path.startswith(self.PREFIJOS_PERMITIDOS)
+
+    def __call__(self, request):
+        user = request.user
+        if (
+            user.is_authenticated
+            and not self._permitida(request.path)
+            and consentimiento_pendiente(user, request) is not None
+        ):
+            destino = reverse('accounts:consentimiento')
+            return redirect(f'{destino}?{urlencode({"next": request.get_full_path()})}')
+        return self.get_response(request)
+
 
 class EnrollmentMiddleware:
     """

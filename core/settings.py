@@ -72,6 +72,8 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # SPEC 10: consentimiento vigente pendiente → pantalla para aceptarlo (antes del curso).
+    'apps.accounts.middleware.ConsentimientoMiddleware',
     'apps.accounts.middleware.EnrollmentMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',

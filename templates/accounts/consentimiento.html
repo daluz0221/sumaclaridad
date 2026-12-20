@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% comment %}
+  SPEC 10 · volver a aceptar el consentimiento vigente. La maqueta aún no tiene esta pantalla
+  (punto 23 de pendientes): se arma con los componentes de las pantallas 02 (registro) y 03 (ingreso).
+{% endcomment %}
+{% block title %}Acepta el consentimiento vigente{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}
+<section class="page-hero on-dark">
+  <div class="container container--narrow">
+    <p class="eyebrow">Suma Claridad</p>
+    <h1 class="display display--m">Acepta el consentimiento vigente</h1>
+    <p class="lead">Actualizamos el texto de consentimiento el {{ documento.vigente_desde|date:"j \d\e F \d\e Y" }}. Para seguir usando la plataforma, léelo y acéptalo.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<section class="auth">
+  <div class="container container--narrow">
+    <form id="consentimiento-form" method="post" novalidate data-validate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% include "partials/error_summary.html" with form=form %}
+
+      <p><a href="{% url 'legal' 'consentimiento' ambito %}" target="_blank" rel="noopener">Leer el texto de consentimiento</a></p>
+
+      {% with consent=form.accepted_consent %}
+      <div class="field{% if consent.errors %} field--error{% endif %}">
+        <label class="check" for="{{ consent.id_for_label }}">
+          {{ consent }}
+          <span>Acepto el tratamiento de mis datos según el texto de consentimiento. <span class="optional">(obligatorio)</span></span>
+        </label>
+        {% if consent.errors %}<p class="field__error" id="{{ consent.auto_id }}_error">{{ consent.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+
+      <div class="form-actions">
+        <button class="btn btn--primary btn--block" type="submit">Aceptar</button>
+      </div>
+      {% if documento.correo_contacto %}
+        <p class="note note--box">Si no estás de acuerdo, escríbenos a <a href="mailto:{{ documento.correo_contacto }}">{{ documento.correo_contacto }}</a> para darte de baja.</p>
+      {% endif %}
+    </form>
+    <form class="auth__foot" method="post" action="{% url 'accounts:logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="link-btn">Cerrar sesión</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

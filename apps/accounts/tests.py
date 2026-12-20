@@ -1278,3 +1278,243 @@ class MisCertificadosTests(TestCase):
         ajena = Enrollment.objects.create(user=otro, course=self.course)
         self._certificado(enrollment=ajena)
         self.assertNotContains(self._get(), 'Mis certificados')
+
+
+class ConsentimientoVigenteBase(TestCase):
+    """Utilidades comunes de los pasos 9 y 10 de la SPEC 10."""
+
+    VIGENTE = date(2026, 6, 1)
+
+    def publicar(self, ambito='espana', vigente_desde=None, correo=''):
+        legal = LegalDocument.objects.get(documento='consentimiento', ambito=ambito)
+        if not legal.secciones.exists():
+            LegalSection.objects.create(documento=legal, orden=1, titulo_es='Datos', cuerpo_es='Texto.')
+        legal.publicado = True
+        legal.vigente_desde = vigente_desde or self.VIGENTE
+        legal.correo_contacto = correo
+        legal.save()
+        return legal
+
+    def alumno(self, version=date(2026, 1, 1), ambito='espana', email='vigente@test.com', **extra):
+        user = User.objects.create_user(email=email, password='Secreta123!', name='Vigente Alumna',
+                                        phone='3001112233', position='Jefa', **extra)
+        user.accepted_consent = True
+        user.consent_date = timezone.now()
+        user.consent_scope = ambito
+        user.consent_version = version
+        user.save()
+        return user
+
+
+class ConsentimientoPendienteTests(ConsentimientoVigenteBase):
+    """SPEC 10 · paso 9: `consentimiento_pendiente()`."""
+
+    def _pendiente(self, user, cookie=None):
+        from django.test import RequestFactory
+        from apps.accounts.services import consentimiento_pendiente
+        request = RequestFactory().get('/')
+        if cookie:
+            request.COOKIES['ambito_legal'] = cookie
+        return consentimiento_pendiente(user, request)
+
+    def test_pendiente_con_la_version_anterior(self):
+        legal = self.publicar()
+        self.assertEqual(self._pendiente(self.alumno(version=date(2026, 5, 31))), legal)
+
+    def test_pendiente_sin_version(self):
+        legal = self.publicar()
+        self.assertEqual(self._pendiente(self.alumno(version=None)), legal)
+
+    def test_sin_ambito_usa_el_del_visitante(self):
+        self.publicar('espana')
+        user = self.alumno(ambito='', version=None)
+        self.assertIsNone(self._pendiente(user, cookie='latam'))  # LATAM sin publicar
+        self.assertEqual(self._pendiente(user, cookie='espana').ambito, 'espana')
+
+    def test_no_pendiente_con_la_version_vigente(self):
+        self.publicar()
+        self.assertIsNone(self._pendiente(self.alumno(version=self.VIGENTE)))
+
+    def test_no_pendiente_con_el_texto_sin_publicar(self):
+        self.assertIsNone(self._pendiente(self.alumno(version=None)))
+
+    def test_no_pendiente_para_el_staff(self):
+        self.publicar()
+        self.assertIsNone(self._pendiente(self.alumno(version=None, is_staff=True)))
+        superuser = self.alumno(version=None, email='super@test.com')
+        superuser.is_superuser = True
+        superuser.save()
+        self.assertIsNone(self._pendiente(superuser))
+
+
+class PantallaConsentimientoTests(ConsentimientoVigenteBase):
+    """SPEC 10 · paso 9: la pantalla /accounts/consentimiento/."""
+
+    def setUp(self):
+        self.url = reverse('accounts:consentimiento')
+
+    def test_muestra_la_tarjeta(self):
+        self.publicar()
+        self.client.force_login(self.alumno())
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        for texto in ['Acepta el consentimiento vigente',
+                      'Actualizamos el texto de consentimiento el 1 de junio de 2026. '
+                      'Para seguir usando la plataforma, léelo y acéptalo.',
+                      'Leer el texto de consentimiento',
+                      'Acepto el tratamiento de mis datos según el texto de consentimiento.',
+                      '>Aceptar</button>', 'Cerrar sesión']:
+            with self.subTest(texto=texto):
+                self.assertContains(response, texto)
+        self.assertContains(response, 'href="{}" target="_blank"'.format(
+            reverse('legal', args=['consentimiento', 'espana'])))
+
+    def test_aceptar_actualiza_el_usuario_crea_el_historial_y_vuelve_a_next(self):
+        from apps.accounts.models import ConsentimientoAceptado
+        self.publicar()
+        user = self.alumno()
+        self.client.force_login(user)
+        response = self.client.post(self.url, {'accepted_consent': 'on', 'next': '/curso/'})
+        self.assertRedirects(response, '/curso/', fetch_redirect_response=False)
+        user.refresh_from_db()
+        self.assertEqual((user.consent_scope, user.consent_version), ('espana', self.VIGENTE))
+        registro = ConsentimientoAceptado.objects.get(user=user)
+        self.assertEqual(registro.origen, ConsentimientoAceptado.Origen.REACEPTACION)
+        self.assertEqual((registro.ambito, registro.version, registro.aceptado_en),
+                         ('espana', self.VIGENTE, user.consent_date))
+
+    def test_sin_ambito_guarda_el_del_visitante_al_aceptar(self):
+        self.publicar('latam')
+        user = self.alumno(ambito='', version=None)
+        self.client.force_login(user)
+        self.client.cookies['ambito_legal'] = 'latam'
+        self.client.post(self.url, {'accepted_consent': 'on'})
+        user.refresh_from_db()
+        self.assertEqual((user.consent_scope, user.consent_version), ('latam', self.VIGENTE))
+
+    def test_no_aceptar_la_casilla_muestra_el_error(self):
+        from apps.accounts.models import ConsentimientoAceptado
+        self.publicar()
+        user = self.alumno()
+        self.client.force_login(user)
+        response = self.client.post(self.url, {})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Marca la casilla de consentimiento para crear la cuenta.')
+        self.assertContains(response, 'field--error')
+        user.refresh_from_db()
+        self.assertEqual(user.consent_version, date(2026, 1, 1))
+        self.assertFalse(ConsentimientoAceptado.objects.exists())
+
+    def test_un_next_externo_se_ignora(self):
+        self.publicar()
+        self.client.force_login(self.alumno())
+        response = self.client.post(self.url, {'accepted_consent': 'on', 'next': 'https://evil.example.com/'})
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+
+    def test_la_frase_del_correo_solo_con_correo_contacto(self):
+        self.client.force_login(self.alumno())
+        frase = 'Si no estás de acuerdo, escríbenos a'
+        self.publicar()
+        self.assertNotContains(self.client.get(self.url), frase)
+        self.publicar(correo='privacidad@sumaclaridad.com')
+        response = self.client.get(self.url)
+        self.assertContains(response, frase)
+        self.assertContains(response, 'privacidad@sumaclaridad.com</a> para darte de baja.')
+
+    def test_sin_nada_pendiente_redirige_a_mi_cuenta(self):
+        self.publicar()
+        self.client.force_login(self.alumno(version=self.VIGENTE))
+        response = self.client.get(self.url)
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+
+    def test_sin_nada_pendiente_redirige_a_next_seguro(self):
+        self.client.force_login(self.alumno())
+        response = self.client.get(self.url + '?next=/curso/')
+        self.assertRedirects(response, '/curso/', fetch_redirect_response=False)
+
+    def test_sin_sesion_pide_iniciar_sesion(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(reverse('accounts:login')))
+
+
+class ConsentimientoMiddlewareTests(ConsentimientoVigenteBase):
+    """SPEC 10 · paso 10: con el consentimiento pendiente, lo privado lleva a la pantalla."""
+
+    def setUp(self):
+        self.publicar()
+        self.user = self.alumno()
+        course = Course.objects.create(slug='jefes-a-punto', titulo_es='Jefes a Punto')
+        Enrollment.objects.create(user=self.user, course=course).activate()
+
+    def _esperada(self, ruta):
+        from urllib.parse import urlencode
+        return '{}?{}'.format(reverse('accounts:consentimiento'), urlencode({'next': ruta}))
+
+    def test_las_paginas_privadas_redirigen_con_next(self):
+        self.client.force_login(self.user)
+        rutas = [
+            reverse('curso:home'),
+            reverse('curso:module_list', args=['jefes-a-punto']),
+            reverse('accounts:profile'),
+            reverse('reviews:opinion'),
+            reverse('accounts:certificate_download', args=['ABC123']),
+            reverse('accounts:profile') + '?seccion=certificados',
+        ]
+        for ruta in rutas:
+            with self.subTest(ruta=ruta):
+                response = self.client.get(ruta)
+                self.assertRedirects(response, self._esperada(ruta), fetch_redirect_response=False)
+
+    def test_las_rutas_publicas_no_redirigen(self):
+        self.client.force_login(self.user)
+        # /legal/ redirige por su cuenta al texto de privacidad, no a la pantalla.
+        response = self.client.get(reverse('legal_index'))
+        self.assertRedirects(response, reverse('legal', args=['privacidad', 'latam']),
+                             fetch_redirect_response=False)
+        rutas = [
+            '/',
+            reverse('legal', args=['privacidad', 'latam']),
+            reverse('legal', args=['consentimiento', 'espana']),
+            reverse('accounts:password_reset'),
+            reverse('accounts:password_reset_done'),
+            reverse('accounts:consentimiento'),
+        ]
+        for ruta in rutas:
+            with self.subTest(ruta=ruta):
+                response = self.client.get(ruta)
+                self.assertEqual(response.status_code, 200)
+
+    def test_cerrar_sesion_no_redirige_a_la_pantalla(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('accounts:logout'))
+        self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_el_staff_pasa(self):
+        staff = self.alumno(version=None, email='staff@test.com', is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(reverse('accounts:profile')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('admin:index')).status_code, 200)
+
+    def test_sin_sesion_no_se_ve_afectado(self):
+        response = self.client.get(reverse('accounts:profile'))
+        self.assertTrue(response['Location'].startswith(reverse('accounts:login')))
+        self.assertEqual(self.client.get(reverse('accounts:login')).status_code, 200)
+
+    def test_sin_texto_publicado_no_se_pide_nada(self):
+        LegalDocument.objects.filter(documento='consentimiento').update(publicado=False)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(reverse('accounts:profile')).status_code, 200)
+
+    def test_tras_aceptar_se_entra_al_curso(self):
+        self.client.force_login(self.user)
+        ruta = reverse('curso:module_list', args=['jefes-a-punto'])
+        response = self.client.get(ruta, follow=True)
+        self.assertEqual(response.resolver_match.url_name, 'consentimiento')
+        response = self.client.post(response.request['PATH_INFO'],
+                                    {'accepted_consent': 'on', 'next': ruta}, follow=True)
+        self.assertEqual(response.redirect_chain[0][0], ruta)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.resolver_match.url_name, 'module_list')
+        self.assertEqual(self.client.get(reverse('accounts:profile')).status_code, 200)

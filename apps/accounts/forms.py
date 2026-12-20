@@ -210,6 +210,18 @@ class RegisterForm(MaquetaFormMixin, UserCreationForm):
         return user
 
 
+class ConsentimientoForm(MaquetaFormMixin, forms.Form):
+    """SPEC 10 · volver a aceptar el consentimiento vigente. Mismo error que el registro."""
+
+    accepted_consent = forms.BooleanField(
+        label='Acepto el tratamiento de mis datos según el texto de consentimiento.',
+        widget=forms.CheckboxInput(attrs={
+            'data-msg-required': 'Marca la casilla de consentimiento para crear la cuenta.',
+        }),
+        error_messages={'required': 'Marca la casilla de consentimiento para crear la cuenta.'},
+    )
+
+
 class LoginForm(MaquetaFormMixin, AuthenticationForm):
     """AuthenticationForm usa el campo 'username' internamente;
     con USERNAME_FIELD=email, el valor es el correo."""
