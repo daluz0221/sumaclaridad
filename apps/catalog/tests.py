@@ -342,6 +342,14 @@ class ReglasCursoYModuloTests(TestCase):
         self.course.is_published = False
         self.course.full_clean()
 
+    def test_con_matricula_solo_desactivada_se_despublica_y_se_elimina(self):
+        Enrollment.objects.filter(pk=self.enrollment.pk).update(active_access=False)
+        self.course.is_published = False
+        self.course.full_clean()
+        self.course.save()
+        self.course.delete()
+        self.assertTrue(Course.all_objects.get(pk=self.course.pk).deleted_at)
+
     # Course.delete()
     def test_no_se_elimina_con_matricula_vigente(self):
         with self.assertRaisesMessage(OperacionNoPermitida, CURSO_CON_MATRICULAS.format(n=1)):

@@ -1,6 +1,6 @@
 # SPEC 09 — Ajustes del curso: certificado, publicación, borrado y maqueta de 08 y 09
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02, SPEC 05, SPEC 06, SPEC 06b
 > **Fecha:** 2026-12-19
 > **Objetivo:** Que el certificado cuente solo los módulos publicados y se pueda volver a descargar desde Mi cuenta, que el admin proteja la publicación y el borrado de los cursos, y completar la maqueta de las pantallas 08 y 09.
@@ -270,32 +270,32 @@ Mensajes nuevos, como constantes junto a `VIDEO_YA_PUBLICADO`:
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] Un alumno vigente con todos los módulos publicados aprobados recibe el certificado aunque el curso tenga módulos sin publicar o eliminados pendientes.
-- [ ] Despublicar o eliminar un módulo emite el certificado a cada matrícula vigente del curso que queda con todos los módulos publicados aprobados.
-- [ ] Eliminar un curso entero no emite ningún certificado.
-- [ ] Un fallo al emitir un certificado no impide guardar el módulo ni emitir los de las demás matrículas, y queda en el log.
-- [ ] Publicar un módulo nuevo no revoca ni cambia ningún certificado emitido.
-- [ ] No se emite ningún certificado nuevo de un curso eliminado.
-- [ ] El admin no deja publicar un curso sin módulos publicados, y sí deja publicarlo añadiendo su primer módulo publicado en el mismo envío.
-- [ ] El admin no deja despublicar ni eliminar el último módulo publicado de un curso publicado: ni desde la ficha del curso, ni desde la del módulo, ni con la acción masiva.
-- [ ] El admin no deja despublicar ni eliminar un curso con matrículas vigentes, y sí con matrículas solo caducadas o desactivadas. Muestra el motivo y no da error 500.
-- [ ] `Course.delete()` y `Module.delete()` aplican las mismas reglas fuera del admin.
-- [ ] Eliminar un curso marca sus módulos, matrículas y avances, pero no sus certificados.
-- [ ] Un curso eliminado queda sin publicar, y restaurarlo lo deja sin publicar.
-- [ ] Restaurar un curso cuyo slug usa otro curso activo no lo restaura y muestra el motivo.
-- [ ] Mi cuenta muestra "Mis certificados" con cada certificado del alumno, también de cursos eliminados, y no muestra la sección si no tiene ninguno.
-- [ ] El alumno descarga su certificado desde Mi cuenta con la matrícula caducada o con el curso eliminado.
-- [ ] Nadie descarga el certificado de otro usuario: responde 404.
-- [ ] Un certificado se descarga como máximo una vez cada 24 horas, sumando la pantalla 08 y Mi cuenta. Mientras tanto, las dos pantallas muestran desde qué fecha y hora se puede volver a descargar.
-- [ ] La pantalla 09 muestra la barra del curso fija, con migas, botón "Módulos" que abre la hoja e índice horizontal desde 1024 px, con el módulo actual marcado y los aprobados con check.
-- [ ] El índice de la 09 tiene tantas columnas como módulos visibles.
-- [ ] Con el curso completado, la pantalla 08 muestra arriba el aviso con la cifra de módulos, y el botón de cerrar lo oculta.
-- [ ] Sin el curso completado, el aviso no aparece.
-- [ ] Con JavaScript desactivado, en un navegador real, el marco del vídeo de la 09 muestra el aviso "Para ver el vídeo, activa JavaScript en tu navegador." y tapa el póster y el botón de play. (Antes: "el vídeo se reproduce". Cambiado en el paso 10: el reproductor de Bunny necesita JS.)
-- [ ] El README explica las reglas de publicación y borrado, el certificado y el límite de descarga.
-- [ ] `specs/pendientes-para-afinar.md` tiene asignadas las specs 09 a 13 y los puntos nuevos 19, 20 y 21.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] Un alumno vigente con todos los módulos publicados aprobados recibe el certificado aunque el curso tenga módulos sin publicar o eliminados pendientes.
+- [x] Despublicar o eliminar un módulo emite el certificado a cada matrícula vigente del curso que queda con todos los módulos publicados aprobados.
+- [x] Eliminar un curso entero no emite ningún certificado.
+- [x] Un fallo al emitir un certificado no impide guardar el módulo ni emitir los de las demás matrículas, y queda en el log.
+- [x] Publicar un módulo nuevo no revoca ni cambia ningún certificado emitido.
+- [x] No se emite ningún certificado nuevo de un curso eliminado.
+- [x] El admin no deja publicar un curso sin módulos publicados, y sí deja publicarlo añadiendo su primer módulo publicado en el mismo envío.
+- [x] El admin no deja despublicar ni eliminar el último módulo publicado de un curso publicado: ni desde la ficha del curso, ni desde la del módulo, ni con la acción masiva.
+- [x] El admin no deja despublicar ni eliminar un curso con matrículas vigentes, y sí con matrículas solo caducadas o desactivadas. Muestra el motivo y no da error 500.
+- [x] `Course.delete()` y `Module.delete()` aplican las mismas reglas fuera del admin.
+- [x] Eliminar un curso marca sus módulos, matrículas y avances, pero no sus certificados.
+- [x] Un curso eliminado queda sin publicar, y restaurarlo lo deja sin publicar.
+- [x] Restaurar un curso cuyo slug usa otro curso activo no lo restaura y muestra el motivo.
+- [x] Mi cuenta muestra "Mis certificados" con cada certificado del alumno, también de cursos eliminados, y no muestra la sección si no tiene ninguno.
+- [x] El alumno descarga su certificado desde Mi cuenta con la matrícula caducada o con el curso eliminado.
+- [x] Nadie descarga el certificado de otro usuario: responde 404.
+- [x] Un certificado se descarga como máximo una vez cada 24 horas, sumando la pantalla 08 y Mi cuenta. Mientras tanto, las dos pantallas muestran desde qué fecha y hora se puede volver a descargar.
+- [x] La pantalla 09 muestra la barra del curso fija, con migas, botón "Módulos" que abre la hoja e índice horizontal desde 1024 px, con el módulo actual marcado y los aprobados con check.
+- [x] El índice de la 09 tiene tantas columnas como módulos visibles.
+- [x] Con el curso completado, la pantalla 08 muestra arriba el aviso con la cifra de módulos, y el botón de cerrar lo oculta.
+- [x] Sin el curso completado, el aviso no aparece.
+- [x] Con JavaScript desactivado, en un navegador real, el marco del vídeo de la 09 muestra el aviso "Para ver el vídeo, activa JavaScript en tu navegador." y tapa el póster y el botón de play. (Antes: "el vídeo se reproduce". Cambiado en el paso 10: el reproductor de Bunny necesita JS.)
+- [x] El README explica las reglas de publicación y borrado, el certificado y el límite de descarga.
+- [x] `specs/pendientes-para-afinar.md` tiene asignadas las specs 09 a 13 y los puntos nuevos 19, 20 y 21.
 
 ---
 
