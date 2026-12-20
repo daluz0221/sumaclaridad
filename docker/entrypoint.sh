@@ -18,4 +18,7 @@ done
 echo "Aplicando migraciones..."
 python manage.py migrate --noinput
 
+echo "Creando la tabla de la caché..."
+python manage.py createcachetable
+
 exec "$@"

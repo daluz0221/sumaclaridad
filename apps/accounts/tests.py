@@ -688,6 +688,113 @@ class LimpiarIntentosAccesoTests(TestCase):
         self.assertEqual(AccessFailureLog.objects.count(), 2)
 
 
+class LimiteRecuperarContrasenaTests(TestCase):
+    """SPEC 10 · paso 5: 3 correos por hora por dirección y 10 por hora por IP."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.user = User.objects.create_user(email='limite@test.com', password='Secreta123!', name='L',
+                                             phone='3001112233', position='Jefa')
+
+    def _pedir(self, email, ip='10.0.0.1'):
+        return Client().post(reverse('accounts:password_reset'), {'email': email}, REMOTE_ADDR=ip)
+
+    def _correos(self):
+        from django.core import mail
+        return len(mail.outbox)
+
+    def test_el_cuarto_envio_al_mismo_correo_no_manda_correo(self):
+        for _ in range(3):
+            self._pedir('limite@test.com')
+        self.assertEqual(self._correos(), 3)
+        with self.assertLogs('apps.accounts.views', level='WARNING') as logs:
+            response = self._pedir('limite@test.com')
+        self.assertRedirects(response, reverse('accounts:password_reset_done'), fetch_redirect_response=False)
+        self.assertEqual(self._correos(), 3)
+        # El log no lleva el correo completo.
+        self.assertNotIn('limite@test.com', '\n'.join(logs.output))
+        self.assertIn('l***@test.com', '\n'.join(logs.output))
+
+    def test_el_limite_por_correo_se_cuenta_por_ip_distinta(self):
+        for i in range(3):
+            self._pedir('limite@test.com', ip=f'10.0.1.{i}')
+        self._pedir('limite@test.com', ip='10.0.1.99')
+        self.assertEqual(self._correos(), 3)
+
+    def test_el_undecimo_desde_la_misma_ip_tampoco(self):
+        for i in range(11):
+            User.objects.create_user(email=f'ip{i}@test.com', password='Secreta123!', name='I',
+                                     phone='3001112233', position='Jefa')
+        for i in range(10):
+            self._pedir(f'ip{i}@test.com')
+        self.assertEqual(self._correos(), 10)
+        response = self._pedir('ip10@test.com')
+        self.assertRedirects(response, reverse('accounts:password_reset_done'), fetch_redirect_response=False)
+        self.assertEqual(self._correos(), 10)
+        # Desde otra IP, ese correo sí recibe el suyo.
+        self._pedir('ip10@test.com', ip='10.0.0.2')
+        self.assertEqual(self._correos(), 11)
+
+    def test_el_limite_por_correo_no_distingue_mayusculas(self):
+        for email in ['limite@test.com', 'Limite@Test.com', 'LIMITE@TEST.COM']:
+            self._pedir(email)
+        self.assertEqual(self._correos(), 3)
+        self._pedir('LiMiTe@test.com')
+        self.assertEqual(self._correos(), 3)
+
+    def test_la_respuesta_es_identica_con_un_correo_inexistente(self):
+        for _ in range(3):
+            self._pedir('limite@test.com')
+        limitada = self._pedir('limite@test.com')
+        inexistente = self._pedir('nadie@test.com', ip='10.0.0.7')
+        self.assertEqual(limitada.status_code, inexistente.status_code)
+        self.assertEqual(limitada['Location'], inexistente['Location'])
+
+    def test_pasada_la_hora_se_vuelve_a_enviar(self):
+        from django.core.cache import cache
+        for _ in range(4):
+            self._pedir('limite@test.com')
+        self.assertEqual(self._correos(), 3)
+        cache.clear()
+        self._pedir('limite@test.com')
+        self.assertEqual(self._correos(), 4)
+
+    def test_los_contadores_viven_en_la_caché_de_postgresql(self):
+        from django.conf import settings
+        from django.db import connection
+        self.assertEqual(settings.CACHES['default']['BACKEND'],
+                         'django.core.cache.backends.db.DatabaseCache')
+        self._pedir('limite@test.com')
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT COUNT(*) FROM cache_django')
+            self.assertGreater(cursor.fetchone()[0], 0)
+
+
+class LimitesUnitTests(TestCase):
+    """SPEC 10 · paso 5: el contador de `limites.superado` respeta el máximo y la ventana."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def test_supera_al_pasar_del_maximo(self):
+        from apps.accounts import limites
+        resultados = [limites.superado('limites:test', 3, 3600) for _ in range(4)]
+        self.assertEqual(resultados, [False, False, False, True])
+
+    def test_la_ventana_caduca(self):
+        from unittest.mock import patch
+        from apps.accounts import limites
+        with patch('apps.accounts.limites.time.time', return_value=1000.0):
+            for _ in range(3):
+                limites.superado('limites:ventana', 3, 3600)
+        with patch('apps.accounts.limites.time.time', return_value=1000.0 + 3601):
+            self.assertFalse(limites.superado('limites:ventana', 3, 3600))
+
+
 class PasswordResetMaquetaTests(TestCase):
     """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
 

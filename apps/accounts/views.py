@@ -1,3 +1,5 @@
+import logging
+
 from axes.utils import reset as axes_reset
 from django.contrib import messages
 from django.contrib.auth import login
@@ -10,6 +12,7 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
+from django.http import HttpResponseRedirect
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, TemplateView
@@ -20,7 +23,10 @@ from apps.enrollment.models import Certificate
 from apps.pages.services import ambito_del_visitante
 from apps.reviews.services import contexto_opinion
 
+from . import limites
 from .forms import LoginForm, MaquetaPasswordResetForm, MaquetaSetPasswordForm, RegisterForm
+
+logger = logging.getLogger(__name__)
 
 
 class RegisterView(CreateView):
@@ -131,6 +137,24 @@ class UserPasswordResetView(PasswordResetView):
     email_template_name = 'accounts/password_reset_email.html'
     subject_template_name = 'accounts/password_reset_subject.txt'
     success_url = reverse_lazy('accounts:password_reset_done')
+
+    def form_valid(self, form):
+        # SPEC 10: 3 correos por hora por dirección y 10 por hora por IP. Por encima no se
+        # envía nada, pero la respuesta es la misma (no revela si el correo existe ni si
+        # está limitado).
+        email = form.cleaned_data['email'].strip().lower()
+        ip = limites.ip_cliente(self.request)
+        por_correo = limites.superado(
+            limites.clave_correo('reset', email), *limites.RESET_POR_CORREO)
+        por_ip = limites.superado(
+            limites.clave_ip('reset', ip), *limites.RESET_POR_IP)
+        if por_correo or por_ip:
+            logger.warning(
+                'Recuperar contraseña: límite superado (%s) para %s desde %s; no se envía el correo.',
+                'correo' if por_correo else 'IP', limites.correo_enmascarado(email), ip,
+            )
+            return HttpResponseRedirect(self.get_success_url())
+        return super().form_valid(form)
 
 class UserPasswordResetDoneView(PasswordResetDoneView):
     template_name = 'accounts/password_reset_done.html'

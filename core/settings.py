@@ -182,6 +182,16 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# SPEC 10 · caché compartida en PostgreSQL para los límites de envío (apps/accounts/limites.py).
+# Se comparte entre los procesos de Gunicorn sin añadir servicios. La tabla la crea
+# `createcachetable` al arrancar el contenedor (docker/entrypoint.sh).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'cache_django',
+    }
+}
+
 LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'accounts:profile'
 LOGOUT_REDIRECT_URL = 'accounts:login'
