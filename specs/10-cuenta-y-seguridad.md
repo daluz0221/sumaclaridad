@@ -1,6 +1,6 @@
 # SPEC 10 — Cuenta y seguridad: fuerza bruta, límites de envío, registro con sesión y consentimiento vigente
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Depende de:** SPEC 05b, SPEC 06
 > **Fecha:** 2026-12-19
 > **Objetivo:** Que el login resista la fuerza bruta, que el registro y la recuperación de contraseña no se puedan usar en masa, que el registro no se muestre con la sesión iniciada y que cada alumno acepte el consentimiento vigente antes de usar la parte privada.

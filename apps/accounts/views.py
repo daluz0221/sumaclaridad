@@ -9,6 +9,7 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.views.generic import CreateView, TemplateView
 from apps.catalog.i18n import get_content_language
@@ -25,6 +26,12 @@ class RegisterView(CreateView):
     form_class = RegisterForm
     template_name = 'accounts/register.html'
     success_url = reverse_lazy('accounts:profile')
+
+    def dispatch(self, request, *args, **kwargs):
+        # SPEC 10 · punto 4: con la sesión iniciada, el registro lleva a Mi cuenta (como el login).
+        if request.user.is_authenticated:
+            return redirect('accounts:profile')
+        return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()

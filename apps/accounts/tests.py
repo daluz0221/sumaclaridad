@@ -339,6 +339,57 @@ class RegisterMaquetaTests(TestCase):
         self.assertNotContains(response, 'English')
 
 
+class RegistroConSesionTests(TestCase):
+    """SPEC 10 · paso 1: el registro con la sesión iniciada lleva a Mi cuenta."""
+
+    PAYLOAD = {
+        'name': 'Otra Persona',
+        'email': 'otra@empresa.com',
+        'phone_prefix': '+57',
+        'phone_number': '300 123 4567',
+        'position': 'Analista',
+        'company': '',
+        'profession': '',
+        'password1': 'Claridad2026!',
+        'password2': 'Claridad2026!',
+        'accepted_consent': True,
+    }
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='con-sesion@test.com',
+            password='Secreta123!',
+            name='Con Sesión',
+            phone='3001112233',
+            position='Jefa',
+        )
+
+    def test_get_con_sesion_redirige_a_mi_cuenta(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('accounts:register'))
+        self.assertRedirects(response, reverse('accounts:profile'))
+
+    def test_post_con_sesion_redirige_y_no_crea_nada(self):
+        self.client.force_login(self.user)
+        total = User.objects.count()
+        response = self.client.post(reverse('accounts:register'), self.PAYLOAD)
+        self.assertRedirects(response, reverse('accounts:profile'))
+        self.assertEqual(User.objects.count(), total)
+        self.assertFalse(User.objects.filter(email='otra@empresa.com').exists())
+
+    def test_sin_sesion_el_registro_funciona(self):
+        response = self.client.get(reverse('accounts:register'))
+        self.assertEqual(response.status_code, 200)
+        response = self.client.post(reverse('accounts:register'), self.PAYLOAD)
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+        self.assertTrue(User.objects.filter(email='otra@empresa.com').exists())
+
+    def test_recuperar_contrasena_con_sesion_responde_200(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('accounts:password_reset'))
+        self.assertEqual(response.status_code, 200)
+
+
 class LoginMaquetaTests(TestCase):
     """SPEC 06 · paso 4: ingreso con el marcado de la maqueta."""
 
