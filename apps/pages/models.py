@@ -240,6 +240,12 @@ class LegalDocument(models.Model):
             'esta fecha como la versión que aceptaron. Una errata no la cambia.'
         ),
     )
+    # SPEC 10: por ámbito, porque LATAM y España pueden tener responsables distintos.
+    correo_contacto = models.EmailField(
+        'correo de contacto',
+        blank=True,
+        help_text='Solo se usa en el consentimiento: a dónde escribe quien no acepta la versión vigente.',
+    )
     actualizado_en = models.DateTimeField('actualizado en', auto_now=True)
 
     class Meta:
