@@ -40,7 +40,8 @@ class RegisterView(CreateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        login(self.request, self.object)
+        # Con varios backends (SPEC 10, axes) hay que indicar con cuál entra.
+        login(self.request, self.object, backend='django.contrib.auth.backends.ModelBackend')
         messages.success(self.request, 'Cuenta creada correctamente.')
         return response
 

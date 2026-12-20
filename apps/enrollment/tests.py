@@ -110,14 +110,14 @@ class CursoAccessGuardTests(TestCase):
         self.assertIn('/accounts/login/', response.url)
 
     def test_authenticated_without_enrollment_gets_403(self):
-        self.client.login(email='guard@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='guard@test.com'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
 
     def test_authenticated_with_active_enrollment_ok(self):
         enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         enrollment.activate()
-        self.client.login(email='guard@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='guard@test.com'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
 
@@ -195,7 +195,7 @@ class CursoNavegacionTests(TestCase):
     def _login_activo(self):
         enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         enrollment.activate()
-        self.client.login(email='nav@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='nav@test.com'))
         return enrollment
     def test_alumno_activo_ve_todos_los_modulos_publicados(self):
         self._login_activo()
@@ -229,7 +229,7 @@ class CursoNavegacionTests(TestCase):
         Enrollment.objects.filter(pk=enrollment.pk).update(
             expiration_date=timezone.now() - relativedelta(days=1),
         )
-        self.client.login(email='nav@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='nav@test.com'))
         response = self.client.get(self.list_url)
         self.assertEqual(response.status_code, 403)
     def test_anonimo_sigue_yendo_a_login(self):
@@ -299,7 +299,7 @@ class ModuleApprovalTests(TestCase):
         self.assertEqual(self.enrollment.module_completions.count(), 3)
 
     def test_listado_muestra_el_boton_solo_con_todos_aprobados(self):
-        self.client.login(email='cert@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='cert@test.com'))
         url = reverse('curso:module_list', kwargs={'course_slug': self.course.slug})
         cert_url = reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
         response = self.client.get(url)
@@ -757,7 +757,7 @@ class AccessDeniedMaquetaTests(TestCase):
         )
         self.course = Course.objects.create(slug='curso-denegado', titulo_es='Curso')
         self.client = Client()
-        self.client.login(email='denegado@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='denegado@test.com'))
 
     def test_sin_matricula_muestra_sin_acceso(self):
         response = self.client.get(reverse('curso:home'))
@@ -846,7 +846,7 @@ class CursoContextoMaquetaTests(TestCase):
             module=self.mods[0], tipo=Resource.Tipo.VIDEO, order=2,
             titulo_es='Vídeo publicado', is_published=True,
         )
-        self.client.login(email='ctx@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='ctx@test.com'))
 
     def _detail(self, module):
         return self.client.get(reverse(
@@ -943,7 +943,7 @@ class MisCursosMaquetaTests(TestCase):
             Module.objects.create(course=self.course, slug=f'm{n}', order=n, titulo_es=f'M{n}')
         self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         self.enrollment.activate()
-        self.client.login(email='mis@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='mis@test.com'))
         self.url = reverse('curso:home')
 
     def test_tarjeta_del_curso(self):
@@ -996,7 +996,7 @@ class ModulosMaquetaTests(TestCase):
         ]
         self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         self.enrollment.activate()
-        self.client.login(email='mod@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='mod@test.com'))
         self.url = reverse('curso:module_list', kwargs={'course_slug': 'curso'})
         self.cert_url = reverse('curso:certificate_download', kwargs={'course_slug': 'curso'})
 
@@ -1088,7 +1088,7 @@ class DetalleModuloMaquetaTests(TestCase):
         )
         self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         self.enrollment.activate()
-        self.client.login(email='det@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='det@test.com'))
 
     def _get(self, module):
         return self.client.get(reverse(
@@ -1172,7 +1172,7 @@ class VideoPosterMaquetaTests(TestCase):
             titulo_es='Delegación efectiva', video_ref=self.VIDEO_ID,
         )
         Enrollment.objects.create(user=self.user, course=self.course).activate()
-        self.client.login(email='vid@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='vid@test.com'))
         self.url = reverse('curso:module_detail', kwargs={'course_slug': 'curso', 'module_slug': 'm1'})
 
     def test_poster_y_play_con_la_url_firmada(self):
@@ -1230,7 +1230,7 @@ class SinAppCssTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, 'app.css')
 
-        self.client.login(email='css@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='css@test.com'))
         denegada = self.client.get(reverse('curso:home'))  # sin matrícula: 403
         self.assertEqual(denegada.status_code, 403)
         self.assertNotContains(denegada, 'app.css', status_code=403)
@@ -1342,7 +1342,7 @@ class BarraCursoModuloTests(TestCase):
         ModuleCompletion.objects.filter(enrollment=self.enrollment, module=self.mods[0]).update(
             estado=ModuleCompletion.Estado.APROBADO,
         )
-        self.client.login(email='barra@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='barra@test.com'))
 
     def _get(self, module):
         return self.client.get(reverse(
@@ -1417,7 +1417,7 @@ class BarraCursoModuloTests(TestCase):
             Module.objects.create(course=self.course, slug=f'm{n}', order=n, titulo_es=f'Tema {n}', is_published=True)
         Module.objects.create(course=self.course, slug='m7', order=7, titulo_es='Tema 7', is_published=False)
         self.client.logout()
-        self.client.login(email='staff-barra@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='staff-barra@test.com'))
         indice = self._indice(self._get(self.mods[0]))
         self.assertIn('repeat(7, 1fr)', indice)
         self.assertEqual(indice.count('class="module-index__link"'), 7)

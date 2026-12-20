@@ -2,7 +2,7 @@ from datetime import date
 
 from django.contrib.auth import get_user_model
 from django.template.defaultfilters import date as date_filter
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -81,6 +81,7 @@ class UserModelTests(TestCase):
         self.assertIsNotNone(user.consent_date)
         self.assertEqual(user.role, User.Role.VISITANT)
 
+    @override_settings(AXES_ENABLED=False)  # client.login() no pasa request a AxesBackend
     def test_login_with_email(self):
         User.objects.create_user(
             email='login@test.com',
@@ -106,7 +107,7 @@ class UserModelTests(TestCase):
         enrollment = Enrollment.objects.create(user=user, course=course)
         enrollment.activate()
         client = Client()
-        client.login(email='cuenta@test.com', password='Secreta123!')
+        client.force_login(User.objects.get(email='cuenta@test.com'))
         response = client.get(reverse('accounts:profile'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Vigente')
@@ -160,7 +161,7 @@ class SoloEspanolUITests(TestCase):
             position='Analista',
         )
         client = Client()
-        client.login(email='perfil@test.com', password='Secreta123!')
+        client.force_login(User.objects.get(email='perfil@test.com'))
         response = client.get(reverse('accounts:profile'))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'Idioma')
@@ -221,21 +222,21 @@ class SiteChromeTests(TestCase):
 
     def test_con_sesion_saluda_con_el_primer_nombre(self):
         client = Client()
-        client.login(email='chrome@test.com', password='Secreta123!')
+        client.force_login(User.objects.get(email='chrome@test.com'))
         response = client.get(reverse('accounts:profile'))
         self.assertContains(response, 'Hola, Ana')
         self.assertContains(response, f'action="{reverse("accounts:logout")}" method="post"')
 
     def test_enlace_curso_sin_matricula_va_al_perfil(self):
         client = Client()
-        client.login(email='chrome@test.com', password='Secreta123!')
+        client.force_login(User.objects.get(email='chrome@test.com'))
         response = client.get(reverse('accounts:profile'))
         self.assertEqual(response.context['nav_course_url'], reverse('accounts:profile') + '#matricula')
 
     def test_enlace_curso_con_matricula_vigente_va_al_curso(self):
         Enrollment.objects.create(user=self.user, course=self.course).activate()
         client = Client()
-        client.login(email='chrome@test.com', password='Secreta123!')
+        client.force_login(User.objects.get(email='chrome@test.com'))
         response = client.get(reverse('accounts:profile'))
         self.assertEqual(response.context['nav_course_url'], reverse('curso:home'))
 
@@ -257,7 +258,7 @@ class SiteChromeTests(TestCase):
         # SPEC 06b: la pantalla 07 ya no carga el app.css provisional.
         Enrollment.objects.create(user=self.user, course=self.course).activate()
         client = Client()
-        client.login(email='chrome@test.com', password='Secreta123!')
+        client.force_login(User.objects.get(email='chrome@test.com'))
         response = client.get(reverse('curso:home'))
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'css/app.css')
@@ -436,6 +437,93 @@ class LoginMaquetaTests(TestCase):
         self.assertContains(response, 'aria-current="page">Entrar</a>')
 
 
+class FuerzaBrutaLoginTests(TestCase):
+    """SPEC 10 · paso 2: django-axes bloquea correo + IP tras 5 fallos."""
+
+    PASSWORD = 'Secreta123!'
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='bruta@test.com',
+            password=self.PASSWORD,
+            name='Bruta',
+            phone='3001112233',
+            position='Jefa',
+        )
+
+    def _login(self, client, email='bruta@test.com', password='incorrecta', ip='10.0.0.1', url=None):
+        return client.post(url or reverse('accounts:login'), {
+            'username': email,
+            'password': password,
+        }, REMOTE_ADDR=ip)
+
+    def _fallar(self, veces, **kwargs):
+        for _ in range(veces):
+            self._login(Client(), **kwargs)
+
+    @staticmethod
+    def _con_sesion(client):
+        return '_auth_user_id' in client.session
+
+    def test_cinco_fallos_bloquean_incluso_con_la_contrasena_correcta(self):
+        self._fallar(5)
+        client = Client()
+        response = self._login(client, password=self.PASSWORD)
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(self._con_sesion(client))
+
+    def test_cuatro_fallos_aun_no_bloquean(self):
+        self._fallar(4)
+        client = Client()
+        response = self._login(client, password=self.PASSWORD)
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+        self.assertTrue(self._con_sesion(client))
+
+    def test_el_mismo_correo_desde_otra_ip_entra(self):
+        self._fallar(5, ip='10.0.0.1')
+        client = Client()
+        response = self._login(client, password=self.PASSWORD, ip='10.0.0.2')
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+        self.assertTrue(self._con_sesion(client))
+
+    def test_un_correo_inexistente_se_bloquea_igual(self):
+        self._fallar(5, email='nadie@test.com')
+        response = self._login(Client(), email='nadie@test.com')
+        self.assertEqual(response.status_code, 429)
+
+    def test_un_acceso_correcto_pone_el_contador_a_cero(self):
+        from axes.models import AccessAttempt
+        self._fallar(4)
+        self._login(Client(), password=self.PASSWORD)
+        self.assertFalse(AccessAttempt.objects.filter(username='bruta@test.com').exists())
+        self._fallar(4)
+        client = Client()
+        response = self._login(client, password=self.PASSWORD)
+        self.assertRedirects(response, reverse('accounts:profile'), fetch_redirect_response=False)
+
+    def test_el_login_del_admin_se_bloquea_con_las_mismas_reglas(self):
+        User.objects.create_superuser(
+            email='jefe@test.com',
+            password=self.PASSWORD,
+            name='Jefe',
+            phone='3000000001',
+            position='Admin',
+        )
+        admin_login = reverse('admin:login')
+        self._fallar(5, email='jefe@test.com', url=admin_login)
+        client = Client()
+        response = self._login(client, email='jefe@test.com', password=self.PASSWORD, url=admin_login)
+        self.assertEqual(response.status_code, 429)
+        self.assertFalse(self._con_sesion(client))
+
+    def test_no_se_guarda_el_inicio_de_sesion_correcto(self):
+        from axes.models import AccessLog
+        client = Client()
+        self._login(client, password=self.PASSWORD)
+        self.assertTrue(self._con_sesion(client))
+        self.assertFalse(AccessLog.objects.exists())
+
+
 class PasswordResetMaquetaTests(TestCase):
     """SPEC 06 · paso 5: recuperar contraseña en 4 pasos."""
 
@@ -505,7 +593,7 @@ class ProfileMaquetaTests(TestCase):
         )
         self.course = Course.objects.create(slug='curso-perfil', titulo_es='Suma Claridad')
         self.client = Client()
-        self.client.login(email='perfil@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='perfil@test.com'))
 
     def _get(self):
         return self.client.get(reverse('accounts:profile'))
@@ -661,7 +749,7 @@ class MisCertificadosTests(TestCase):
         )
         self.course = Course.objects.create(slug='curso-certs', titulo_es='Curso Certificados')
         self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
-        self.client.login(email='certs@test.com', password='Secreta123!')
+        self.client.force_login(User.objects.get(email='certs@test.com'))
 
     def _certificado(self, **kwargs):
         from datetime import datetime
