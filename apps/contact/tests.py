@@ -288,3 +288,53 @@ class ContactoPageTests(TestCase):
         self.assertContains(
             self.client.get('/preguntas-frecuentes/'), '<a class="btn btn--primary" href="/contacto/">Escríbenos</a>',
         )
+
+
+class ContactoLimiteTests(TestCase):
+    """SPEC 11 · paso 5: 5 mensajes por hora por IP. Solo suman los guardados."""
+
+    url = '/contacto/'
+    error = 'Has enviado varios mensajes seguidos. Inténtalo dentro de una hora o escríbenos por WhatsApp.'
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def enviar(self, ip, **cambios):
+        datos = {
+            'nombre': 'Ana Pérez',
+            'correo': 'ana@test.com',
+            'mensaje': 'Hola.',
+            'acepta_consentimiento': 'on',
+        }
+        datos.update(cambios)
+        return self.client.post(self.url, {k: v for k, v in datos.items() if v}, REMOTE_ADDR=ip)
+
+    def test_el_sexto_mensaje_desde_la_misma_ip_no_se_guarda(self):
+        for _ in range(5):
+            self.assertRedirects(self.enviar('10.0.0.1'), '/contacto/enviado/')
+        response = self.enviar('10.0.0.1')
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.error)
+        self.assertEqual(MensajeContacto.objects.count(), 5)
+        # Desde otra IP, sí.
+        self.assertRedirects(self.enviar('10.0.0.2'), '/contacto/enviado/')
+        self.assertEqual(MensajeContacto.objects.count(), 6)
+
+    def test_un_envio_con_errores_no_suma(self):
+        for _ in range(5):
+            self.assertEqual(self.enviar('10.0.0.1', acepta_consentimiento='').status_code, 200)
+        for _ in range(5):
+            self.assertRedirects(self.enviar('10.0.0.1'), '/contacto/enviado/')
+        self.assertContains(self.enviar('10.0.0.1'), self.error)
+        self.assertEqual(MensajeContacto.objects.count(), 5)
+
+    def test_la_ip_no_aparece_en_claro_en_la_clave(self):
+        from django.core.cache import cache
+        from django.test import RequestFactory
+        from apps.contact.views import clave_limite
+        clave = clave_limite(RequestFactory().get('/', REMOTE_ADDR='10.0.0.77'))
+        self.assertNotIn('10.0.0.77', clave)
+        self.enviar('10.0.0.77')
+        self.assertEqual(cache.get(clave)['n'], 1)

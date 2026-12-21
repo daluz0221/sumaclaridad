@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from urllib.parse import quote
 
@@ -8,6 +9,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.generic import FormView, TemplateView
 
+from apps.accounts import limites
 from apps.pages.models import LegalDocument
 from apps.pages.services import ambito_del_visitante
 
@@ -15,6 +17,14 @@ from .forms import ContactoForm
 from .models import DatosContacto, MensajeContacto
 
 logger = logging.getLogger(__name__)
+
+ERROR_LIMITE = 'Has enviado varios mensajes seguidos. Inténtalo dentro de una hora o escríbenos por WhatsApp.'
+
+
+def clave_limite(request):
+    """Clave del límite por IP. La IP no se guarda en claro: solo su hash (SPEC 11, 3.2)."""
+    ip = limites.ip_cliente(request) or 'desconocida'
+    return limites.clave_ip('contacto', hashlib.sha256(ip.encode('utf-8')).hexdigest())
 
 
 def enlace_whatsapp(datos):
@@ -86,6 +96,13 @@ class ContactoView(FormView):
         return context
 
     def form_valid(self, form):
+        # Orden (3.6): formulario válido → límite por IP → reCAPTCHA → guardar → copia → redirigir.
+        maximo, ventana = limites.CONTACTO_POR_IP
+        clave_ip = clave_limite(self.request)
+        if limites.alcanzado(clave_ip, maximo):
+            form.add_error(None, ERROR_LIMITE)
+            return self.form_invalid(form)
+
         datos = DatosContacto.load()
         ambito = ambito_del_visitante(self.request)
         user = self.request.user
@@ -99,6 +116,8 @@ class ContactoView(FormView):
             # Hasta el paso 6 (reCAPTCHA v3) no hay verificación.
             recaptcha=MensajeContacto.Recaptcha.OMITIDO,
         )
+        # Solo suman los mensajes guardados.
+        limites.sumar(clave_ip, ventana)
         if datos.correo_destino and enviar_copia(mensaje, datos.correo_destino):
             mensaje.copia_enviada = True
             mensaje.save(update_fields=['copia_enviada'])

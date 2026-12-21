@@ -1,5 +1,5 @@
 """
-SPEC 10 · límites de envío (recuperar contraseña y registro).
+SPEC 10 · límites de envío (recuperar contraseña y registro). SPEC 11 · contacto.
 
 Los contadores viven en la caché por defecto, que es `DatabaseCache` (PostgreSQL):
 así se comparten entre los procesos de Gunicorn sin añadir servicios.
@@ -19,6 +19,7 @@ HORA = 60 * 60
 RESET_POR_CORREO = (3, HORA)
 RESET_POR_IP = (10, HORA)
 REGISTROS_POR_IP = (5, HORA)
+CONTACTO_POR_IP = (5, HORA)  # SPEC 11: solo cuentan los mensajes guardados.
 
 PREFIJO = 'limites'
 
