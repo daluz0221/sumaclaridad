@@ -24,6 +24,8 @@ El comando se puede repetir: no duplica nada ni borra los módulos añadidos a m
 - Opinión del alumno (requiere sesión): http://localhost:8000/accounts/opinion/
 - Textos legales: http://localhost:8000/legal/ — públicos. Redirige a la política de privacidad del ámbito del visitante.
 - Aceptar el consentimiento vigente (requiere sesión): http://localhost:8000/accounts/consentimiento/
+- Preguntas frecuentes: http://localhost:8000/preguntas-frecuentes/ — pública.
+- Contacto: http://localhost:8000/contacto/ — pública.
 
 ## Idioma
 La interfaz y el contenido se muestran solo en español.
@@ -65,6 +67,9 @@ Todo el contenido se edita en Admin → Página de inicio. Son fijos los textos 
   - `[con uno|con varios]` elige el texto según haya un módulo o varios: "[El módulo|Los {modulos} módulos]" → "El módulo" o "Los 6 módulos".
 - **Máximo 4** datos de portada, datos del curso y pasos. Con más se rompe el diseño, así que el admin no deja guardarlos.
 - **Preguntas frecuentes**, sin máximo. Cada una tiene dos casillas: "Activa" (se publica) y "Mostrar en home". La Home muestra las que tienen las dos.
+  - **Página propia** `/preguntas-frecuentes/`: todas las activas, estén o no en la Home, en su orden y con el mismo acordeón (`templates/partials/faq_lista.html`). El pie y el menú lámina enlazan a ella.
+  - **"Ver todas las preguntas":** sale bajo el acordeón de la Home solo si hay alguna pregunta activa sin "Mostrar en home". Si no, la página repetiría lo mismo.
+  - **Acordeón suave y de altura fija** (`static/js/faq.js`, solo en esas dos páginas): las preguntas se abren y se cierran con una transición, y la lista reserva el alto de su pregunta más larga abierta, para que la sección de abajo no se mueva. Sin animación con "reducir movimiento" del sistema. Sin JavaScript, funciona el acordeón nativo.
 - **Opiniones:** las 6 aprobadas más recientes, firmadas con nombre, inicial y cargo ("Ana T."). La casilla "Mostrar opiniones" oculta la sección.
 - **Resumen de cada módulo:** se edita en Admin → Modules (`resumen_es`). Si está vacío, sale el "resumen común" de la página de inicio.
 - **Imágenes** (portada, "Para quién es" y cierre): opcionales, en `media/public/home/`. Como las del curso, solo se sirven con `DEBUG=True`.
@@ -99,7 +104,7 @@ Política de privacidad, términos y condiciones y consentimiento de datos, para
 - **Ámbito del visitante:** decide los enlaces del pie, del registro y de la cuenta. Es la cookie `ambito_legal` (un año), que se guarda con el selector del pie. Sin cookie, España si la primera preferencia de idioma del navegador es `es-ES`, y LATAM en los demás casos. La página legal muestra siempre el ámbito de su URL.
 - **Al registrarse** se guardan en el usuario el ámbito (`consent_scope`) y la fecha de vigencia del consentimiento de ese ámbito (`consent_version`). Si ese consentimiento no está publicado, la versión queda vacía y la cuenta se crea igual. Los usuarios anteriores a la SPEC 05b no tienen ámbito ni versión. Los dos campos se ven en Admin → Users, de solo lectura.
 - **Volver a aceptar el consentimiento:** al publicar el consentimiento de un ámbito con una "vigente desde" posterior a la versión del alumno (o con el alumno sin versión), el alumno no entra a ninguna página privada hasta aceptarlo. Todas lo llevan a `/accounts/consentimiento/?next=<página>`, y al aceptar vuelve a la página que había pedido.
-  - **Siguen accesibles:** la Home, los textos legales, cerrar sesión, recuperar contraseña, los archivos estáticos y el admin. Es una lista blanca: cualquier página privada nueva queda protegida sola.
+  - **Siguen accesibles:** la Home, las preguntas frecuentes, el contacto, los textos legales, cerrar sesión, recuperar contraseña, los archivos estáticos y el admin. Es una lista blanca: cualquier página privada nueva queda protegida sola.
   - **Nunca se pide** al staff ni a los superusuarios, ni si el consentimiento del ámbito no está publicado.
   - **Usuarios sin ámbito:** ven el consentimiento del ámbito del visitante, y al aceptar se guarda en su perfil.
   - **Correo de contacto:** campo "correo de contacto" de cada texto legal, en Admin → Textos legales. Solo lo muestra la pantalla del consentimiento: "Si no estás de acuerdo, escríbenos a {correo} para darte de baja.". Sin correo, no aparece la frase.
@@ -124,6 +129,40 @@ Las reglas están en `apps/pages/services.py` y las vistas en `apps/pages/views.
 - **Tests:** `client.login()` no funciona con axes (no pasa `request`). Usa `client.force_login(user)`, o `@override_settings(AXES_ENABLED=False)` si el test prueba la autenticación en sí.
 
 La configuración está en `core/settings.py`, la pantalla de bloqueo en `apps/accounts/lockout.py` y los límites en `apps/accounts/limites.py`.
+
+## Contacto
+Formulario en `/contacto/` (nombre, correo, mensaje y casilla de consentimiento, todos obligatorios) y enlace a WhatsApp. Al enviarlo, lleva a `/contacto/enviado/`. Con la sesión iniciada, el nombre y el correo vienen rellenos y se pueden cambiar.
+- **Datos de contacto:** Admin → Datos de contacto, un único registro. Se cambian sin desplegar:
+  - **número de WhatsApp:** solo dígitos, con el prefijo del país y sin "+" (por ejemplo, `34600123456`). Vacío: no sale el bloque de WhatsApp;
+  - **texto inicial** del mensaje de WhatsApp, que aparece ya escrito al abrir el chat;
+  - **correo del negocio:** recibe una copia de cada mensaje. Vacío: los mensajes solo se guardan.
+- **Mensajes:** Admin → Mensajes de contacto, del más reciente al más antiguo, con filtros por "atendido" y por reCAPTCHA. Solo se cambia la casilla "atendido": se responde desde el correo o el WhatsApp del negocio. Se pueden eliminar (derecho de supresión). Cada mensaje guarda el ámbito y la versión del consentimiento que aceptó, y el usuario si tenía la sesión iniciada. No se guarda la IP.
+- **Copia por correo:** asunto "Nuevo mensaje de contacto: {nombre}", con "responder a" el correo del visitante y un enlace al mensaje en el admin. Va por el `EMAIL_BACKEND` configurado (hoy, la consola). Si el envío falla, se escribe en el log, el mensaje queda guardado con "copia enviada" desmarcada y el visitante ve igualmente la página de gracias. Revisa esa columna si `correo_destino` está vacío o falla el correo.
+- **reCAPTCHA v3**, invisible, con código propio (`apps/contact/recaptcha.py`, sin librerías). Variables en `.env`:
+  - `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY`: claves v3 de https://www.google.com/recaptcha/admin, con el dominio del sitio (y `localhost` para probar en local);
+  - `RECAPTCHA_UMBRAL`: puntuación mínima, de 0.0 (bot) a 1.0 (persona). Por defecto, `0.5`. Se ajusta sin tocar código.
+  - Al enviar, `static/js/contacto.js` pide el token con la acción `contacto`. El script de Google solo se carga si hay clave pública, y la insignia se oculta porque el formulario lleva el texto legal de Google.
+  - **Estados** que guarda cada mensaje:
+    - `verificado`: puntuación igual o mayor que el umbral;
+    - `sin_verificar`: Google no respondió en 5 segundos, o faltan las claves con `DEBUG=False` (con un aviso en el log). El mensaje se guarda: el límite por IP sigue activo y el admin ve la marca;
+    - `omitido`: modo local, sin claves y con `DEBUG=True`.
+  - **Se rechaza sin guardar** (el error ofrece WhatsApp): con claves y sin token, porque el navegador no ejecutó JavaScript, o con una respuesta de Google no válida, de otra acción o con puntuación bajo el umbral.
+- **Límite por IP:** 5 mensajes por hora (`CONTACTO_POR_IP` en `apps/accounts/limites.py`, misma caché que la SPEC 10). Solo cuentan los mensajes guardados: los envíos con errores o rechazados por el reCAPTCHA no suman. Por encima, el formulario muestra "Has enviado varios mensajes seguidos. Inténtalo dentro de una hora o escríbenos por WhatsApp.". La clave del contador usa el hash de la IP. En producción necesita `AXES_IPWARE_PROXY_COUNT=1`, como el resto de límites.
+- **Consentimiento pendiente:** `/contacto/` y `/preguntas-frecuentes/` siguen accesibles.
+
+El formulario está en `apps/contact/forms.py`, las vistas en `apps/contact/views.py` y las plantillas en `templates/contact/`.
+
+## Páginas de error
+Con `DEBUG=False`, Django muestra las plantillas propias, en español y con el aspecto de la pantalla 05 (acceso denegado), con los botones "Ir al inicio" y "Contacto":
+- `400.html` (solicitud no válida), `403.html` (acceso no disponible) y `404.html` (página no encontrada): extienden `base.html`, con la cabecera y el pie de la plataforma. El contenido común está en `templates/partials/error_contenido.html`.
+- `500.html` (algo ha fallado) y `403_csrf.html` ("La página ha caducado", al enviar un formulario con el token CSRF caducado): HTML completo, sin `{% extends %}`, sin `{% url %}` y sin consultas, con una cabecera mínima y rutas fijas. Django muestra la 500 cuando algo ya ha fallado, quizá la propia base de datos, así que no puede depender de ella ni de la petición. La del fallo CSRF sigue la misma regla, y no muestra el motivo técnico. Django la busca por su nombre: no hace falta `CSRF_FAILURE_VIEW`.
+- `templates/accounts/access_denied.html` sigue siendo la pantalla de matrícula (sin acceso o caducada).
+
+**Cómo verlas en local:** con `DEBUG=True`, Django muestra sus páginas de depuración. Para ver las propias, arranca con `DEBUG=False` y `--insecure`, para que se sirvan los estáticos:
+
+  docker compose exec -e DEBUG=False web python manage.py runserver 0.0.0.0:8001 --insecure
+
+El puerto 8001 tiene que estar publicado en `docker-compose.yml`, o se usa `docker compose run --rm -p 8001:8001` en lugar de `exec`. Una URL inexistente muestra la 404. Para la 500, una vista de prueba local que lance una excepción, sin dejarla en el código.
 
 ## Aviso de caducidad
 La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` envía un correo de texto plano a cada alumno cuya matrícula vigente caduca en 15 días o menos.

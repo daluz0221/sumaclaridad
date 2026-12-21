@@ -29,7 +29,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿También 403 (hoy `accounts/access_denied.html`) y 400 pasan al mismo estilo?
   - ¿Va junto con la aplicación de la maqueta (SPEC 06) o en una spec propia?
   - ¿La 500 debe ser HTML estático sin contexto (no puede depender de la base de datos)?
-- **Spec:** SPEC 11 (páginas públicas).
+- **Spec:** SPEC 11 (paso 7). Resuelto: 400, 403, 404 y 500 en español con el aspecto de la pantalla 05, y una página propia para el fallo CSRF ("La página ha caducado"). La 500 y la del fallo CSRF son HTML completo, sin base de datos ni petición. `access_denied.html` sigue para la matrícula.
 
 ## 3. Maquetación de los correos
 
@@ -172,7 +172,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Qué número de WhatsApp y qué correo del negocio se usan, y dónde se configuran: variables de entorno o admin?
   - ¿reCAPTCHA v2 (casilla) o v3 (invisible)? ¿Lleva además un límite de envíos por IP, como el registro (`apps/accounts/limites.py`, SPEC 10)?
   - ¿Hace falta la casilla de consentimiento de datos, como en el registro?
-- **Spec:** SPEC 11 (páginas públicas).
+- **Spec:** SPEC 11 (pasos 3 a 6). Resuelto: página propia `/contacto/` con nombre, correo, mensaje y casilla de consentimiento obligatorios (rellenos con la sesión iniciada), y página de gracias. Mensajes guardados en el admin, donde solo se marca "atendido", con copia al correo del negocio. WhatsApp y correo en Admin → Datos de contacto. reCAPTCHA v3 con código propio y 5 mensajes por hora por IP. Pantallas derivadas de los componentes de la maqueta (punto 24).
 
 ## 11. Subir los PDF de módulo desde el admin
 
@@ -263,7 +263,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿La sección de la Home lleva un enlace "Ver todas las preguntas"?
   - ¿Las preguntas se agrupan por temas?
   - ¿Se siguen editando dentro de "Página de inicio" en el admin, o pasan a una pantalla propia?
-- **Spec:** SPEC 11 (páginas públicas).
+- **Spec:** SPEC 11 (pasos 1 y 2). Resuelto: `/preguntas-frecuentes/` con todas las activas y el acordeón de la Home; el pie y el menú lámina enlazan a ella; "Ver todas las preguntas" en la Home solo si hay activas fuera de ella. Sin temas, y se siguen editando en "Página de inicio". Además, el acordeón se abre con suavidad y tiene altura fija (`static/js/faq.js`).
 
 ## 15. Volver a aceptar el consentimiento cuando cambia de versión
 
@@ -284,7 +284,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-18
 - **Situación actual:** en `maqueta_sumaclaridad/11-legal.html` las pestañas de documento y de ámbito son botones, y la actual se marca con `aria-pressed="true"`. En Django son enlaces, porque cada combinación tiene su URL, y la actual lleva `aria-current="page"` (`aria-pressed` no es válido en un enlace). `styles.css` solo marca `.tab[aria-pressed="true"]` y no se edita, así que `templates/pages/legal.html` pone a la pestaña actual un `style` en línea con los mismos colores (`background: var(--tinta); color: var(--blanco)`).
 - **Lo que se quiere:** que la maqueta añada la regla `.tab[aria-current="page"]` con el mismo aspecto que `.tab[aria-pressed="true"]`. Al copiar el `styles.css` nuevo, se quita el `style` en línea de la plantilla.
-- **Spec:** SPEC 11 (páginas públicas).
+- **Spec:** sin asignar (pedido a la maqueta). Salió de la SPEC 11 (decisión 6): la regla es de la maqueta, y el `style` en línea funciona mientras tanto.
 
 ## 17. Programar `avisar_caducidad` una vez al día
 
@@ -382,3 +382,30 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Situación actual:** la pantalla `/accounts/consentimiento/` (`templates/accounts/consentimiento.html`) no tiene diseño propio en la maqueta. Se armó con los componentes de las pantallas 02 y 03 (`page-hero on-dark`, `auth`, `field`, `check`, `btn--primary`, `note--box`, `link-btn`): título, fecha de la versión, enlace al texto, casilla obligatoria, botón "Aceptar", "Cerrar sesión" y la frase del correo de contacto.
 - **Lo que se quiere:** que la maqueta dibuje la pantalla, con el estado de error de la casilla y con y sin la frase del correo de contacto. Después se copia `styles.css` y se ajusta la plantilla.
 - **Spec:** sin asignar (pedido a la maqueta).
+
+## 24. Diseño de las pantallas de contacto, preguntas frecuentes y error en la maqueta, y acordeón suave y de altura fija
+
+- **Origen:** SPEC 11.
+- **Fecha:** 2026-12-21
+- **Situación actual:** la maqueta no tiene estas pantallas. Se armaron con sus componentes, sin editar `styles.css`:
+  - **Contacto** (`templates/contact/contacto.html`): cabecera `page-hero on-dark` y formulario `auth` de las pantallas 02 a 04, contador de caracteres de las opiniones, tarjeta `card` "¿Prefieres WhatsApp?" y el texto legal de reCAPTCHA bajo el botón.
+  - **Gracias** (`templates/contact/contacto_enviado.html`): cabecera y botón "Volver al inicio". Un `<style>` propio de la página pega el pie abajo y centra el botón en vertical.
+  - **Preguntas frecuentes** (`templates/pages/preguntas_frecuentes.html`): cabecera de la pantalla 11, el acordeón de la Home y "¿No encuentras tu respuesta?".
+  - **Errores** 400, 403, 403 (CSRF), 404 y 500: estructura de la pantalla 05 (`denied finale on-dark`).
+  - **Acordeón** de preguntas frecuentes (Home y página propia): `static/js/faq.js` anima la apertura y el cierre y fija la altura de la lista con estilos en línea, y sustituye el cierre de `data-single` de `app.js` por `data-faq-suave`.
+  - Algunos márgenes van con `style` en línea.
+- **Lo que se quiere:** que la maqueta dibuje estas pantallas (con los estados de error del formulario, con y sin WhatsApp, y sin preguntas) e incorpore el acordeón suave y de altura fija en `styles.css` y `app.js`. Después se copian los archivos, se ajustan las plantillas y se retiran `faq.js`, el `<style>` de la página de gracias y los `style` en línea.
+- **Al copiar `app.js`:** revisar que el acordeón siga funcionando con `faq.js` mientras exista (depende del atributo `data-single`).
+- **Spec:** sin asignar (pedido a la maqueta).
+
+## 25. Mencionar reCAPTCHA y los mensajes de contacto en los textos de privacidad
+
+- **Origen:** SPEC 11.
+- **Fecha:** 2026-12-21
+- **Tipo:** pedido al cliente (no es desarrollo de la plataforma).
+- **Situación actual:** el formulario de contacto usa reCAPTCHA v3 de Google, que recibe la IP y datos del navegador del visitante, y guarda los mensajes (nombre, correo, texto) en la base de datos, con copia al correo del negocio. Los textos de privacidad de LATAM y España no lo mencionan.
+- **Lo que se quiere:** que el cliente añada a la política de privacidad (y, si procede, al consentimiento) de los dos ámbitos:
+  - el uso de reCAPTCHA de Google en el formulario de contacto, con enlace a su política de privacidad y sus términos;
+  - qué datos guarda cada mensaje, para qué y durante cuánto tiempo, y cómo pedir su eliminación.
+- **Al publicar el cambio:** si afecta al consentimiento, cambiar su "vigente desde" hace que los alumnos lo vuelvan a aceptar (SPEC 10).
+- **Spec:** sin asignar (se pide al cliente con el resto de textos legales, punto 13).

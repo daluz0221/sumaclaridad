@@ -1,6 +1,6 @@
 # SPEC 11 — Páginas públicas: contacto, preguntas frecuentes y páginas de error
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 05b, SPEC 06, SPEC 10
 > **Fecha:** 2026-12-21
 > **Objetivo:** Que cualquier visitante pueda escribir al negocio desde un formulario protegido o por WhatsApp, consultar todas las preguntas frecuentes activas en su propia página y ver los errores 400, 403 (también el fallo CSRF), 404 y 500 con el diseño de la plataforma.
@@ -241,34 +241,34 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] `/preguntas-frecuentes/` muestra todas las preguntas activas, estén o no en la Home, en su orden y con el acordeón de la Home.
-- [ ] Las preguntas inactivas o borradas no salen en ningún sitio.
-- [ ] La Home muestra "Ver todas las preguntas" solo si hay alguna activa que no está en la Home.
-- [ ] En la Home y en `/preguntas-frecuentes/`, las preguntas se abren y se cierran con una transición suave (sin ella con `prefers-reduced-motion`).
-- [ ] Abrir o cerrar una pregunta no desplaza la sección de abajo: la lista mantiene una altura fija.
-- [ ] Sin JavaScript, el acordeón sigue funcionando.
-- [ ] El pie y el menú lámina enlazan a `/preguntas-frecuentes/` y a `/contacto/`. Ningún enlace apunta ya a `/#faq`.
-- [ ] Un visitante sin sesión envía un mensaje: se guarda, llega la copia a `correo_destino` (en la consola) con `reply_to` y ve "Mensaje enviado".
-- [ ] Sin la casilla de consentimiento, el mensaje no se envía y se ve el error.
-- [ ] Cada mensaje guarda el ámbito y la versión del consentimiento que aceptó.
-- [ ] Con la sesión iniciada, el nombre y el correo vienen rellenos.
-- [ ] Si la copia por correo falla, el mensaje queda guardado con "copia enviada" desmarcada.
-- [ ] El enlace de WhatsApp sale solo con número configurado y abre `wa.me` con el texto inicial.
-- [ ] El sexto mensaje en una hora desde la misma IP no se guarda y muestra el error.
-- [ ] Con claves de reCAPTCHA, un envío con puntuación baja o sin token no se guarda y muestra el error.
-- [ ] Si Google no responde, el mensaje se guarda como "sin verificar".
-- [ ] En local sin claves, el formulario funciona y los mensajes quedan como "omitido".
-- [ ] El admin muestra los mensajes, filtra por atendido y reCAPTCHA y solo deja cambiar "atendido".
-- [ ] Los datos de contacto se editan en el admin, sin poder crear un segundo registro.
-- [ ] Con el consentimiento pendiente, `/contacto/` y `/preguntas-frecuentes/` siguen accesibles.
-- [ ] Con `DEBUG=False`, los errores 400, 403, 404 y 500 muestran las páginas en español con el estilo de la pantalla 05.
-- [ ] Un formulario enviado con el token CSRF caducado muestra "La página ha caducado" con el estilo de la pantalla 05, en lugar de la página de Django.
-- [ ] Las páginas 500 y del fallo CSRF se muestran sin consultar la base de datos.
-- [ ] `styles.css` y `app.js` no tienen cambios.
-- [ ] El README explica el contacto, el reCAPTCHA, la página de preguntas frecuentes y las páginas de error.
-- [ ] `specs/pendientes-para-afinar.md` marca los puntos 2, 10 y 14 como resueltos, actualiza el 16 y tiene los puntos nuevos 24 y 25.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] `/preguntas-frecuentes/` muestra todas las preguntas activas, estén o no en la Home, en su orden y con el acordeón de la Home.
+- [x] Las preguntas inactivas o borradas no salen en ningún sitio.
+- [x] La Home muestra "Ver todas las preguntas" solo si hay alguna activa que no está en la Home.
+- [x] En la Home y en `/preguntas-frecuentes/`, las preguntas se abren y se cierran con una transición suave (sin ella con `prefers-reduced-motion`).
+- [x] Abrir o cerrar una pregunta no desplaza la sección de abajo: la lista mantiene una altura fija.
+- [x] Sin JavaScript, el acordeón sigue funcionando.
+- [x] El pie y el menú lámina enlazan a `/preguntas-frecuentes/` y a `/contacto/`. Ningún enlace apunta ya a `/#faq`.
+- [x] Un visitante sin sesión envía un mensaje: se guarda, llega la copia a `correo_destino` (en la consola) con `reply_to` y ve "Mensaje enviado".
+- [x] Sin la casilla de consentimiento, el mensaje no se envía y se ve el error.
+- [x] Cada mensaje guarda el ámbito y la versión del consentimiento que aceptó.
+- [x] Con la sesión iniciada, el nombre y el correo vienen rellenos.
+- [x] Si la copia por correo falla, el mensaje queda guardado con "copia enviada" desmarcada.
+- [x] El enlace de WhatsApp sale solo con número configurado y abre `wa.me` con el texto inicial.
+- [x] El sexto mensaje en una hora desde la misma IP no se guarda y muestra el error.
+- [x] Con claves de reCAPTCHA, un envío con puntuación baja o sin token no se guarda y muestra el error.
+- [x] Si Google no responde, el mensaje se guarda como "sin verificar".
+- [x] En local sin claves, el formulario funciona y los mensajes quedan como "omitido".
+- [x] El admin muestra los mensajes, filtra por atendido y reCAPTCHA y solo deja cambiar "atendido".
+- [x] Los datos de contacto se editan en el admin, sin poder crear un segundo registro.
+- [x] Con el consentimiento pendiente, `/contacto/` y `/preguntas-frecuentes/` siguen accesibles.
+- [x] Con `DEBUG=False`, los errores 400, 403, 404 y 500 muestran las páginas en español con el estilo de la pantalla 05.
+- [x] Un formulario enviado con el token CSRF caducado muestra "La página ha caducado" con el estilo de la pantalla 05, en lugar de la página de Django.
+- [x] Las páginas 500 y del fallo CSRF se muestran sin consultar la base de datos.
+- [x] `styles.css` y `app.js` no tienen cambios.
+- [x] El README explica el contacto, el reCAPTCHA, la página de preguntas frecuentes y las páginas de error.
+- [x] `specs/pendientes-para-afinar.md` marca los puntos 2, 10 y 14 como resueltos, actualiza el 16 y tiene los puntos nuevos 24 y 25.
 
 ---
 
