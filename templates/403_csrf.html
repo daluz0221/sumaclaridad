@@ -1,0 +1,41 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+  Fallo CSRF (SPEC 11): la muestra django.views.csrf.csrf_failure, que busca 403_csrf.html por defecto
+  (sin tocar CSRF_FAILURE_VIEW). No muestra el motivo técnico (reason) que pasa Django.
+  Reglas (SPEC 11, 3.7): HTML completo, sin {% extends %}, sin consultas y sin context processors.
+  Solo {% load static %} para el CSS y las fuentes; rutas fijas, sin {% url %}; cabecera mínima sin menú.
+  Estructura de la pantalla 05 (acceso denegado), como 400.html, 403.html y 404.html.
+{% endcomment %}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La página ha caducado · Suma Claridad</title>
+  <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+  <header class="site-header site-header--dark on-dark">
+    <div class="container site-header__inner">
+      <a class="brand" href="/" aria-label="Suma Claridad, Inicio">
+        <span class="brand__mark" aria-hidden="true">S</span>
+        <span class="brand__name">Suma Claridad</span>
+      </a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="denied finale on-dark" aria-labelledby="error-title">
+      <div class="finale__media" aria-hidden="true"></div>
+      <div class="container container--text denied__inner" style="text-align:left">
+        <p class="eyebrow" style="margin:0">Error 403</p>
+        <h1 id="error-title" class="display display--l">La página ha caducado</h1>
+        <p class="lead">El formulario llevaba demasiado tiempo abierto o tu sesión cambió. Vuelve a la página anterior, recárgala y envíalo de nuevo.</p>
+        <div class="btn-row">
+          <a class="btn btn--light" href="/">Ir al inicio</a>
+          <a class="btn btn--outline-light" href="/contacto/">Contacto</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

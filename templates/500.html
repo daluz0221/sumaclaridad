@@ -1,0 +1,40 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+  Error 500 (SPEC 11). Django la muestra cuando algo ya ha fallado (django.views.defaults.server_error),
+  sin contexto: no puede depender de la base de datos ni de la petición.
+  Reglas (SPEC 11, 3.7): HTML completo, sin {% extends %}, sin consultas y sin context processors.
+  Solo {% load static %} para el CSS y las fuentes; rutas fijas, sin {% url %}; cabecera mínima sin menú.
+  Estructura de la pantalla 05 (acceso denegado), como 400.html, 403.html y 404.html.
+{% endcomment %}
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Algo ha fallado · Suma Claridad</title>
+  <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+</head>
+<body>
+  <header class="site-header site-header--dark on-dark">
+    <div class="container site-header__inner">
+      <a class="brand" href="/" aria-label="Suma Claridad, Inicio">
+        <span class="brand__mark" aria-hidden="true">S</span>
+        <span class="brand__name">Suma Claridad</span>
+      </a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="denied finale on-dark" aria-labelledby="error-title">
+      <div class="finale__media" aria-hidden="true"></div>
+      <div class="container container--text denied__inner" style="text-align:left">
+        <p class="eyebrow" style="margin:0">Error 500</p>
+        <h1 id="error-title" class="display display--l">Algo ha fallado</h1>
+        <p class="lead">Hemos tenido un problema. Inténtalo de nuevo en unos minutos.</p>
+        <div class="btn-row">
+          <a class="btn btn--light" href="/">Ir al inicio</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{% comment %}
+  Contenido de las páginas de error 400, 403 y 404 (SPEC 11): estructura de la pantalla 05
+  (acceso denegado), con antetítulo, título, texto y los botones "Ir al inicio" y "Contacto".
+  Uso: {% include "partials/error_contenido.html" with codigo="404" titulo="…" texto="…" %}
+  La 500 y la del fallo CSRF no lo usan: son HTML completo, sin base de datos (500.html, 403_csrf.html).
+{% endcomment %}
+<section class="denied finale on-dark" aria-labelledby="error-title">
+  <div class="finale__media" aria-hidden="true"></div>
+  <div class="container container--text denied__inner" style="text-align:left">
+    <p class="eyebrow" style="margin:0">Error {{ codigo }}</p>
+    <h1 id="error-title" class="display display--l">{{ titulo }}</h1>
+    <p class="lead">{{ texto }}</p>
+    <div class="btn-row">
+      <a class="btn btn--light" href="{% url 'root' %}">Ir al inicio</a>
+      <a class="btn btn--outline-light" href="{% url 'contacto' %}">Contacto</a>
+    </div>
+  </div>
+</section>

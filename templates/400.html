@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% comment %}Error 400 (SPEC 11). Lo muestra Django con DEBUG=False (django.views.defaults).{% endcomment %}
+{% block title %}Solicitud no válida{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}{% include "partials/error_contenido.html" with codigo="400" titulo="Solicitud no válida" texto="No pudimos procesar esta solicitud. Vuelve a intentarlo desde el inicio." %}{% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="exhibicion" %}{% endblock %}

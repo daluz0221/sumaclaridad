@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% comment %}Error 404 (SPEC 11). Lo muestra Django con DEBUG=False (django.views.defaults).{% endcomment %}
+{% block title %}Página no encontrada{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}{% include "partials/error_contenido.html" with codigo="404" titulo="Página no encontrada" texto="La dirección no existe o ya no está disponible." %}{% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="exhibicion" %}{% endblock %}

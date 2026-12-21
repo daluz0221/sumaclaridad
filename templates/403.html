@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% comment %}Error 403 (SPEC 11). Lo muestra Django con DEBUG=False (django.views.defaults).{% endcomment %}
+{% block title %}Acceso no disponible{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}{% include "partials/error_contenido.html" with codigo="403" titulo="Acceso no disponible" texto="No tienes permiso para ver esta página." %}{% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="exhibicion" %}{% endblock %}

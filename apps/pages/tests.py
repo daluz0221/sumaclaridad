@@ -1150,3 +1150,83 @@ class PieLegalTests(TestCase):
         response = self.client.post('/legal/ambito/', {'ambito': 'espana', 'next': '/accounts/login/'})
         self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
         self.assertEnlacesDelAmbito(self.pie('/accounts/login/', HTTP_ACCEPT_LANGUAGE='es-MX'), 'espana')
+
+
+class PaginasDeErrorTests(TestCase):
+    """SPEC 11 · paso 7: páginas de error 400, 403, 403 (CSRF), 404 y 500. Los tests corren con DEBUG=False."""
+
+    def peticion(self, url='/algo/'):
+        request = RequestFactory().get(url)
+        request.user = AnonymousUser()
+        return request
+
+    def assertPantalla05(self, html, codigo, titulo, texto):
+        self.assertIn('<section class="denied finale on-dark" aria-labelledby="error-title">', html)
+        self.assertIn(f'<p class="eyebrow" style="margin:0">Error {codigo}</p>', html)
+        self.assertIn(f'<h1 id="error-title" class="display display--l">{titulo}</h1>', html)
+        self.assertIn(f'<p class="lead">{texto}</p>', html)
+        self.assertIn('<a class="btn btn--light" href="/">Ir al inicio</a>', html)
+
+    def test_una_url_inexistente_responde_404_con_la_cabecera_de_la_plataforma(self):
+        response = self.client.get('/no-existe/')
+        self.assertEqual(response.status_code, 404)
+        html = response.content.decode()
+        self.assertPantalla05(html, '404', 'Página no encontrada', 'La dirección no existe o ya no está disponible.')
+        self.assertIn('<a class="btn btn--outline-light" href="/contacto/">Contacto</a>', html)
+        self.assertIn('<header class="site-header site-header--dark on-dark">', html)
+        self.assertIn('<footer class="site-footer">', html)
+        self.assertIn('<title>Página no encontrada · Suma Claridad</title>', html)
+        self.assertNotIn('Not Found', html)
+
+    def test_permission_denied_muestra_su_plantilla(self):
+        from django.core.exceptions import PermissionDenied
+        from django.views.defaults import permission_denied
+        response = permission_denied(self.peticion(), PermissionDenied('motivo interno'))
+        self.assertEqual(response.status_code, 403)
+        html = response.content.decode()
+        self.assertPantalla05(html, '403', 'Acceso no disponible', 'No tienes permiso para ver esta página.')
+        self.assertIn('<header class="site-header site-header--dark on-dark">', html)
+        self.assertNotIn('motivo interno', html)
+
+    def test_bad_request_muestra_su_plantilla(self):
+        from django.views.defaults import bad_request
+        response = bad_request(self.peticion(), Exception('detalle'))
+        self.assertEqual(response.status_code, 400)
+        self.assertPantalla05(
+            response.content.decode(), '400', 'Solicitud no válida',
+            'No pudimos procesar esta solicitud. Vuelve a intentarlo desde el inicio.',
+        )
+
+    def test_la_500_se_muestra_sin_contexto_ni_consultas(self):
+        from django.template.loader import render_to_string
+        with self.assertNumQueries(0):
+            html = render_to_string('500.html')
+        self.assertIn('<p class="eyebrow" style="margin:0">Error 500</p>', html)
+        self.assertIn('<h1 id="error-title" class="display display--l">Algo ha fallado</h1>', html)
+        self.assertIn('Hemos tenido un problema. Inténtalo de nuevo en unos minutos.', html)
+        self.assertIn('<a class="btn btn--light" href="/">Ir al inicio</a>', html)
+        self.assertIn('href="/static/css/styles.css"', html)
+        self.assertIn('<section class="denied finale on-dark"', html)
+
+    def test_la_500_con_el_manejador_de_django(self):
+        from django.views.defaults import server_error
+        with self.assertNumQueries(0):
+            response = server_error(self.peticion())
+        self.assertEqual(response.status_code, 500)
+        self.assertIn('Algo ha fallado', response.content.decode())
+
+    def test_un_post_sin_token_csrf_muestra_la_pagina_caducada_sin_consultas(self):
+        from django.test import Client
+        client = Client(enforce_csrf_checks=True)
+        with self.assertNumQueries(0):
+            response = client.post('/contacto/', {'nombre': 'Ana'})
+        self.assertEqual(response.status_code, 403)
+        html = response.content.decode()
+        self.assertIn('<h1 id="error-title" class="display display--l">La página ha caducado</h1>', html)
+        self.assertIn('Vuelve a la página anterior, recárgala y envíalo de nuevo.', html)
+        self.assertIn('<a class="btn btn--light" href="/">Ir al inicio</a>', html)
+        self.assertIn('<a class="btn btn--outline-light" href="/contacto/">Contacto</a>', html)
+        self.assertIn('<section class="denied finale on-dark"', html)
+        # Ni la página de Django ni el motivo técnico.
+        self.assertNotIn('CSRF verification failed', html)
+        self.assertNotIn('CSRF cookie not set', html)
