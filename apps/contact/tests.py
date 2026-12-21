@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import DatosContacto, MensajeContacto
@@ -140,6 +140,7 @@ class MensajeContactoAdminTests(TestCase):
         self.assertFalse(MensajeContacto.objects.exists())
 
 
+@override_settings(DEBUG=True, RECAPTCHA_SITE_KEY='', RECAPTCHA_SECRET_KEY='')
 class ContactoPageTests(TestCase):
     """SPEC 11 · paso 4: página de contacto, copia por correo y página de gracias."""
 
@@ -290,6 +291,7 @@ class ContactoPageTests(TestCase):
         )
 
 
+@override_settings(DEBUG=True, RECAPTCHA_SITE_KEY='', RECAPTCHA_SECRET_KEY='')
 class ContactoLimiteTests(TestCase):
     """SPEC 11 · paso 5: 5 mensajes por hora por IP. Solo suman los guardados."""
 
@@ -338,3 +340,147 @@ class ContactoLimiteTests(TestCase):
         self.assertNotIn('10.0.0.77', clave)
         self.enviar('10.0.0.77')
         self.assertEqual(cache.get(clave)['n'], 1)
+
+
+CLAVES = {'RECAPTCHA_SITE_KEY': 'clave-publica', 'RECAPTCHA_SECRET_KEY': 'clave-secreta', 'RECAPTCHA_UMBRAL': 0.5}
+
+
+def respuesta_google(**datos):
+    """Respuesta simulada de urlopen() como gestor de contexto."""
+    import json
+    from unittest import mock
+    respuesta = mock.MagicMock()
+    respuesta.read.return_value = json.dumps(datos).encode('utf-8')
+    gestor = mock.MagicMock()
+    gestor.__enter__.return_value = respuesta
+    return gestor
+
+
+class RecaptchaTests(TestCase):
+    """SPEC 11 · paso 6: una prueba por cada fila de la tabla de 3.4, con urlopen simulado."""
+
+    url = '/contacto/'
+
+    def setUp(self):
+        from unittest import mock
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+        patcher = mock.patch('apps.contact.recaptcha.urlopen')
+        self.urlopen = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def enviar(self, token='token-de-google'):
+        datos = {
+            'nombre': 'Ana Pérez',
+            'correo': 'ana@test.com',
+            'mensaje': 'Hola.',
+            'acepta_consentimiento': 'on',
+            'recaptcha_token': token,
+        }
+        return self.client.post(self.url, datos, REMOTE_ADDR='10.0.0.5')
+
+    def assertGuardado(self, response, estado, puntuacion=None):
+        self.assertRedirects(response, '/contacto/enviado/')
+        mensaje = MensajeContacto.objects.get()
+        self.assertEqual((mensaje.recaptcha, mensaje.recaptcha_puntuacion), (estado, puntuacion))
+
+    def assertRechazado(self, response, error):
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, error)
+        self.assertFalse(MensajeContacto.objects.exists())
+
+    @override_settings(DEBUG=True, RECAPTCHA_SITE_KEY='', RECAPTCHA_SECRET_KEY='')
+    def test_sin_claves_y_debug_se_guarda_como_omitido(self):
+        self.assertGuardado(self.enviar(token=''), 'omitido')
+        self.urlopen.assert_not_called()
+
+    @override_settings(DEBUG=False, RECAPTCHA_SITE_KEY='', RECAPTCHA_SECRET_KEY='')
+    def test_sin_claves_en_produccion_se_guarda_sin_verificar_con_aviso(self):
+        with self.assertLogs('apps.contact.recaptcha', level='WARNING') as logs:
+            response = self.enviar(token='')
+        self.assertGuardado(response, 'sin_verificar')
+        self.assertIn('faltan las claves', logs.output[0])
+        self.urlopen.assert_not_called()
+
+    @override_settings(**CLAVES)
+    def test_con_claves_y_sin_token_se_rechaza(self):
+        self.assertRechazado(
+            self.enviar(token=''),
+            'No pudimos comprobar el envío. Activa JavaScript o escríbenos por WhatsApp.',
+        )
+        self.urlopen.assert_not_called()
+
+    @override_settings(**CLAVES)
+    def test_si_google_no_responde_se_guarda_sin_verificar(self):
+        from urllib.error import URLError
+        for error in (TimeoutError('timed out'), URLError('sin red')):
+            with self.subTest(error=error):
+                MensajeContacto.objects.all().delete()
+                self.urlopen.side_effect = error
+                with self.assertLogs('apps.contact.recaptcha', level='WARNING'):
+                    response = self.enviar()
+                self.assertGuardado(response, 'sin_verificar')
+        self.assertEqual(self.urlopen.call_args.kwargs['timeout'], 5)
+
+    @override_settings(**CLAVES)
+    def test_puntuacion_baja_se_rechaza(self):
+        self.urlopen.return_value = respuesta_google(success=True, action='contacto', score=0.3)
+        self.assertRechazado(
+            self.enviar(), 'No pudimos comprobar el envío. Inténtalo de nuevo o escríbenos por WhatsApp.',
+        )
+
+    @override_settings(**CLAVES)
+    def test_success_falso_se_rechaza(self):
+        self.urlopen.return_value = respuesta_google(success=False, **{'error-codes': ['timeout-or-duplicate']})
+        self.assertRechazado(
+            self.enviar(), 'No pudimos comprobar el envío. Inténtalo de nuevo o escríbenos por WhatsApp.',
+        )
+
+    @override_settings(**CLAVES)
+    def test_otra_accion_se_rechaza(self):
+        self.urlopen.return_value = respuesta_google(success=True, action='login', score=0.9)
+        self.assertRechazado(
+            self.enviar(), 'No pudimos comprobar el envío. Inténtalo de nuevo o escríbenos por WhatsApp.',
+        )
+
+    @override_settings(**CLAVES)
+    def test_puntuacion_suficiente_se_guarda_como_verificado(self):
+        from urllib.parse import parse_qs
+        self.urlopen.return_value = respuesta_google(success=True, action='contacto', score=0.5)
+        self.assertGuardado(self.enviar(), 'verificado', 0.5)
+        peticion = self.urlopen.call_args.args[0]
+        self.assertEqual(peticion.full_url, 'https://www.google.com/recaptcha/api/siteverify')
+        self.assertEqual(
+            parse_qs(peticion.data.decode()),
+            {'secret': ['clave-secreta'], 'response': ['token-de-google'], 'remoteip': ['10.0.0.5']},
+        )
+
+    @override_settings(**CLAVES)
+    def test_un_envio_rechazado_no_suma_al_limite(self):
+        self.urlopen.return_value = respuesta_google(success=True, action='contacto', score=0.1)
+        for _ in range(6):
+            self.enviar()
+        self.urlopen.return_value = respuesta_google(success=True, action='contacto', score=0.9)
+        self.assertGuardado(self.enviar(), 'verificado', 0.9)
+
+    @override_settings(RECAPTCHA_SITE_KEY='', RECAPTCHA_SECRET_KEY='')
+    def test_sin_clave_publica_no_se_carga_el_script_de_google(self):
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'google.com/recaptcha')
+        self.assertNotContains(response, 'contacto.js')
+        self.assertNotContains(response, 'protegido por reCAPTCHA')
+        self.assertNotContains(response, 'data-recaptcha')
+
+    @override_settings(**CLAVES)
+    def test_con_clave_publica_se_carga_el_script_y_el_texto_legal(self):
+        response = self.client.get(self.url)
+        self.assertContains(
+            response, '<script src="https://www.google.com/recaptcha/api.js?render=clave-publica" defer></script>',
+        )
+        self.assertContains(response, '<script src="/static/js/contacto.js" defer></script>')
+        self.assertContains(response, 'data-recaptcha="clave-publica"')
+        self.assertContains(response, 'Este sitio está protegido por reCAPTCHA.')
+        self.assertContains(response, 'href="https://policies.google.com/privacy"')
+        self.assertContains(response, 'href="https://policies.google.com/terms"')
+        self.assertNotContains(response, 'clave-secreta')

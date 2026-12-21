@@ -226,6 +226,13 @@ EMAIL_BACKEND = os.getenv(
 )
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@jefesapunto.com')
 
+# SPEC 11 · reCAPTCHA v3 del formulario de contacto (apps/contact/recaptcha.py).
+# Sin claves: con DEBUG=True los mensajes quedan como "omitido"; con DEBUG=False, como
+# "sin verificar" y con un aviso en el log. El umbral va de 0.0 (bot) a 1.0 (persona).
+RECAPTCHA_SITE_KEY = os.getenv('RECAPTCHA_SITE_KEY', '').strip()
+RECAPTCHA_SECRET_KEY = os.getenv('RECAPTCHA_SECRET_KEY', '').strip()
+RECAPTCHA_UMBRAL = float(os.getenv('RECAPTCHA_UMBRAL', '0.5'))
+
 # URL pública del sitio, para los enlaces absolutos de los correos enviados sin request.
 SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000').rstrip('/')
 

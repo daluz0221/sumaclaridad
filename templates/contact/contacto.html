@@ -2,9 +2,19 @@
 {% comment %}
   Contacto (SPEC 11). Sin pantalla propia en la maqueta (pendiente 24): cabecera y formulario
   como las pantallas de cuenta (02 a 04) y un bloque aparte con el enlace a WhatsApp.
-  Contexto (ContactoView): form, whatsapp_url ('' sin número configurado).
+  Contexto (ContactoView): form, whatsapp_url ('' sin número configurado),
+  recaptcha_site_key ('' sin claves: no se carga el script de Google ni el texto legal).
 {% endcomment %}
+{% load static %}
 {% block title %}Contacto{% endblock %}
+{% block extra_css %}{% if recaptcha_site_key %}
+{% comment %}Google permite ocultar la insignia si el formulario lleva su texto legal (bajo el botón).{% endcomment %}
+<style>.grecaptcha-badge { visibility: hidden; }</style>
+{% endif %}{% endblock %}
+{% block extra_js %}{% if recaptcha_site_key %}
+<script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site_key|urlencode }}" defer></script>
+<script src="{% static 'js/contacto.js' %}" defer></script>
+{% endif %}{% endblock %}
 {% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
 <section class="page-hero on-dark">
@@ -18,7 +28,7 @@
 
 <section class="auth">
   <div class="container container--narrow">
-    <form id="contacto-form" method="post" novalidate data-validate>
+    <form id="contacto-form" method="post" novalidate data-validate{% if recaptcha_site_key %} data-recaptcha="{{ recaptcha_site_key }}"{% endif %}>
       {% csrf_token %}
       {% if form.non_field_errors %}
         <div class="alert" role="alert">
@@ -54,6 +64,9 @@
       <div class="form-actions">
         <button class="btn btn--primary btn--block" type="submit">Enviar mensaje</button>
       </div>
+      {% if recaptcha_site_key %}
+        <p class="meta" style="margin-top:16px">Este sitio está protegido por reCAPTCHA. Se aplican la <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de privacidad</a> y los <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Términos del servicio</a> de Google.</p>
+      {% endif %}
     </form>
 
     {% if whatsapp_url %}

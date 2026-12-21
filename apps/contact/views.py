@@ -13,12 +13,17 @@ from apps.accounts import limites
 from apps.pages.models import LegalDocument
 from apps.pages.services import ambito_del_visitante
 
+from . import recaptcha
 from .forms import ContactoForm
 from .models import DatosContacto, MensajeContacto
 
 logger = logging.getLogger(__name__)
 
 ERROR_LIMITE = 'Has enviado varios mensajes seguidos. Inténtalo dentro de una hora o escríbenos por WhatsApp.'
+ERRORES_RECAPTCHA = {
+    recaptcha.SIN_TOKEN: 'No pudimos comprobar el envío. Activa JavaScript o escríbenos por WhatsApp.',
+    recaptcha.RECHAZADO: 'No pudimos comprobar el envío. Inténtalo de nuevo o escríbenos por WhatsApp.',
+}
 
 
 def clave_limite(request):
@@ -93,6 +98,8 @@ class ContactoView(FormView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['whatsapp_url'] = enlace_whatsapp(DatosContacto.load())
+        # Clave pública: sin ella no se carga el script de Google.
+        context['recaptcha_site_key'] = settings.RECAPTCHA_SITE_KEY
         return context
 
     def form_valid(self, form):
@@ -101,6 +108,13 @@ class ContactoView(FormView):
         clave_ip = clave_limite(self.request)
         if limites.alcanzado(clave_ip, maximo):
             form.add_error(None, ERROR_LIMITE)
+            return self.form_invalid(form)
+
+        estado, puntuacion = recaptcha.verificar(
+            form.cleaned_data['recaptcha_token'], limites.ip_cliente(self.request),
+        )
+        if estado in ERRORES_RECAPTCHA:
+            form.add_error(None, ERRORES_RECAPTCHA[estado])
             return self.form_invalid(form)
 
         datos = DatosContacto.load()
@@ -113,8 +127,8 @@ class ContactoView(FormView):
             usuario=user if user.is_authenticated else None,
             consentimiento_ambito=ambito,
             consentimiento_version=version_consentimiento(ambito),
-            # Hasta el paso 6 (reCAPTCHA v3) no hay verificación.
-            recaptcha=MensajeContacto.Recaptcha.OMITIDO,
+            recaptcha=estado,
+            recaptcha_puntuacion=puntuacion,
         )
         # Solo suman los mensajes guardados.
         limites.sumar(clave_ip, ventana)
