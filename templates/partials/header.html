@@ -67,7 +67,7 @@
           <li><a class="sheet-link" href="{% url 'accounts:register' %}"{% if nav_current == 'registro' %} aria-current="page"{% endif %}>Crear cuenta</a></li>
         {% endif %}
       </ul>
-      <p class="sheet__foot"><a href="{% url 'preguntas_frecuentes' %}"{% if nav_current == 'faq' %} aria-current="page"{% endif %}>Preguntas frecuentes</a></p>
+      <p class="sheet__foot"><a href="{% url 'preguntas_frecuentes' %}"{% if nav_current == 'faq' %} aria-current="page"{% endif %}>Preguntas frecuentes</a> · <a href="{% url 'contacto' %}"{% if nav_current == 'contacto' %} aria-current="page"{% endif %}>Contacto</a></p>
     </div>
   </div>
 </div>

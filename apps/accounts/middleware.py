@@ -21,6 +21,7 @@ class ConsentimientoMiddleware:
     PREFIJOS_PERMITIDOS = (
         '/legal/',
         '/preguntas-frecuentes/',
+        '/contacto/',
         '/accounts/logout/',
         '/accounts/consentimiento/',
         '/accounts/password-reset/',

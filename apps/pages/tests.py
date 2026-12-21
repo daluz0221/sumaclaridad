@@ -616,7 +616,7 @@ class EnlacesPreguntasFrecuentesTests(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 enlace = '<a href="/preguntas-frecuentes/">Preguntas frecuentes</a>'
-                self.assertContains(response, f'<p class="sheet__foot">{enlace}</p>')
+                self.assertContains(response, f'<p class="sheet__foot">{enlace} · ')
                 self.assertContains(response, f'<li>{enlace}</li>')
                 self.assertNotContains(response, '/#faq')
 
@@ -624,7 +624,7 @@ class EnlacesPreguntasFrecuentesTests(TestCase):
         response = self.client.get('/preguntas-frecuentes/')
         self.assertEqual(response.context['nav_current'], 'faq')
         enlace = '<a href="/preguntas-frecuentes/" aria-current="page">Preguntas frecuentes</a>'
-        self.assertContains(response, f'<p class="sheet__foot">{enlace}</p>')
+        self.assertContains(response, f'<p class="sheet__foot">{enlace} · ')
         self.assertContains(response, f'<li>{enlace}</li>')
         self.assertNotContains(response, '/#faq')
 

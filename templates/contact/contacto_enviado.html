@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% comment %}
+  Gracias del contacto (SPEC 11). Se puede abrir directamente: no muestra datos del mensaje.
+{% endcomment %}
+{% block title %}Mensaje enviado{% endblock %}
+{% block extra_css %}
+{% comment %}Página corta: el contenido ocupa el alto libre y el pie queda pegado abajo, sin franja bajo él.{% endcomment %}
+<style>
+  body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  #main { flex: 1 0 auto; display: flex; flex-direction: column; }
+  /* El botón, centrado en vertical en la zona clara (mismo relleno arriba y abajo). */
+  #main > .auth { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding-block: 56px; }
+</style>
+{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}
+<section class="page-hero on-dark">
+  <div class="container container--narrow">
+    <p class="eyebrow">Contacto</p>
+    <h1 class="display display--m">Mensaje enviado</h1>
+    <p class="lead">Te responderemos en tu correo lo antes posible.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<section class="auth">
+  <div class="container container--narrow">
+    <div class="form-actions" style="margin-top:0">
+      <a class="btn btn--primary btn--block" href="{% url 'root' %}">Volver al inicio</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

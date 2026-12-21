@@ -138,3 +138,153 @@ class MensajeContactoAdminTests(TestCase):
         borrar = reverse('admin:contact_mensajecontacto_delete', args=[mensaje.pk])
         self.client.post(borrar, {'post': 'yes'})
         self.assertFalse(MensajeContacto.objects.exists())
+
+
+class ContactoPageTests(TestCase):
+    """SPEC 11 · paso 4: página de contacto, copia por correo y página de gracias."""
+
+    url = '/contacto/'
+    enviado_url = '/contacto/enviado/'
+
+    def datos_validos(self, **kwargs):
+        datos = {
+            'nombre': 'Ana Pérez',
+            'correo': 'ana@test.com',
+            'mensaje': 'Quiero saber cuándo empieza el curso.',
+            'acepta_consentimiento': 'on',
+        }
+        datos.update(kwargs)
+        return datos
+
+    def publicar_consentimiento(self, ambito, vigente_desde):
+        from apps.pages.models import LegalDocument
+        LegalDocument.objects.filter(documento='consentimiento', ambito=ambito).update(
+            publicado=True, vigente_desde=vigente_desde,
+        )
+
+    def test_la_pagina_responde_con_el_formulario(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<h1 class="display display--m">Escríbenos</h1>')
+        for nombre in ('nombre', 'correo', 'mensaje', 'acepta_consentimiento', 'recaptcha_token'):
+            self.assertContains(response, f'name="{nombre}"')
+        self.assertContains(response, 'href="/legal/consentimiento/')
+        self.assertEqual(response.context['nav_current'], 'contacto')
+
+    def test_enviar_guarda_el_mensaje_con_el_consentimiento_y_redirige(self):
+        from datetime import date
+        self.publicar_consentimiento('espana', date(2026, 6, 1))
+        self.client.cookies['ambito_legal'] = 'espana'
+        response = self.client.post(self.url, self.datos_validos())
+        self.assertRedirects(response, self.enviado_url)
+        mensaje = MensajeContacto.objects.get()
+        self.assertEqual(
+            (mensaje.nombre, mensaje.correo, mensaje.mensaje, mensaje.usuario),
+            ('Ana Pérez', 'ana@test.com', 'Quiero saber cuándo empieza el curso.', None),
+        )
+        self.assertEqual((mensaje.consentimiento_ambito, mensaje.consentimiento_version),
+                         ('espana', date(2026, 6, 1)))
+        self.assertFalse(mensaje.atendido)
+
+    def test_sin_texto_publicado_la_version_queda_vacia(self):
+        self.client.cookies['ambito_legal'] = 'latam'
+        self.client.post(self.url, self.datos_validos())
+        mensaje = MensajeContacto.objects.get()
+        self.assertEqual((mensaje.consentimiento_ambito, mensaje.consentimiento_version), ('latam', None))
+
+    def test_sin_la_casilla_o_con_un_campo_vacio_no_guarda(self):
+        casos = [
+            ({'acepta_consentimiento': ''}, 'Marca la casilla de consentimiento para enviar el mensaje.'),
+            ({'nombre': ''}, 'Escribe tu nombre.'),
+            ({'correo': ''}, 'Escribe tu correo.'),
+            ({'mensaje': ''}, 'Escribe tu mensaje.'),
+        ]
+        for cambios, error in casos:
+            with self.subTest(error=error):
+                datos = {k: v for k, v in self.datos_validos(**cambios).items() if v}
+                response = self.client.post(self.url, datos)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, error)
+                self.assertContains(response, 'field--error')
+        self.assertFalse(MensajeContacto.objects.exists())
+
+    def test_un_mensaje_demasiado_largo_no_se_guarda(self):
+        response = self.client.post(self.url, self.datos_validos(mensaje='a' * 3001))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(MensajeContacto.objects.exists())
+
+    def test_con_sesion_vienen_rellenos_y_se_guarda_el_usuario(self):
+        user = User.objects.create_user(email='alumna@test.com', password='Secreta123!', name='Laura Gómez',
+                                        phone='3001112233', position='Jefa')
+        self.client.force_login(user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['form'].initial, {'nombre': 'Laura Gómez', 'correo': 'alumna@test.com'})
+        self.assertContains(response, 'value="Laura Gómez"')
+        self.assertContains(response, 'value="alumna@test.com"')
+        # Se pueden cambiar.
+        self.client.post(self.url, self.datos_validos(nombre='Laura G.', correo='otra@test.com'))
+        mensaje = MensajeContacto.objects.get()
+        self.assertEqual((mensaje.nombre, mensaje.correo, mensaje.usuario), ('Laura G.', 'otra@test.com', user))
+
+    def test_con_correo_destino_se_envia_la_copia_con_reply_to(self):
+        from django.core import mail
+        DatosContacto.objects.create(pk=1, correo_destino='hola@sumaclaridad.com')
+        self.client.post(self.url, self.datos_validos())
+        mensaje = MensajeContacto.objects.get()
+        self.assertTrue(mensaje.copia_enviada)
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ['hola@sumaclaridad.com'])
+        self.assertEqual(correo.reply_to, ['ana@test.com'])
+        self.assertEqual(correo.subject, 'Nuevo mensaje de contacto: Ana Pérez')
+        self.assertIn('Quiero saber cuándo empieza el curso.', correo.body)
+        self.assertIn(f'/admin/contact/mensajecontacto/{mensaje.pk}/change/', correo.body)
+
+    def test_sin_correo_destino_no_se_envia_nada(self):
+        from django.core import mail
+        response = self.client.post(self.url, self.datos_validos())
+        self.assertRedirects(response, self.enviado_url)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertFalse(MensajeContacto.objects.get().copia_enviada)
+
+    def test_si_el_envio_falla_se_guarda_sin_copia_y_se_ve_la_gracias(self):
+        from unittest import mock
+        DatosContacto.objects.create(pk=1, correo_destino='hola@sumaclaridad.com')
+        with mock.patch('apps.contact.views.EmailMessage.send', side_effect=OSError('SMTP caído')), \
+                self.assertLogs('apps.contact.views', level='ERROR'):
+            response = self.client.post(self.url, self.datos_validos(), follow=True)
+        self.assertRedirects(response, self.enviado_url)
+        self.assertContains(response, 'Mensaje enviado')
+        self.assertFalse(MensajeContacto.objects.get().copia_enviada)
+
+    def test_whatsapp_solo_con_numero_y_con_el_texto_codificado(self):
+        self.assertNotContains(self.client.get(self.url), 'wa.me')
+        DatosContacto.objects.update_or_create(pk=1, defaults={'whatsapp_numero': '34600123456', 'whatsapp_texto': 'Hola, ¿qué tal? & más'})
+        response = self.client.get(self.url)
+        self.assertContains(response, '¿Prefieres WhatsApp?')
+        self.assertContains(
+            response,
+            'href="https://wa.me/34600123456?text=Hola%2C%20%C2%BFqu%C3%A9%20tal%3F%20%26%20m%C3%A1s" '
+            'target="_blank" rel="noopener"',
+        )
+        DatosContacto.objects.filter(pk=1).update(whatsapp_texto='')
+        self.assertContains(self.client.get(self.url), 'href="https://wa.me/34600123456" target="_blank"')
+
+    def test_la_pagina_de_gracias_se_abre_directamente(self):
+        response = self.client.get(self.enviado_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mensaje enviado')
+        self.assertContains(response, 'Te responderemos en tu correo lo antes posible.')
+        self.assertContains(response, '<a class="btn btn--primary btn--block" href="/">Volver al inicio</a>')
+
+    def test_el_pie_y_el_menu_enlazan_a_contacto(self):
+        for url in ('/', '/preguntas-frecuentes/', self.url):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, '>Contacto</a></li>')
+                self.assertContains(response, ' · <a href="/contacto/"')
+        response = self.client.get(self.url)
+        self.assertContains(response, '<li><a href="/contacto/" aria-current="page">Contacto</a></li>')
+        self.assertContains(
+            self.client.get('/preguntas-frecuentes/'), '<a class="btn btn--primary" href="/contacto/">Escríbenos</a>',
+        )

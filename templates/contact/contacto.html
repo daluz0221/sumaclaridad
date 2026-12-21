@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% comment %}
+  Contacto (SPEC 11). Sin pantalla propia en la maqueta (pendiente 24): cabecera y formulario
+  como las pantallas de cuenta (02 a 04) y un bloque aparte con el enlace a WhatsApp.
+  Contexto (ContactoView): form, whatsapp_url ('' sin número configurado).
+{% endcomment %}
+{% block title %}Contacto{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}
+<section class="page-hero on-dark">
+  <div class="container container--narrow">
+    <p class="eyebrow">Contacto</p>
+    <h1 class="display display--m">Escríbenos</h1>
+    <p class="lead">Cuéntanos tu duda o lo que necesitas y te responderemos en tu correo.</p>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--papel)" aria-hidden="true"></div>
+
+<section class="auth">
+  <div class="container container--narrow">
+    <form id="contacto-form" method="post" novalidate data-validate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert" role="alert">
+          {% for error in form.non_field_errors %}<p class="alert__title">{{ error }}</p>{% endfor %}
+        </div>
+      {% endif %}
+      {% include "partials/error_summary.html" with form=form %}
+
+      {% include "partials/form_field.html" with field=form.nombre %}
+      {% include "partials/form_field.html" with field=form.correo %}
+
+      {% with field=form.mensaje %}
+      <div class="field{% if field.errors %} field--error{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        <p class="field__help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+        <p class="counter" id="{{ field.auto_id }}_count" aria-live="polite">0 / {{ field.field.max_length }}</p>
+        {% if field.errors %}<p class="field__error" id="{{ field.auto_id }}_error">{{ field.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+
+      {% with consent=form.acepta_consentimiento %}
+      <div class="field{% if consent.errors %} field--error{% endif %}">
+        <label class="check" for="{{ consent.id_for_label }}">
+          {{ consent }}
+          <span>Acepto el tratamiento de mis datos según el <a href="{% url 'legal' 'consentimiento' ambito_legal %}" target="_blank" rel="noopener">texto de consentimiento</a>. <span class="optional">(obligatorio)</span></span>
+        </label>
+        {% if consent.errors %}<p class="field__error" id="{{ consent.auto_id }}_error">{{ consent.errors|join:" " }}</p>{% endif %}
+      </div>
+      {% endwith %}
+      {{ form.recaptcha_token }}
+
+      <div class="form-actions">
+        <button class="btn btn--primary btn--block" type="submit">Enviar mensaje</button>
+      </div>
+    </form>
+
+    {% if whatsapp_url %}
+      <section class="card" aria-labelledby="whatsapp-title" style="margin-top:40px">
+        <h2 id="whatsapp-title" class="card__title">¿Prefieres WhatsApp?</h2>
+        <p style="margin-top:8px">Escríbenos directamente y te contestamos por el chat.</p>
+        <p style="margin-top:16px"><a class="btn btn--outline btn--block" href="{{ whatsapp_url }}" target="_blank" rel="noopener">Abrir WhatsApp</a></p>
+      </section>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

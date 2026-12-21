@@ -22,6 +22,7 @@
           <li><a href="{% url 'legal' 'terminos' ambito_legal %}">Términos</a></li>
           <li><a href="{% url 'legal' 'consentimiento' ambito_legal %}">Consentimiento</a></li>
           <li><a href="{% url 'preguntas_frecuentes' %}"{% if nav_current == 'faq' %} aria-current="page"{% endif %}>Preguntas frecuentes</a></li>
+          <li><a href="{% url 'contacto' %}"{% if nav_current == 'contacto' %} aria-current="page"{% endif %}>Contacto</a></li>
         </ul>
         <form method="post" action="{% url 'legal_ambito' %}">
           {% csrf_token %}
