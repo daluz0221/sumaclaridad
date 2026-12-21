@@ -20,6 +20,7 @@ class ConsentimientoMiddleware:
     RUTAS_EXACTAS = ('/',)
     PREFIJOS_PERMITIDOS = (
         '/legal/',
+        '/preguntas-frecuentes/',
         '/accounts/logout/',
         '/accounts/consentimiento/',
         '/accounts/password-reset/',

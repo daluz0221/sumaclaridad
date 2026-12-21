@@ -17,11 +17,12 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
-from apps.pages.views import HomeView
+from apps.pages.views import HomeView, PreguntasFrecuentesView
 from core.media import serve_public_media
 
 urlpatterns = [
     path('', HomeView.as_view(), name='root'),
+    path('preguntas-frecuentes/', PreguntasFrecuentesView.as_view(), name='preguntas_frecuentes'),
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('accounts/', include('apps.reviews.urls')),

@@ -17,6 +17,8 @@ Resuelve los puntos 2, 10 y 14 de `specs/pendientes-para-afinar.md`, agrupados p
 
 La maqueta no tiene pantallas de contacto, de preguntas frecuentes ni de error. Se construyen con los componentes que ya tiene, sin editar `styles.css` (decisión del usuario, 2026-12-21).
 
+Además, al revisar el paso 1, el usuario pidió (2026-12-21) que el acordeón de preguntas frecuentes se abra y se cierre con suavidad y que no desplace la sección de abajo. Hoy usa el `<details>` nativo: el cambio es brusco y la altura de la lista varía con cada pregunta abierta.
+
 ---
 
 ## 2. Alcance
@@ -32,6 +34,7 @@ La maqueta no tiene pantallas de contacto, de preguntas frecuentes ni de error. 
 - **Mensajes guardados** en la base de datos, de solo lectura en el admin salvo la casilla "atendido". Cada mensaje se envía además, como copia, al correo del negocio por el `EMAIL_BACKEND` configurado (hoy, la consola).
 - **reCAPTCHA v3** con código propio (sin librerías) y **límite de 5 mensajes por hora por IP** con `apps/accounts/limites.py`.
 - **Página de preguntas frecuentes** en `/preguntas-frecuentes/`, con todas las preguntas activas, en su orden y con el acordeón de la Home.
+- **Acordeón suave y de altura fija** (Home y página de preguntas frecuentes): la pregunta se abre y se cierra con una transición, y la lista reserva el alto de su estado más alto, para que la sección de abajo no se mueva. Con un script propio, `static/js/faq.js` (3.7).
 - **Enlaces:**
   - en el pie y en el menú lámina, "Preguntas frecuentes" pasa de `/#faq` a la página nueva, y se añade "Contacto";
   - la sección de preguntas de la Home muestra "Ver todas las preguntas" cuando alguna pregunta activa no está en la Home.
@@ -143,6 +146,14 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
 - **Gracias (`templates/contact/contacto_enviado.html`):** título "Mensaje enviado", texto "Te responderemos en tu correo lo antes posible." y botón "Volver al inicio".
 - **Preguntas frecuentes (`templates/pages/preguntas_frecuentes.html`):** título "Preguntas frecuentes" y el acordeón `.faq` de la Home. La primera pregunta va abierta. Sin preguntas activas, el texto "Todavía no hay preguntas publicadas." y un enlace a contacto. Al final, "¿No encuentras tu respuesta?" con enlace a contacto.
 - **Acordeón compartido:** el bloque `.faq` de `templates/pages/home.html` pasa a `templates/partials/faq_lista.html`, y lo usan la Home y la página nueva. Las preguntas pasan por `_textos()`, como en la Home, para los marcadores del número de módulos.
+- **Acordeón suave y de altura fija (`static/js/faq.js`):**
+  - Se carga solo en la Home y en `/preguntas-frecuentes/`, con un bloque nuevo `extra_js` en `base.html`, después de `app.js`.
+  - Toma el control de cada `.faq[data-single]`: cambia `data-single` por `data-faq-suave`, para que el cierre instantáneo de `app.js` no actúe, y mantiene la regla de una pregunta abierta a la vez.
+  - Al abrir o cerrar, anima la altura del `<details>` (unos 300 ms, `ease`) con la Web Animations API. La pregunta que se cierra y la que se abre se animan a la vez, con la misma duración, así que la suma de alturas no supera la reservada.
+  - Altura fija: calcula el alto de la lista con cada pregunta abierta (una a una) y fija como `min-height` el mayor. Lo recalcula al cambiar el tamaño de la ventana y cuando terminan de cargar las fuentes. Si se cierran todas, queda el hueco reservado.
+  - Con `prefers-reduced-motion: reduce`, abre y cierra sin animación, pero mantiene la altura fija.
+  - Sin JavaScript, el acordeón funciona como hasta ahora (`<details>` nativo).
+  - Sin tocar `styles.css` ni `app.js`: los estilos necesarios van en línea desde el script.
 - **"Ver todas las preguntas":** `HomeView` añade `faq_ver_todas`, que es verdadero si hay alguna pregunta activa sin "Mostrar en home". El enlace va bajo el acordeón.
 - **Páginas de error (`templates/400.html`, `403.html`, `404.html`):** estructura de la pantalla 05 (`denied finale on-dark`, cabecera oscura), con antetítulo, título, texto y botones "Ir al inicio" y "Contacto".
 
@@ -167,12 +178,15 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
    - `PreguntasFrecuentesView`, la URL y `templates/pages/preguntas_frecuentes.html` (3.7).
    - `faq_ver_todas` en `HomeView` y el enlace en la Home.
    - `/preguntas-frecuentes/` en `PREFIJOS_PERMITIDOS` de `ConsentimientoMiddleware`.
+   - Acordeón suave y de altura fija: `static/js/faq.js` y el bloque `extra_js` en `base.html` (3.7).
    - Tests nuevos:
+     - la Home y `/preguntas-frecuentes/` cargan `js/faq.js`; el resto de páginas, no;
      - la página lista las activas con y sin "Mostrar en home", en su orden, y no las inactivas ni las borradas;
      - sin preguntas activas, muestra el texto vacío;
      - el enlace "Ver todas las preguntas" sale solo si hay alguna activa fuera de la Home;
      - la Home sigue mostrando las mismas preguntas que antes;
      - con el consentimiento pendiente, la página responde sin redirigir.
+   - Comprobación manual en el navegador (escritorio y móvil): abrir y cerrar preguntas en la Home y en la página nueva; la transición es suave y la sección de abajo no se mueve.
 2. **Enlaces del pie y del menú lámina.**
    - `partials/footer.html` y `partials/header.html`: "Preguntas frecuentes" apunta a `preguntas_frecuentes`, y se añade "Contacto" (en el pie, en el grupo actual; en el menú, en `sheet__foot`). Valores nuevos de `nav_current`: `faq` y `contacto`.
    - Mientras no exista la URL `contacto`, el enlace se añade en el paso 4.
@@ -220,7 +234,7 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
    - `specs/pendientes-para-afinar.md`:
      - puntos 2, 10 y 14: resueltos en la SPEC 11;
      - punto 16: sin spec (pedido a la maqueta), con el motivo;
-     - punto nuevo 24 "Diseño de las pantallas de contacto, preguntas frecuentes y error en la maqueta" (origen: SPEC 11);
+     - punto nuevo 24 "Diseño de las pantallas de contacto, preguntas frecuentes y error en la maqueta, y acordeón suave y de altura fija" (origen: SPEC 11);
      - punto nuevo 25 "Mencionar reCAPTCHA en los textos de privacidad" (origen: SPEC 11), para pedirlo al cliente.
 
 ---
@@ -232,6 +246,9 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
 - [ ] `/preguntas-frecuentes/` muestra todas las preguntas activas, estén o no en la Home, en su orden y con el acordeón de la Home.
 - [ ] Las preguntas inactivas o borradas no salen en ningún sitio.
 - [ ] La Home muestra "Ver todas las preguntas" solo si hay alguna activa que no está en la Home.
+- [ ] En la Home y en `/preguntas-frecuentes/`, las preguntas se abren y se cierran con una transición suave (sin ella con `prefers-reduced-motion`).
+- [ ] Abrir o cerrar una pregunta no desplaza la sección de abajo: la lista mantiene una altura fija.
+- [ ] Sin JavaScript, el acordeón sigue funcionando.
 - [ ] El pie y el menú lámina enlazan a `/preguntas-frecuentes/` y a `/contacto/`. Ningún enlace apunta ya a `/#faq`.
 - [ ] Un visitante sin sesión envía un mensaje: se guarda, llega la copia a `correo_destino` (en la consola) con `reply_to` y ve "Mensaje enviado".
 - [ ] Sin la casilla de consentimiento, el mensaje no se envía y se ve el error.
@@ -275,6 +292,7 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
 16. **Sí:** páginas 400, 403, 404 y 500 con la estructura de la pantalla 05. La 500, independiente de la base de datos y del contexto, porque Django la muestra cuando algo ya ha fallado.
 17. **Sí:** página propia del fallo CSRF (decisión del usuario). Es el error más probable de los alumnos, al enviar un formulario tras dejar la pestaña abierta. Se construye independiente, como la 500, porque Django la muestra sin la petición.
 18. **No:** guardar la IP en el mensaje. Es un dato personal (RGPD) y el límite solo necesita su hash.
+19. **Sí:** acordeón suave y de altura fija en esta spec (decisión del usuario, 2026-12-21, al revisar el paso 1). Va en un script propio, `static/js/faq.js`, para no editar `styles.css` ni `app.js`. La maqueta lo incorpora después (punto 24).
 
 ---
 
@@ -287,6 +305,8 @@ Todas extienden `base.html` (salvo la 500) y usan solo clases que ya existen en 
 | La 500 o la del fallo CSRF heredan, sin querer, algo que consulta la base de datos (un `{% url %}` con contexto, un context processor) y fallan al mostrarse. | No extienden `base.html`, y los tests comprueban que se muestran sin contexto ni consultas. |
 | Los textos de privacidad no mencionan reCAPTCHA ni el tratamiento de los mensajes. | Punto nuevo 25 en pendientes, para pedirlo al cliente con el resto de textos legales. |
 | `correo_destino` vacío en producción: los mensajes solo se ven en el admin. | La sección del README lo indica, y la lista del admin muestra "copia enviada". |
+| La altura reservada deja un hueco bajo la lista cuando una pregunta es mucho más larga que las demás, o cuando se cierran todas. | Es el precio de que la sección de abajo no se mueva. Las respuestas largas se acortan en el admin. |
+| `app.js` cambia en una nueva copia de la maqueta y deja de respetar el cambio de `data-single` a `data-faq-suave`. | `faq.js` solo depende de ese atributo. Al copiar la maqueta, se revisa el acordeón (punto 24). |
 | Las pantallas derivadas no coinciden con lo que la maqueta diseñe después. | Solo usan componentes existentes. Cuando la maqueta las incorpore, se ajustan las plantillas (punto 24). |
 
 ---

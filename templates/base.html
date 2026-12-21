@@ -9,6 +9,8 @@
   {% block extra_css %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/styles.css' %}">
   <script src="{% static 'js/app.js' %}" defer></script>
+  {% comment %}JS adicional de una página, si alguna lo necesita: va después de app.js.{% endcomment %}
+  {% block extra_js %}{% endblock %}
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>

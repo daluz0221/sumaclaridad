@@ -620,6 +620,89 @@ class EnlacesPreguntasFrecuentesTests(TestCase):
                 self.assertContains(response, f'<li>{enlace}</li>')
 
 
+class PreguntasFrecuentesPageTests(HomeTestCase):
+    """SPEC 11 · paso 1: página /preguntas-frecuentes/ y enlace "Ver todas las preguntas"."""
+
+    url = '/preguntas-frecuentes/'
+
+    def preguntas(self, response):
+        return [faq['pregunta'] for faq in response.context['faqs']]
+
+    def test_lista_las_activas_con_y_sin_mostrar_en_home_en_su_orden(self):
+        faqs = list(self.home.faqs.order_by('order'))
+        faqs[0].activa = False
+        faqs[0].save()
+        faqs[1].mostrar_en_home = False
+        faqs[1].save()
+        faqs[2].delete()
+        # El orden manda, no el id.
+        faqs[4].order = 0
+        faqs[4].save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.preguntas(response),
+            [faqs[4].pregunta_es, faqs[1].pregunta_es, faqs[3].pregunta_es],
+        )
+        self.assertNotContains(response, faqs[0].pregunta_es)
+        self.assertNotContains(response, faqs[2].pregunta_es)
+        self.assertContains(response, '<details class="faq-item"', count=3)
+        self.assertContains(response, f'<details class="faq-item" open>\n          <summary>{faqs[4].pregunta_es}')
+        self.assertContains(response, '<h1 class="display display--m">Preguntas frecuentes</h1>')
+        self.assertContains(response, '¿No encuentras tu respuesta?')
+
+    def test_las_respuestas_pasan_por_los_marcadores(self):
+        self.assertContains(self.client.get(self.url), 'Cuando los 6 lo estén, podrás descargar')
+
+    def test_sin_preguntas_activas_muestra_el_texto_vacio(self):
+        self.home.faqs.update(activa=False)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Todavía no hay preguntas publicadas.')
+        self.assertNotContains(response, 'class="faq-item"')
+        self.assertContains(response, '¿No encuentras tu respuesta?')
+
+    def test_ver_todas_solo_si_hay_alguna_activa_fuera_de_la_home(self):
+        enlace = f'href="{self.url}">Ver todas las preguntas</a>'
+        self.assertNotContains(self.get_home(), enlace)
+        self.assertFalse(self.get_home().context['faq_ver_todas'])
+        # Una inactiva fuera de la Home no cuenta.
+        self.home.faqs.filter(order=2).update(activa=False, mostrar_en_home=False)
+        self.assertNotContains(self.get_home(), enlace)
+        self.home.faqs.filter(order=3).update(mostrar_en_home=False)
+        self.assertContains(self.get_home(), enlace)
+        # Una borrada fuera de la Home tampoco.
+        self.home.faqs.get(order=3).delete()
+        self.assertNotContains(self.get_home(), enlace)
+
+    def test_solo_la_home_y_la_pagina_cargan_faq_js(self):
+        script = '<script src="/static/js/faq.js" defer></script>'
+        for url in ('/', self.url):
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), script, count=1)
+        for url in (reverse('accounts:login'), reverse('legal', args=['privacidad', 'latam'])):
+            with self.subTest(url=url):
+                self.assertNotContains(self.client.get(url), 'faq.js')
+        # Sin preguntas no hay acordeón que animar.
+        self.home.faqs.update(activa=False)
+        self.assertNotContains(self.client.get(self.url), 'faq.js')
+
+    def test_el_acordeon_mantiene_data_single_para_app_js_sin_faq_js(self):
+        # faq.js lo cambia por data-faq-suave en el navegador; sin JS, queda el <details> nativo.
+        for url in ('/', self.url):
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), '<div class="faq" data-single>', count=1)
+
+    def test_la_home_sigue_mostrando_las_mismas_preguntas(self):
+        esperadas = list(
+            self.home.faqs.filter(activa=True, mostrar_en_home=True).values_list('pregunta_es', flat=True)
+        )
+        response = self.get_home()
+        self.assertEqual(self.preguntas(response), esperadas)
+        self.assertContains(response, '<details class="faq-item"', count=len(esperadas))
+        self.assertContains(response, '<section class="band band--silk" id="faq"')
+
+
 class TextosLegalesInicialesTests(TestCase):
     """SPEC 05b · paso 1: los seis textos legales tras migrar."""
 

@@ -1479,6 +1479,7 @@ class ConsentimientoMiddlewareTests(ConsentimientoVigenteBase):
             reverse('accounts:password_reset'),
             reverse('accounts:password_reset_done'),
             reverse('accounts:consentimiento'),
+            reverse('preguntas_frecuentes'),
         ]
         for ruta in rutas:
             with self.subTest(ruta=ruta):

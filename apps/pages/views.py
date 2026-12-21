@@ -124,9 +124,27 @@ class HomeView(TemplateView):
             }.get(estado, ''),
             opiniones=_opiniones(home),
             faqs=[_textos(faq, total) for faq in home.faqs.filter(activa=True, mostrar_en_home=True)],
+            faq_ver_todas=home.faqs.filter(activa=True, mostrar_en_home=False).exists(),
             boton_principal=boton_principal,
             boton_secundario=boton_secundario,
         )
+        return context
+
+
+class PreguntasFrecuentesView(TemplateView):
+    """
+    SPEC 11 · /preguntas-frecuentes/: todas las preguntas activas, estén o no en la Home,
+    en su orden y con el acordeón de la Home.
+    """
+
+    template_name = 'pages/preguntas_frecuentes.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        home = HomePage.load()
+        course = curso_de_la_home(home)
+        total = course.modules.filter(is_published=True).count() if course else 0
+        context['faqs'] = [_textos(faq, total) for faq in home.faqs.filter(activa=True)]
         return context
 
 

@@ -1,0 +1,11 @@
+{% comment %}
+  Acordeón de preguntas frecuentes (pantalla 01, sección 6), SPEC 11. Lo usan la Home y /preguntas-frecuentes/.
+  Contexto: faqs [{pregunta, respuesta}], ya resueltas con _textos(). La primera va abierta.
+{% endcomment %}<div class="faq" data-single>
+      {% for faq in faqs %}
+        <details class="faq-item"{% if forloop.first %} open{% endif %}>
+          <summary>{{ faq.pregunta }}<span class="faq-item__icon" aria-hidden="true"></span></summary>
+          <div class="faq-item__body">{{ faq.respuesta|linebreaks }}</div>
+        </details>
+      {% endfor %}
+    </div>

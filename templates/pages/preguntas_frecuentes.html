@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}
+  Preguntas frecuentes (SPEC 11). Sin pantalla propia en la maqueta (pendiente 24): cabecera
+  de la pantalla 11 (page-hero) y el acordeón de la Home (partials/faq_lista.html).
+  Contexto (PreguntasFrecuentesView): faqs [{pregunta, respuesta}], todas las activas, en su orden.
+{% endcomment %}
+{% block full_title %}Preguntas frecuentes · Suma Claridad{% endblock %}
+{% block extra_js %}{% if faqs %}<script src="{% static 'js/faq.js' %}" defer></script>{% endif %}{% endblock %}
+{% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
+{% block content %}
+<section class="page-hero on-dark">
+  <div class="container">
+    <h1 class="display display--m">Preguntas frecuentes</h1>
+  </div>
+</section>
+<div class="tear" style="--from:var(--exhibicion);--to:var(--silk)" aria-hidden="true"></div>
+
+<section class="band band--silk" id="faq" aria-label="Preguntas frecuentes">
+  <div class="container container--text">
+    {% if faqs %}
+      {% include "partials/faq_lista.html" %}
+    {% else %}
+      <p class="lead">Todavía no hay preguntas publicadas.</p>
+    {% endif %}
+    <div style="margin-top:40px">
+      <h2 class="display display--s">¿No encuentras tu respuesta?</h2>
+      <p style="margin-top:16px"><a class="btn btn--primary" href="/contacto/">Escríbenos</a></p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block footer %}{% include "partials/footer.html" with from="silk" %}{% endblock %}

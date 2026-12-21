@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% comment %}
   Pantalla 01 · Home pública (maqueta_sumaclaridad/01-home.html).
   Contexto (HomeView): home (solo para las imágenes), textos (ya resueltos, sin sufijo _es), estado,
@@ -7,6 +8,7 @@
   Sin foto no hay rótulo "pendiente del cliente": queda el fondo de styles.css.
 {% endcomment %}
 {% block full_title %}Suma Claridad · Curso virtual para quienes dirigen equipos{% endblock %}
+{% block extra_js %}{% if faqs %}<script src="{% static 'js/faq.js' %}" defer></script>{% endif %}{% endblock %}
 {% block header %}{% include "partials/header.html" with dark=True %}{% endblock %}
 {% block content %}
 {# 1. Portada #}
@@ -155,13 +157,11 @@
       {% if textos.faq_antetitulo %}<p class="eyebrow">{{ textos.faq_antetitulo }}</p>{% endif %}
       <h2 id="faq-title" class="display display--l">{{ textos.faq_titulo }}</h2>
     </div>
-    <div class="faq" data-single>
-      {% for faq in faqs %}
-        <details class="faq-item"{% if forloop.first %} open{% endif %}>
-          <summary>{{ faq.pregunta }}<span class="faq-item__icon" aria-hidden="true"></span></summary>
-          <div class="faq-item__body">{{ faq.respuesta|linebreaks }}</div>
-        </details>
-      {% endfor %}
+    <div>
+      {% include "partials/faq_lista.html" %}
+      {% if faq_ver_todas %}
+        <p style="margin-top:24px"><a class="btn btn--outline" href="{% url 'preguntas_frecuentes' %}">Ver todas las preguntas</a></p>
+      {% endif %}
     </div>
   </div>
 </section>
