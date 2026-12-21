@@ -609,15 +609,24 @@ class HomeOpinionesFaqYCierreTests(HomeTestCase):
 
 
 class EnlacesPreguntasFrecuentesTests(TestCase):
-    """SPEC 05 · paso 8: enlaces a /#faq en el menú lámina y en el pie."""
+    """SPEC 05 · paso 8, y SPEC 11 · paso 2: enlaces a /preguntas-frecuentes/ en el menú lámina y en el pie."""
 
     def test_en_la_home_y_en_el_login(self):
-        for url in ('/', reverse('accounts:login')):
+        for url in ('/', reverse('accounts:login'), reverse('legal', args=['privacidad', 'latam'])):
             with self.subTest(url=url):
                 response = self.client.get(url)
-                enlace = '<a href="/#faq">Preguntas frecuentes</a>'
+                enlace = '<a href="/preguntas-frecuentes/">Preguntas frecuentes</a>'
                 self.assertContains(response, f'<p class="sheet__foot">{enlace}</p>')
                 self.assertContains(response, f'<li>{enlace}</li>')
+                self.assertNotContains(response, '/#faq')
+
+    def test_en_la_propia_pagina_el_enlace_es_el_actual(self):
+        response = self.client.get('/preguntas-frecuentes/')
+        self.assertEqual(response.context['nav_current'], 'faq')
+        enlace = '<a href="/preguntas-frecuentes/" aria-current="page">Preguntas frecuentes</a>'
+        self.assertContains(response, f'<p class="sheet__foot">{enlace}</p>')
+        self.assertContains(response, f'<li>{enlace}</li>')
+        self.assertNotContains(response, '/#faq')
 
 
 class PreguntasFrecuentesPageTests(HomeTestCase):
@@ -1115,7 +1124,7 @@ class PieLegalTests(TestCase):
                     pie = self.pie(url, **cabeceras)
                     self.assertIn('<h2 class="footer-title">Legal</h2>', pie)
                     self.assertEnlacesDelAmbito(pie, ambito)
-                    self.assertIn('<li><a href="/#faq">Preguntas frecuentes</a></li>', pie)
+                    self.assertIn('<li><a href="/preguntas-frecuentes/">Preguntas frecuentes</a></li>', pie)
 
     def test_el_selector_marca_el_ambito_vigente_y_vuelve_a_la_pagina(self):
         for url in self.PAGINAS:

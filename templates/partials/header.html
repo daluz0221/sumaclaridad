@@ -2,6 +2,7 @@
   Cabecera + menú lámina de la maqueta (renderHeader en maqueta_sumaclaridad/js/app.js).
   Uso: {% include "partials/header.html" %} o {% include "partials/header.html" with dark=True %}
   Contexto: nav_session, nav_greet, nav_course_url, nav_current (apps/accounts/context_processors.py).
+  "Preguntas frecuentes" (y "Contacto", SPEC 11) van en sheet__foot, no en la lista principal.
 {% endcomment %}
 {% url 'root' as home_url %}
 <header class="site-header{% if dark %} site-header--dark on-dark{% endif %}">
@@ -66,7 +67,7 @@
           <li><a class="sheet-link" href="{% url 'accounts:register' %}"{% if nav_current == 'registro' %} aria-current="page"{% endif %}>Crear cuenta</a></li>
         {% endif %}
       </ul>
-      <p class="sheet__foot"><a href="{{ home_url }}#faq">Preguntas frecuentes</a></p>
+      <p class="sheet__foot"><a href="{% url 'preguntas_frecuentes' %}"{% if nav_current == 'faq' %} aria-current="page"{% endif %}>Preguntas frecuentes</a></p>
     </div>
   </div>
 </div>

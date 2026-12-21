@@ -7,6 +7,9 @@ _NAV_CURRENT = {
     'accounts:login': 'entrar',
     'accounts:profile': 'cuenta',
     'reviews:opinion': 'cuenta',
+    ':preguntas_frecuentes': 'faq',  # SPEC 11
+    ':contacto': 'contacto',
+    ':contacto_enviado': 'contacto',
 }
 
 
