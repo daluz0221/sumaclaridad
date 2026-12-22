@@ -103,7 +103,7 @@ class UserModelTests(TestCase):
             phone='3000001111',
             position='Jefe',
         )
-        course = Course.objects.create(slug='jefes-a-punto', titulo_es='Jefes a Punto')
+        course = Course.objects.create(slug='suma-claridad', titulo_es='Suma Claridad')
         enrollment = Enrollment.objects.create(user=user, course=course)
         enrollment.activate()
         client = Client()
@@ -111,7 +111,7 @@ class UserModelTests(TestCase):
         response = client.get(reverse('accounts:profile'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Vigente')
-        self.assertContains(response, 'Jefes a Punto')
+        self.assertContains(response, 'data-label="Curso">Suma Claridad</td>')
 
     def test_usuario_sin_registro_nuevo_queda_sin_ambito_ni_version(self):
         """SPEC 05b · paso 1: los usuarios anteriores quedan con '' y None."""
@@ -1586,7 +1586,7 @@ class ConsentimientoMiddlewareTests(ConsentimientoVigenteBase):
     def setUp(self):
         self.publicar()
         self.user = self.alumno()
-        course = Course.objects.create(slug='jefes-a-punto', titulo_es='Jefes a Punto')
+        course = Course.objects.create(slug='suma-claridad', titulo_es='Suma Claridad')
         Enrollment.objects.create(user=self.user, course=course).activate()
 
     def _esperada(self, ruta):
@@ -1597,7 +1597,7 @@ class ConsentimientoMiddlewareTests(ConsentimientoVigenteBase):
         self.client.force_login(self.user)
         rutas = [
             reverse('curso:home'),
-            reverse('curso:module_list', args=['jefes-a-punto']),
+            reverse('curso:module_list', args=['suma-claridad']),
             reverse('accounts:profile'),
             reverse('reviews:opinion'),
             reverse('accounts:certificate_download', args=['ABC123']),
@@ -1654,7 +1654,7 @@ class ConsentimientoMiddlewareTests(ConsentimientoVigenteBase):
 
     def test_tras_aceptar_se_entra_al_curso(self):
         self.client.force_login(self.user)
-        ruta = reverse('curso:module_list', args=['jefes-a-punto'])
+        ruta = reverse('curso:module_list', args=['suma-claridad'])
         response = self.client.get(ruta, follow=True)
         self.assertEqual(response.resolver_match.url_name, 'consentimiento')
         response = self.client.post(response.request['PATH_INFO'],

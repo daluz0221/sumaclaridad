@@ -229,7 +229,7 @@ class Resource(TranslatableMixin, SoftDeleteModel):
     pdf_ref = models.CharField(
         max_length=255,
         blank=True,
-        help_text='Key S3 del PDF base, p. ej. pdfs/jefes-a-punto/bienvenida/guia-1.pdf',
+        help_text='Key S3 del PDF base, p. ej. pdfs/suma-claridad/bienvenida/guia-1.pdf',
     )
     is_published = models.BooleanField(default=True)
 

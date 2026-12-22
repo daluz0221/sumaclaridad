@@ -28,13 +28,13 @@ from apps.pages.models import HomePage
 class CatalogModelTests(TestCase):
     def setUp(self):
         self.course = Course.objects.create(
-            slug='jefes-a-punto',
-            titulo_es='Jefes a Punto',
+            slug='suma-claridad',
+            titulo_es='Suma Claridad',
             titulo_en='',
         )
 
     def test_pick_fallback_a_espanol_si_en_vacio(self):
-        self.assertEqual(self.course.localized_titulo('en'), 'Jefes a Punto')
+        self.assertEqual(self.course.localized_titulo('en'), 'Suma Claridad')
         self.course.titulo_en = 'Leaders Ready'
         self.assertEqual(self.course.localized_titulo('en'), 'Leaders Ready')
 

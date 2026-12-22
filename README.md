@@ -1,4 +1,4 @@
-# Jefes a Punto — Suma Claridad
+# Suma Claridad
 
 ## Requisitos
 - Docker Desktop

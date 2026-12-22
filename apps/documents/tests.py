@@ -45,7 +45,7 @@ class PdfDownloadGuardTests(TestCase):
             phone='3001234567',
             position='Jefe',
         )
-        self.course = Course.objects.create(slug='jefes-a-punto', titulo_es='Jefes a Punto')
+        self.course = Course.objects.create(slug='suma-claridad', titulo_es='Suma Claridad')
         self.module = Module.objects.create(
             course=self.course, slug='bienvenida', order=1, titulo_es='Bienvenida',
         )
@@ -54,7 +54,7 @@ class PdfDownloadGuardTests(TestCase):
             tipo=Resource.Tipo.PDF,
             order=1,
             titulo_es='Guia',
-            pdf_ref='pdfs/jefes-a-punto/bienvenida/guia-1.pdf',
+            pdf_ref='pdfs/suma-claridad/bienvenida/guia-1.pdf',
         )
         self.url = reverse(
             'curso:pdf_download',
@@ -98,11 +98,11 @@ class PdfDownloadGuardTests(TestCase):
 class CertificatePdfTests(TestCase):
     def test_pdf_en_espanol_muestra_codigo(self):
         from apps.documents.services import render_certificate_pdf
-        raw = render_certificate_pdf('Ana Perez', 'Jefes a Punto', 'abc123', 'es')
+        raw = render_certificate_pdf('Ana Perez', 'Suma Claridad', 'abc123', 'es')
         text = '\n'.join((page.extract_text() or '') for page in PdfReader(BytesIO(raw)).pages)
         self.assertIn('Certificado', text)
         self.assertIn('Ana Perez', text)
-        self.assertIn('Jefes a Punto', text)
+        self.assertIn('Suma Claridad', text)
         self.assertIn('abc123', text)
 
     def test_pdf_en_ingles(self):
@@ -124,8 +124,8 @@ class CertificateDownloadTests(TestCase):
             position='Jefe',
         )
         self.course = Course.objects.create(
-            slug='jefes-a-punto',
-            titulo_es='Jefes a Punto',
+            slug='suma-claridad',
+            titulo_es='Suma Claridad',
             titulo_en='Leaders Ready',
         )
         self.module = Module.objects.create(

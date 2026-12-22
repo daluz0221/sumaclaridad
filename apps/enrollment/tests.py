@@ -25,8 +25,8 @@ class EnrollmentCaducidadTests(TestCase):
             position='Jefe',
         )
         self.course = Course.objects.create(
-            slug='jefes-a-punto',
-            titulo_es='Jefes a Punto',
+            slug='suma-claridad',
+            titulo_es='Suma Claridad',
             titulo_en='Leaders Ready',
         )
         self.enrollment = Enrollment.objects.create(
@@ -132,8 +132,8 @@ class CursoNavegacionTests(TestCase):
             position='Jefe',
         )
         self.course = Course.objects.create(
-            slug='jefes-a-punto',
-            titulo_es='Jefes a Punto',
+            slug='suma-claridad',
+            titulo_es='Suma Claridad',
             is_published=True,
         )
         self.other = Course.objects.create(
@@ -260,7 +260,7 @@ class ModuleApprovalTests(TestCase):
             phone='3000000000',
             position='Admin',
         )
-        self.course = Course.objects.create(slug='jefes-a-punto', titulo_es='Jefes a Punto', titulo_en='Leaders Ready')
+        self.course = Course.objects.create(slug='suma-claridad', titulo_es='Suma Claridad', titulo_en='Leaders Ready')
         self.module_a = Module.objects.create(course=self.course, slug='bienvenida', order=1, titulo_es='Bienvenida')
         self.module_b = Module.objects.create(course=self.course, slug='cierre', order=2, titulo_es='Cierre')
         self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
@@ -268,13 +268,13 @@ class ModuleApprovalTests(TestCase):
 
     def test_nombres_describen_alumno_curso_y_modulo(self):
         row = ModuleCompletion.objects.get(enrollment=self.enrollment, module=self.module_a)
-        self.assertEqual(str(self.enrollment), 'Ana Perez (cert@test.com) — Jefes a Punto')
+        self.assertEqual(str(self.enrollment), 'Ana Perez (cert@test.com) — Suma Claridad')
         self.assertEqual(str(row), 'Ana Perez — Bienvenida (Pendiente)')
 
         self.client.force_login(self.admin)
         response = self.client.get(reverse('admin:enrollment_modulecompletion_changelist'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Ana Perez (cert@test.com) — Jefes a Punto')
+        self.assertContains(response, 'Ana Perez (cert@test.com) — Suma Claridad')
         self.assertContains(response, 'Avances de módulo')
         self.assertNotContains(response, 'Enrollment object')
 
@@ -937,7 +937,7 @@ class MisCursosMaquetaTests(TestCase):
             phone='3001112233', position='Jefa',
         )
         self.course = Course.objects.create(
-            slug='curso', titulo_es='Suma Claridad', descripcion_es='Curso para jefes.',
+            slug='curso', titulo_es='Suma Claridad', descripcion_es='Curso para líderes.',
         )
         for n in (1, 2):
             Module.objects.create(course=self.course, slug=f'm{n}', order=n, titulo_es=f'M{n}')

@@ -26,8 +26,8 @@ ENVIO_BACKEND = 'django.core.mail.backends.locmem.EmailBackend.send_messages'
 class AvisoCaducidadBase(TestCase):
     def setUp(self):
         self.course = Course.objects.create(
-            slug='jefes-a-punto',
-            titulo_es='Jefes a Punto',
+            slug='suma-claridad',
+            titulo_es='Suma Claridad',
             titulo_en='Leaders Ready',
         )
         self._n = 0
@@ -76,9 +76,9 @@ class EnviarAvisoCaducidadTests(AvisoCaducidadBase):
         correo = mail.outbox[0]
         self.assertEqual(
             correo.subject,
-            'Tu acceso a Jefes a Punto caduca el 18 de junio de 2027',
+            'Tu acceso a Suma Claridad caduca el 18 de junio de 2027',
         )
-        self.assertIn('Jefes a Punto', correo.body)
+        self.assertIn('Tu acceso al curso Suma Claridad caduca', correo.body)
         self.assertIn('18 de junio de 2027', correo.body)
         self.assertIn(enrollment.user.name, correo.body)
 
@@ -91,7 +91,7 @@ class EnviarAvisoCaducidadTests(AvisoCaducidadBase):
     @override_settings(SITE_URL='https://cursos.ejemplo.com')
     def test_cuerpo_con_enlace_absoluto_al_curso(self):
         enviar_aviso_caducidad(self._enrollment(self._en_dias(10)))
-        self.assertIn('https://cursos.ejemplo.com/curso/jefes-a-punto/', mail.outbox[0].body)
+        self.assertIn('https://cursos.ejemplo.com/curso/suma-claridad/', mail.outbox[0].body)
 
     @override_settings(SITE_URL='https://cursos.ejemplo.com')
     def test_html_con_el_boton_al_curso(self):
@@ -216,7 +216,7 @@ class AvisarCaducidadCommandTests(AvisoCaducidadBase):
         self.assertTrue(self._marcada(a))
         self.assertTrue(self._marcada(b))
         self.assertFalse(self._marcada(fuera))
-        self.assertIn(f'Avisado: {a.user.email} — Jefes a Punto — caduca el ', out)
+        self.assertIn(f'Avisado: {a.user.email} — Suma Claridad — caduca el ', out)
         self.assertIn('Avisos enviados: 2. Fallos: 0.', out)
 
     def test_segunda_ejecucion_no_envia_ninguno(self):
@@ -250,8 +250,8 @@ class AvisarCaducidadCommandTests(AvisoCaducidadBase):
         self.assertEqual(len(mail.outbox), 0)
         self.assertFalse(self._marcada(a))
         self.assertFalse(self._marcada(b))
-        self.assertIn(f'Se avisaría: {a.user.email} — Jefes a Punto — caduca el ', out)
-        self.assertIn(f'Se avisaría: {b.user.email} — Jefes a Punto — caduca el ', out)
+        self.assertIn(f'Se avisaría: {a.user.email} — Suma Claridad — caduca el ', out)
+        self.assertIn(f'Se avisaría: {b.user.email} — Suma Claridad — caduca el ', out)
         self.assertIn('Simulación: 2 aviso(s) por enviar.', out)
 
     def test_si_falla_un_envio_sigue_con_los_demas_y_termina_con_error(self):
@@ -273,7 +273,7 @@ class AvisarCaducidadCommandTests(AvisoCaducidadBase):
         self.assertEqual([m.to for m in mail.outbox], [[ok.user.email]])
         self.assertTrue(self._marcada(ok))
         self.assertFalse(self._marcada(falla))
-        self.assertIn(f'Error: {falla.user.email} — Jefes a Punto: SMTP caído', err.getvalue())
+        self.assertIn(f'Error: {falla.user.email} — Suma Claridad: SMTP caído', err.getvalue())
         self.assertIn('Avisos enviados: 1. Fallos: 1.', out.getvalue())
 
     def test_sin_matriculas_por_avisar_termina_sin_error(self):
