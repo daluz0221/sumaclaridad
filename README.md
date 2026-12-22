@@ -19,6 +19,7 @@ El comando se puede repetir: no duplica nada ni borra los módulos añadidos a m
 ## URLs
 - Página de inicio: http://localhost:8000 — pública, con o sin sesión. Nunca redirige.
 - Admin: http://localhost:8000/admin
+- Vista previa de los correos (solo staff): http://localhost:8000/admin/correos/
 - Registro: http://localhost:8000/accounts/register/
 - Curso (requiere matrícula activa): http://localhost:8000/curso/
 - Opinión del alumno (requiere sesión): http://localhost:8000/accounts/opinion/
@@ -185,7 +186,7 @@ Formulario en `/contacto/` (nombre, correo, mensaje y casilla de consentimiento,
   - **texto inicial** del mensaje de WhatsApp, que aparece ya escrito al abrir el chat;
   - **correo del negocio:** recibe una copia de cada mensaje. Vacío: los mensajes solo se guardan.
 - **Mensajes:** Admin → Mensajes de contacto, del más reciente al más antiguo, con filtros por "atendido" y por reCAPTCHA. Solo se cambia la casilla "atendido": se responde desde el correo o el WhatsApp del negocio. Se pueden eliminar (derecho de supresión). Cada mensaje guarda el ámbito y la versión del consentimiento que aceptó, y el usuario si tenía la sesión iniciada. No se guarda la IP.
-- **Copia por correo:** asunto "Nuevo mensaje de contacto: {nombre}", con "responder a" el correo del visitante y un enlace al mensaje en el admin. Va por el `EMAIL_BACKEND` configurado (hoy, la consola). Si el envío falla, se escribe en el log, el mensaje queda guardado con "copia enviada" desmarcada y el visitante ve igualmente la página de gracias. Revisa esa columna si `correo_destino` está vacío o falla el correo.
+- **Copia por correo:** asunto "Nuevo mensaje de contacto: {nombre}", con "responder a" el correo del visitante y un enlace al mensaje en el admin. Para contestar basta con pulsar "Responder": la respuesta va al visitante. El envío se explica en "Correos". Si el envío falla, se escribe en el log, el mensaje queda guardado con "copia enviada" desmarcada y el visitante ve igualmente la página de gracias. Revisa esa columna si `correo_destino` está vacío o falla el correo.
 - **reCAPTCHA v3**, invisible, con código propio (`apps/contact/recaptcha.py`, sin librerías). Variables en `.env`:
   - `RECAPTCHA_SITE_KEY` y `RECAPTCHA_SECRET_KEY`: claves v3 de https://www.google.com/recaptcha/admin, con el dominio del sitio (y `localhost` para probar en local);
   - `RECAPTCHA_UMBRAL`: puntuación mínima, de 0.0 (bot) a 1.0 (persona). Por defecto, `0.5`. Se ajusta sin tocar código.
@@ -212,8 +213,51 @@ Con `DEBUG=False`, Django muestra las plantillas propias, en español y con el a
 
 El puerto 8001 tiene que estar publicado en `docker-compose.yml`, o se usa `docker compose run --rm -p 8001:8001` en lugar de `exec`. Una URL inexistente muestra la 404. Para la 500, una vista de prueba local que lance una excepción, sin dejarla en el código.
 
+## Correos
+Todos los correos salen en HTML con la marca Suma Claridad y con una versión de texto plano.
+
+| Correo | Cuándo se envía | Carpeta en `templates/emails/` |
+| --- | --- | --- |
+| Recuperar contraseña | Al pedirlo en `/accounts/password-reset/`. | `recuperar_contrasena/` |
+| Aviso de caducidad | Con el comando `avisar_caducidad` (ver "Aviso de caducidad"). | `aviso_caducidad/` |
+| Copia del contacto | Al recibir un mensaje en `/contacto/`, si hay correo del negocio. | `copia_contacto/` |
+| Bienvenida | Al registrarse. | `bienvenida/` |
+
+Hay un quinto correo, técnico, que no ve ningún alumno: la verificación al desplegar (`verificacion/`).
+
+- **Plantillas:** cada carpeta tiene `asunto.txt`, `cuerpo.txt` y `cuerpo.html`. La cabecera y el pie están en `base.html` y `base.txt`, y el botón en `_boton.html`. Van con tablas y estilos en línea, sin imágenes ni archivos externos, porque muchos programas de correo los bloquean.
+- **Vista previa:** http://localhost:8000/admin/correos/, solo para el staff. Muestra cada correo en HTML y en texto con datos de ejemplo (`apps/notifications/ejemplos.py`). No envía nada.
+- **Envío:** todos usan `enviar(nombre, contexto, destinatarios, tipo=…, reply_to=…)`, de `apps/notifications/correos.py`. Con `tipo`, el envío queda en Admin → Correos enviados, con el error si falla. La copia del contacto no se registra ahí.
+- **Si falla el envío:**
+  - recuperar contraseña: se muestra la pantalla normal, para no revelar qué correos tienen cuenta;
+  - bienvenida: la cuenta se crea igual y el alumno entra;
+  - aviso de caducidad: se reintenta en la siguiente ejecución del comando;
+  - copia del contacto: el mensaje queda guardado sin copia.
+  - Los fallos de recuperar contraseña, bienvenida y copia del contacto quedan en el log.
+- **En local** salen por la consola de `web` (`docker compose logs web`), porque `EMAIL_BACKEND` es el de consola.
+- **Remitente:** `DEFAULT_FROM_EMAIL` en `.env`. Por defecto, `Suma Claridad <no-reply@sumaclaridad.com>`. El dominio está pendiente de que lo confirme el cliente: si es otro, solo cambia esta variable.
+- **Enlaces:** usan `SITE_URL`, salvo el de recuperar contraseña, que usa el dominio de la petición.
+
+**Integrar un proveedor externo:** los correos no dependen del proveedor, sino de la interfaz `MotorCorreo` (`apps/notifications/motores.py`).
+1. Crear una clase que herede de `MotorCorreo`, con un método `enviar(correo)` que lance `ErrorEnvioCorreo` si falla. Sus claves van en variables de entorno.
+2. Poner su ruta en `MOTOR_CORREO`. Por defecto es `apps.notifications.motores.MotorDjango`, que usa `EMAIL_BACKEND`.
+
+Si el proveedor funciona por SMTP, no hace falta otra clase: basta con `MotorDjango` y los ajustes `EMAIL_*` de Django. Si `MOTOR_CORREO` no es válido, la web arranca igual, no se envía ningún correo y el log lo explica.
+
+**Verificación al desplegar:** en cada arranque del contenedor, `docker/entrypoint.sh` ejecuta `verificar_correo`, que envía un correo real a `CORREO_LUFEP_VALIDACION`. También se puede lanzar a mano:
+
+  docker compose exec web python manage.py verificar_correo
+
+- Con la variable vacía no se envía nada. Es lo normal en local.
+- Que termine bien significa que el proveedor aceptó el correo, no que llegó. Después de cada despliegue hay que mirar el buzón: si no llega, hay que revisar el log.
+- Si falla o tarda más de 30 segundos, el log muestra un aviso y la web arranca igual.
+
+**Si vienes de una versión con el nombre anterior del curso:**
+- el `.env` local puede seguir con el nombre anterior en `POSTGRES_DB` y `POSTGRES_USER`. No los cambies con el volumen de Docker ya creado: eso no renombra la base de datos;
+- los cursos que aún tengan el slug anterior se cambian a mano en Admin → Cursos. Sus URL cambian y no hay redirecciones.
+
 ## Aviso de caducidad
-La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` envía un correo de texto plano a cada alumno cuya matrícula vigente caduca en 15 días o menos.
+La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` envía un correo a cada alumno cuya matrícula vigente caduca en 15 días o menos.
 - **Ejecución:** una vez al día, de forma automática (cron). No se lanza desde el admin. La programación diaria llega con la SPEC 08. Hasta entonces se lanza a mano:
 
   docker compose exec web python manage.py avisar_caducidad
@@ -224,7 +268,7 @@ La matrícula caduca a los 6 meses de activarse. El comando `avisar_caducidad` e
 - **Una sola vez por fecha de caducidad:** al enviar, la matrícula guarda la fecha avisada (`aviso_caducidad_para`). Repetir el comando no reenvía nada. Si la matrícula se renueva, su fecha de caducidad cambia y se vuelve a avisar cuando entra en la ventana.
 - **Fallos:** si falla un envío, el comando sigue con los demás, no marca esa matrícula (se reintenta al día siguiente) y termina con código de salida 1.
 - **Enlace del correo:** `{SITE_URL}/curso/<slug>/`. `SITE_URL` se configura en `.env` (por defecto `http://localhost:8000`). En producción hay que fijarla con el dominio real, o los enlaces apuntarán a `localhost`.
-- **Correo:** hoy sale por la consola de `web` (`EMAIL_BACKEND` de consola), hasta integrar un proveedor real. Las plantillas están en `templates/notifications/`.
+- **Correo:** plantillas en `templates/emails/aviso_caducidad/`. El envío y el proveedor se explican en "Correos".
 - **Admin → Matrículas:** columna y filtro "Aviso de caducidad" ("Avisada" / "Sin avisar"), de solo lectura.
 
 La selección está en `Enrollment.objects.por_avisar_caducidad()` (`apps/enrollment/models.py`) y el envío en `apps/notifications/services.py`.
@@ -250,7 +294,7 @@ La emisión está en `apps/enrollment/models.py` y `apps/enrollment/signals.py`,
 
 ## Borrado lógico
 Todo lo que se puede eliminar se marca y deja de verse; no se borra de la base.
-- **Qué entra:** usuarios, cursos, módulos, recursos, matrículas, avances, certificados, opiniones, datos/pasos/preguntas de la Home, secciones legales, y los correos enviados (recuperación de contraseña y aviso de caducidad).
+- **Qué entra:** usuarios, cursos, módulos, recursos, matrículas, avances, certificados, opiniones, datos/pasos/preguntas de la Home, secciones legales, y los correos enviados (recuperación de contraseña, aviso de caducidad, bienvenida y verificación).
 - **Qué no se borra:** la página de inicio, la configuración de opiniones y los seis textos legales. El admin no deja eliminarlos.
 - **Admin:** el listado muestra solo los activos. El filtro «Eliminado» enseña los retirados. La acción «Restaurar seleccionados» los recupera, junto con lo que se eliminó en la misma cascada.
 - **Cascada:** al eliminar un curso se marcan sus módulos, recursos, matrículas y avances, y el curso queda sin publicar. Al eliminar un usuario se marcan sus matrículas y opiniones, y la cuenta queda inactiva.

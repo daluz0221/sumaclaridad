@@ -1,6 +1,6 @@
 # SPEC 13 — Correos y marca: correos HTML con la marca Suma Claridad y retirada de "Jefes a Punto"
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 05, SPEC 06, SPEC 10, SPEC 11, SPEC 12
 > **Fecha:** 2026-12-21
 > **Objetivo:** Que todos los correos de la plataforma (recuperar contraseña, aviso de caducidad, copia del contacto y el nuevo de bienvenida) se envíen en HTML con la marca Suma Claridad y una versión de texto plano, y que el nombre anterior "Jefes a Punto" desaparezca de la plataforma y del código.
@@ -298,27 +298,27 @@ Quién lo usa:
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] Los cuatro correos se envían con una versión de texto plano y otra HTML.
-- [ ] Los cuatro correos salen por `MotorCorreo`: con un motor de prueba en `MOTOR_CORREO`, los recibe todos sin cambiar más código.
-- [ ] Solo `apps/notifications/motores.py` importa `django.core.mail` (tests aparte).
-- [ ] Con un `MOTOR_CORREO` no válido, la web arranca y funciona, y el log explica el error.
-- [ ] Al arrancar el contenedor con `CORREO_LUFEP_VALIDACION`, llega a esa dirección el correo "Correo healthcheck para sistema de correos web sumaclaridad" (en local, sale por la consola).
-- [ ] Si la verificación falla o tarda más de 30 segundos, el log muestra el aviso y la web arranca igual.
-- [ ] Sin `CORREO_LUFEP_VALIDACION`, no se envía la verificación.
-- [ ] El HTML de los cuatro usa la base común: cabecera con "Suma Claridad", botón con su enlace y pie con el motivo.
-- [ ] El HTML no carga imágenes, hojas de estilo ni fuentes externas.
-- [ ] Al registrarse, el alumno recibe el correo de bienvenida con el enlace a Mi cuenta.
-- [ ] Si falla el correo de bienvenida, la cuenta se crea igual, el alumno entra y el fallo queda en `SentEmail`.
-- [ ] El asunto de recuperación es "Restablece tu contraseña — Suma Claridad" y su enlace permite crear una contraseña nueva.
-- [ ] El aviso de caducidad y la copia del contacto mantienen su comportamiento ante un fallo de envío.
-- [ ] Un usuario staff ve en `/admin/correos/` cada correo en HTML y en texto, sin que se envíe nada.
-- [ ] Un usuario que no es staff no puede abrir `/admin/correos/`.
-- [ ] El remitente por defecto es `Suma Claridad <no-reply@sumaclaridad.com>`.
-- [ ] El `git grep` del paso 8 no encuentra "jefes" ni "jefesapunto" fuera de las specs, `maquetas_app/`, las migraciones y el PDF del plan.
-- [ ] El README explica los correos, la vista previa y la configuración del remitente.
-- [ ] `specs/pendientes-para-afinar.md` marca los puntos 3 y 12 como resueltos y amplía el punto 17.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] Los cuatro correos se envían con una versión de texto plano y otra HTML.
+- [x] Los cuatro correos salen por `MotorCorreo`: con un motor de prueba en `MOTOR_CORREO`, los recibe todos sin cambiar más código.
+- [x] Solo `apps/notifications/motores.py` importa `django.core.mail` (tests aparte).
+- [x] Con un `MOTOR_CORREO` no válido, la web arranca y funciona, y el log explica el error.
+- [x] Al arrancar el contenedor con `CORREO_LUFEP_VALIDACION`, llega a esa dirección el correo "Correo healthcheck para sistema de correos web sumaclaridad" (en local, sale por la consola).
+- [x] Si la verificación falla o tarda más de 30 segundos, el log muestra el aviso y la web arranca igual.
+- [x] Sin `CORREO_LUFEP_VALIDACION`, no se envía la verificación.
+- [x] El HTML de los cuatro usa la base común: cabecera con "Suma Claridad", botón con su enlace y pie con el motivo.
+- [x] El HTML no carga imágenes, hojas de estilo ni fuentes externas.
+- [x] Al registrarse, el alumno recibe el correo de bienvenida con el enlace a Mi cuenta.
+- [x] Si falla el correo de bienvenida, la cuenta se crea igual, el alumno entra y el fallo queda en `SentEmail`.
+- [x] El asunto de recuperación es "Restablece tu contraseña — Suma Claridad" y su enlace permite crear una contraseña nueva.
+- [x] El aviso de caducidad y la copia del contacto mantienen su comportamiento ante un fallo de envío.
+- [x] Un usuario staff ve en `/admin/correos/` cada correo en HTML y en texto, sin que se envíe nada.
+- [x] Un usuario que no es staff no puede abrir `/admin/correos/`.
+- [x] El remitente por defecto es `Suma Claridad <no-reply@sumaclaridad.com>`.
+- [x] El `git grep` del paso 8 no encuentra "jefes" ni "jefesapunto" fuera de las specs, `maquetas_app/`, las migraciones y el PDF del plan.
+- [x] El README explica los correos, la vista previa y la configuración del remitente.
+- [x] `specs/pendientes-para-afinar.md` marca los puntos 3 y 12 como resueltos y amplía el punto 17.
 
 ---
 

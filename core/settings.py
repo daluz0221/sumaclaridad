@@ -224,7 +224,7 @@ EMAIL_BACKEND = os.getenv(
     'EMAIL_BACKEND',
     'django.core.mail.backends.console.EmailBackend',
 )
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@sumaclaridad.com')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Suma Claridad <no-reply@sumaclaridad.com>')
 # SPEC 13 · clase que entrega los correos (apps/notifications/motores.py). MotorDjango usa
 # EMAIL_BACKEND. Si la ruta no es válida, la web arranca y el error queda en el log.
 MOTOR_CORREO = os.getenv('MOTOR_CORREO', 'apps.notifications.motores.MotorDjango').strip()

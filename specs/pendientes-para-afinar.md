@@ -47,7 +47,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Estilos en línea a mano o con una herramienta (por ejemplo `premailer`)?
   - ¿Se prueba en clientes reales (Gmail, Outlook, Apple Mail) antes del go-live?
   - ¿Va junto con la integración de Resend/SES o en una spec propia?
-- **Spec:** SPEC 13 (correos y marca).
+- **Spec:** SPEC 13 (correos y marca). Resuelto: los correos de recuperar contraseña, aviso de caducidad, copia del contacto y bienvenida (nuevo) salen en HTML y texto plano, con una base común derivada de la maqueta y estilos en línea a mano (`templates/emails/`). Todos usan un único servicio (`apps/notifications/correos.py`) y una interfaz de motor (`MotorCorreo`) para integrar el proveedor. Vista previa para el staff en `/admin/correos/` y correo de verificación en cada arranque (`verificar_correo`). El aviso de reseña recibida queda fuera: si hace falta, va en otra spec. El proveedor real y la prueba en Gmail, Outlook y Apple Mail van en la SPEC 08 (punto 17).
 
 ## 4. Registro con la sesión iniciada
 
@@ -217,7 +217,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se renombra la base de datos local? Con el volumen de Docker ya creado, cambiar `POSTGRES_DB` o `POSTGRES_USER` en `.env` no la renombra: hay que recrearla o migrarla a mano. (Recomendación: usar el nombre nuevo solo en producción, que se crea desde cero.)
   - Al cambiar el slug de un curso cambian sus URL (`/curso/<slug>/`). ¿Hace falta redirigir las anteriores? (Recomendación: no, si se hace antes del go-live.)
   - ¿Va junto con la maquetación de los correos (punto 3) o como un cambio pequeño aparte, antes?
-- **Spec:** SPEC 13 (correos y marca).
+- **Spec:** SPEC 13 (correos y marca). Resuelto: el nombre anterior ya no está en el asunto, el remitente por defecto (`Suma Claridad <no-reply@sumaclaridad.com>`), `.env.example`, el README, la ayuda de `pdf_ref` ni los tests. La base de datos local no se renombra: el nombre nuevo solo va en `.env.example`. Los cursos con el slug `jefes-a-punto` se cambian a mano desde el admin, sin redirecciones. El dominio definitivo se pide al cliente (punto 13).
 
 ## 13. PDF para pedir al cliente los datos del curso
 
@@ -237,7 +237,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Otros datos que dependen del cliente (para pedirlos en el mismo envío):**
   - **Página de inicio:** revisar los textos actuales, los datos de portada y del curso, los pasos (máximo 4 por lista) y las preguntas frecuentes. Foto de portada, imagen de "Para quién es" con su descripción y foto de cierre.
   - **Textos legales:** privacidad, términos y consentimiento, para LATAM y España (SPEC 05b). Se cargan en Admin → Textos legales: cada texto, en secciones con título y cuerpo, y con su fecha de vigencia. El consentimiento debe explicar que la página de inicio publica el nombre, la inicial y el cargo de quien deja una opinión.
-  - **Correos y contacto:** dominio y remitente de los correos (punto 12), WhatsApp y correo del negocio (punto 10).
+  - **Correos y contacto:** dominio y remitente de los correos (sigue pendiente; por defecto, `no-reply@sumaclaridad.com`, SPEC 13), WhatsApp y correo del negocio (punto 10).
 - **Preguntas a resolver cuando se haga:**
   - ¿El PDF es solo para leer o tiene campos rellenables? (Recomendación: PDF como lista y un documento editable aparte para los textos largos.)
   - ¿Cómo entrega el cliente los vídeos, los PDF y las fotos: carpeta compartida u otro medio? ¿Con qué nombres de archivo?
@@ -300,7 +300,12 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - montar `media/` en un volumen persistente (SPEC 12): guarda las copias locales de respaldo mientras S3 falla, y un redespliegue las borraría;
   - política del bucket con lectura pública solo para `public/*`, y "Block Public Access" ajustado para permitirla (SPEC 12). Comprobar al desplegar que una imagen se ve y que un PDF no;
   - fijar `AWS_S3_CUSTOM_DOMAIN` si las imágenes se sirven con CloudFront (SPEC 12);
-  - que Caddy acepte peticiones de al menos 20 MB, para subir los PDF de módulo desde el admin (SPEC 12).
+  - que Caddy acepte peticiones de al menos 20 MB, para subir los PDF de módulo desde el admin (SPEC 12);
+  - integrar el proveedor de correo (SPEC 13) con un motor propio que herede de `MotorCorreo` (`apps/notifications/motores.py`) o por SMTP con `MotorDjango`, siempre con un tiempo de espera máximo: la bienvenida se envía durante el registro;
+  - configurar SPF y DKIM del dominio de los correos (SPEC 13);
+  - fijar `DEFAULT_FROM_EMAIL` con el dominio que confirme el cliente, y `CORREO_LUFEP_VALIDACION` (SPEC 13);
+  - comprobar tras cada despliegue que llega el correo de verificación (SPEC 13);
+  - enviar los cuatro correos a Gmail, Outlook y Apple Mail y revisar cómo se ven (SPEC 13).
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Dónde corre: cron del servidor, un servicio cron en Docker o el planificador del proveedor de hosting?
   - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
