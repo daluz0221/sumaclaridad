@@ -3,6 +3,15 @@
 Ideas y mejoras detectadas que aún no tienen spec.
 Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca con el número de la spec.
 
+**Specs por escribir** (reparto del 2026-12-22):
+
+| Spec | Puntos | Depende de |
+| --- | --- | --- |
+| SPEC 08 — Producción | 17 | Cuentas, dominio y servidor |
+| SPEC 14 — Vídeo y restauración en el admin | 21 y 22 | Nada para el 21; cuenta de Bunny para el 22 |
+| SPEC 15 — Ajustes con la maqueta | 16, 19, 20, 23 y 24 | El diseño de la maqueta |
+| SPEC 16 — Contenido y textos del cliente | 13 y 25 | Las respuestas del cliente |
+
 ---
 
 ## 1. Reintentos hacia S3 cuando falle el guardado
@@ -246,7 +255,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Hay fecha límite de entrega y una persona de contacto?
   - ¿El contenido real se escribe en el seed o se carga desde el admin? El seed sobrescribe los textos del curso, de sus módulos y de sus recursos cada vez que se ejecuta. (Recomendación de la SPEC 01: cargarlo desde el admin.)
   - ¿El PDF se guarda en el repo o fuera de él?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 16 (contenido y textos del cliente), por escribir.
 
 ## 14. Página de preguntas frecuentes
 
@@ -284,7 +293,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-18
 - **Situación actual:** en `maqueta_sumaclaridad/11-legal.html` las pestañas de documento y de ámbito son botones, y la actual se marca con `aria-pressed="true"`. En Django son enlaces, porque cada combinación tiene su URL, y la actual lleva `aria-current="page"` (`aria-pressed` no es válido en un enlace). `styles.css` solo marca `.tab[aria-pressed="true"]` y no se edita, así que `templates/pages/legal.html` pone a la pestaña actual un `style` en línea con los mismos colores (`background: var(--tinta); color: var(--blanco)`).
 - **Lo que se quiere:** que la maqueta añada la regla `.tab[aria-current="page"]` con el mismo aspecto que `.tab[aria-pressed="true"]`. Al copiar el `styles.css` nuevo, se quita el `style` en línea de la plantilla.
-- **Spec:** sin asignar (pedido a la maqueta). Salió de la SPEC 11 (decisión 6): la regla es de la maqueta, y el `style` en línea funciona mientras tanto.
+- **Spec:** SPEC 15 (ajustes con la maqueta), por escribir. Salió de la SPEC 11 (decisión 6): la regla es de la maqueta, y el `style` en línea funciona mientras tanto.
 
 ## 17. Programar `avisar_caducidad` una vez al día
 
@@ -341,7 +350,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-19
 - **Situación actual:** la sección "Mis certificados" de Mi cuenta (`templates/accounts/profile.html`) no tiene diseño propio en la maqueta. Se armó con los componentes de la pantalla 06 (`card`, `card__head`, `card__title`, `btn`): una fila por certificado con el título del curso, "Emitido el {fecha}" y el botón "Descargar", o el texto del límite de 24 horas.
 - **Lo que se quiere:** que la maqueta (`maqueta_sumaclaridad/06-perfil.html` y `css/styles.css`) dibuje la sección: la lista de certificados, el estado con el límite activo y el certificado de un curso eliminado. Después se copia `styles.css` y se ajusta la plantilla.
-- **Spec:** sin asignar (pedido a la maqueta).
+- **Spec:** SPEC 15 (ajustes con la maqueta), por escribir. Espera el diseño de la maqueta.
 
 ## 20. Regla de la maqueta para `module-index` con cualquier número de módulos
 
@@ -349,7 +358,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-19
 - **Situación actual:** `styles.css` fija `.module-index__list { grid-template-columns: repeat(6, 1fr); }`. La pantalla 09 lo corrige con un `style` en línea, `repeat(N, 1fr)`, con N = módulos visibles (`templates/curso/module_detail.html`).
 - **Lo que se quiere:** una regla de la maqueta que se adapte al número de módulos (por ejemplo, `grid-auto-flow: column; grid-auto-columns: 1fr`), y qué pasa con muchos módulos (¿se parte en dos filas, hay scroll horizontal?). Con la regla, se quita el `style` en línea.
-- **Spec:** sin asignar (pedido a la maqueta).
+- **Spec:** SPEC 15 (ajustes con la maqueta), por escribir. Espera el diseño de la maqueta.
 
 ## 21. Conflicto de slug al restaurar módulos y otros registros con borrado lógico
 
@@ -360,7 +369,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Una comprobación genérica en `core/soft_delete.py`, a partir de las `UniqueConstraint` con condición de cada modelo, o una por modelo?
   - Si un hijo de la cascada choca, ¿no se restaura nada o se restaura todo menos ese hijo?
-- **Spec:** sin asignar.
+- **Spec:** SPEC 14 (vídeo y restauración en el admin), por escribir.
 
 ## 22. Subir el vídeo desde el admin y procesarlo en Bunny
 
@@ -383,7 +392,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Tamaño y formatos máximos?
   - ¿`video_ref` queda visible como solo lectura? ¿Qué pasa con los valores `pending://` y los identificadores ya escritos a mano?
   - ¿Comparte patrón de subida directa con los PDF y las imágenes de la SPEC 12? Respuesta de la SPEC 12: no. Los PDF (hasta 20 MB) y las imágenes (hasta 10 MB) se suben a través de Django, así que no hay un patrón de subida directa que compartir.
-- **Spec:** sin asignar (recomendado: una SPEC 14 propia, aparte de la SPEC 12, porque Bunny tiene otra API, otras credenciales y otro flujo).
+- **Spec:** SPEC 14 (vídeo y restauración en el admin), por escribir. Va aparte de la SPEC 12 porque Bunny tiene otra API, otras credenciales y otro flujo.
 
 ## 23. Diseño de la pantalla «Acepta el consentimiento vigente» en la maqueta
 
@@ -391,7 +400,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Fecha:** 2026-12-20
 - **Situación actual:** la pantalla `/accounts/consentimiento/` (`templates/accounts/consentimiento.html`) no tiene diseño propio en la maqueta. Se armó con los componentes de las pantallas 02 y 03 (`page-hero on-dark`, `auth`, `field`, `check`, `btn--primary`, `note--box`, `link-btn`): título, fecha de la versión, enlace al texto, casilla obligatoria, botón "Aceptar", "Cerrar sesión" y la frase del correo de contacto.
 - **Lo que se quiere:** que la maqueta dibuje la pantalla, con el estado de error de la casilla y con y sin la frase del correo de contacto. Después se copia `styles.css` y se ajusta la plantilla.
-- **Spec:** sin asignar (pedido a la maqueta).
+- **Spec:** SPEC 15 (ajustes con la maqueta), por escribir. Espera el diseño de la maqueta.
 
 ## 24. Diseño de las pantallas de contacto, preguntas frecuentes y error en la maqueta, y acordeón suave y de altura fija
 
@@ -406,7 +415,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - Algunos márgenes van con `style` en línea.
 - **Lo que se quiere:** que la maqueta dibuje estas pantallas (con los estados de error del formulario, con y sin WhatsApp, y sin preguntas) e incorpore el acordeón suave y de altura fija en `styles.css` y `app.js`. Después se copian los archivos, se ajustan las plantillas y se retiran `faq.js`, el `<style>` de la página de gracias y los `style` en línea.
 - **Al copiar `app.js`:** revisar que el acordeón siga funcionando con `faq.js` mientras exista (depende del atributo `data-single`).
-- **Spec:** sin asignar (pedido a la maqueta).
+- **Spec:** SPEC 15 (ajustes con la maqueta), por escribir. Espera el diseño de la maqueta.
 
 ## 25. Mencionar reCAPTCHA y los mensajes de contacto en los textos de privacidad
 
@@ -418,4 +427,4 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - el uso de reCAPTCHA de Google en el formulario de contacto, con enlace a su política de privacidad y sus términos;
   - qué datos guarda cada mensaje, para qué y durante cuánto tiempo, y cómo pedir su eliminación.
 - **Al publicar el cambio:** si afecta al consentimiento, cambiar su "vigente desde" hace que los alumnos lo vuelvan a aceptar (SPEC 10).
-- **Spec:** sin asignar (se pide al cliente con el resto de textos legales, punto 13).
+- **Spec:** SPEC 16 (contenido y textos del cliente), por escribir. Se pide al cliente con el resto de textos legales (punto 13).
