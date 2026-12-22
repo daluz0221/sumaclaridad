@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Inicio</a> &rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <p>Cada correo se muestra con datos de ejemplo. Abrirlo no envía nada.</p>
+  <table>
+    <thead>
+      <tr><th scope="col">Correo</th><th scope="col">Asunto</th><th scope="col">Ver</th></tr>
+    </thead>
+    <tbody>
+      {% for correo in correos %}
+      {% url 'correos_ver' correo.nombre as url %}
+      <tr>
+        <th scope="row">{{ correo.nombre }}</th>
+        <td>{{ correo.asunto }}</td>
+        <td><a href="{{ url }}">HTML</a> · <a href="{{ url }}?formato=texto">Texto</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

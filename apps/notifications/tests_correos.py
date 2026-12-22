@@ -5,13 +5,15 @@ from unittest.mock import patch
 
 from django.apps import apps
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
-from apps.notifications.correos import enviar, renderizar
+from apps.notifications.correos import CORREOS, enviar, renderizar
 from apps.notifications.models import SentEmail
 from apps.notifications.motores import (
     Correo, ErrorEnvioCorreo, MotorCorreo, MotorDjango, obtener_motor,
@@ -266,3 +268,78 @@ class VerificarCorreoTests(TestCase):
     @override_settings(MOTOR_CORREO='no.existe.Motor')
     def test_con_un_motor_no_valido_termina_con_error(self):
         self._comprobar_fallo('no.existe.Motor')
+
+
+@override_settings(SITE_URL='https://cursos.ejemplo.com')
+class VistaPreviaTests(TestCase):
+    """/admin/correos/: vista previa para el staff, sin enviar nada."""
+
+    def _entrar(self, **extra):
+        user = get_user_model().objects.create_user(
+            email='persona@test.com', password='Secreta123!', name='Persona',
+            phone='3001234567', position='Jefa', **extra,
+        )
+        self.client.force_login(user)
+
+    def _urls(self):
+        return [reverse('correos_lista'), *(reverse('correos_ver', args=[n]) for n in CORREOS)]
+
+    def test_el_staff_ve_la_lista_con_los_enlaces(self):
+        self._entrar(is_staff=True)
+
+        response = self.client.get('/admin/correos/')
+
+        for nombre in CORREOS:
+            self.assertContains(response, f'href="/admin/correos/{nombre}/"')
+            self.assertContains(response, f'href="/admin/correos/{nombre}/?formato=texto"')
+        self.assertContains(response, 'Restablece tu contraseña — Suma Claridad')
+
+    def test_el_staff_ve_cada_correo_en_html_y_en_texto(self):
+        self._entrar(is_staff=True)
+        for nombre in CORREOS:
+            with self.subTest(correo=nombre):
+                url = f'/admin/correos/{nombre}/'
+                html = self.client.get(url)
+                self.assertEqual(html['Content-Type'], 'text/html; charset=utf-8')
+                self.assertContains(html, 'Suma Claridad</td>')
+                for externo in ('<img', '<link', '<style', '<script', '@import', 'url('):
+                    self.assertNotContains(html, externo)
+
+                texto = self.client.get(url, {'formato': 'texto'})
+                self.assertEqual(texto['Content-Type'], 'text/plain; charset=utf-8')
+                self.assertContains(texto, 'Suma Claridad · https://cursos.ejemplo.com')
+                self.assertNotContains(texto, '<')
+
+    @override_settings(TEMPLATES=[{
+        **settings.TEMPLATES[0],
+        'OPTIONS': {**settings.TEMPLATES[0]['OPTIONS'], 'string_if_invalid': 'FALTA-%s'},
+    }])
+    def test_los_ejemplos_rellenan_todas_las_variables(self):
+        self._entrar(is_staff=True)
+        for nombre in CORREOS:
+            for formato in ('html', 'texto'):
+                with self.subTest(correo=nombre, formato=formato):
+                    response = self.client.get(f'/admin/correos/{nombre}/', {'formato': formato})
+                    self.assertNotContains(response, 'FALTA-')
+
+    def test_sin_staff_va_al_login_del_admin(self):
+        for sesion in ('sin sesión', 'alumno'):
+            if sesion == 'alumno':
+                self._entrar()
+            for url in self._urls():
+                with self.subTest(sesion=sesion, url=url):
+                    self.assertRedirects(
+                        self.client.get(url), f'{reverse("admin:login")}?next={url}',
+                        fetch_redirect_response=False,
+                    )
+
+    def test_un_nombre_desconocido_da_404(self):
+        self._entrar(is_staff=True)
+        self.assertEqual(self.client.get('/admin/correos/no-existe/').status_code, 404)
+
+    def test_la_vista_previa_no_envia_ni_registra(self):
+        self._entrar(is_staff=True)
+        for url in self._urls():
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(SentEmail.objects.exists())

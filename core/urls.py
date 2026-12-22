@@ -17,12 +17,16 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from apps.notifications.views import lista_correos, ver_correo
 from apps.pages.views import HomeView, PreguntasFrecuentesView
 from core.media import serve_public_media
 
 urlpatterns = [
     path('', HomeView.as_view(), name='root'),
     path('preguntas-frecuentes/', PreguntasFrecuentesView.as_view(), name='preguntas_frecuentes'),
+    # SPEC 13: vista previa de los correos. Va antes de admin.site.urls, que captura /admin/*.
+    path('admin/correos/', lista_correos, name='correos_lista'),
+    path('admin/correos/<slug:nombre>/', ver_correo, name='correos_ver'),
     path('admin/', admin.site.urls),
     path('accounts/', include('apps.accounts.urls')),
     path('accounts/', include('apps.reviews.urls')),
