@@ -514,3 +514,83 @@ class CertificateDownloadLimitTests(TestCase):
                 self.client.get(self.url_cuenta)
         self.certificate.refresh_from_db()
         self.assertIsNone(self.certificate.ultima_descarga)
+
+
+# SPEC 12 · paso 1: modelo SubidaPendiente y su admin.
+
+from apps.documents.models import SubidaPendiente
+
+
+def _crear_admin():
+    return User.objects.create_superuser(
+        email='admin@test.com',
+        password='Secreta123!',
+        name='Admin',
+        phone='3000000000',
+        position='Admin',
+    )
+
+
+def _crear_subida(key='certificates/1/abc.pdf', **kwargs):
+    datos = {
+        'key': key,
+        'destino': SubidaPendiente.Destino.PRIVADO,
+        'content_type': 'application/pdf',
+    }
+    datos.update(kwargs)
+    return SubidaPendiente.objects.create(**datos)
+
+
+class SubidaPendienteModelTests(TestCase):
+    def test_esta_pendiente_con_pendiente_y_agotada(self):
+        _crear_subida('a.pdf', estado=SubidaPendiente.Estado.PENDIENTE)
+        _crear_subida('b.pdf', estado=SubidaPendiente.Estado.AGOTADA)
+        self.assertTrue(SubidaPendiente.esta_pendiente('a.pdf'))
+        self.assertTrue(SubidaPendiente.esta_pendiente('b.pdf'))
+
+    def test_no_esta_pendiente_si_subida_o_sin_fila(self):
+        _crear_subida('c.pdf', estado=SubidaPendiente.Estado.SUBIDA)
+        self.assertFalse(SubidaPendiente.esta_pendiente('c.pdf'))
+        self.assertFalse(SubidaPendiente.esta_pendiente('no-existe.pdf'))
+
+
+class SubidaPendienteAdminTests(TestCase):
+    def setUp(self):
+        self.client.force_login(_crear_admin())
+
+    def test_no_permite_anadir(self):
+        response = self.client.get(reverse('admin:documents_subidapendiente_add'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_no_permite_eliminar_pendiente_ni_agotada(self):
+        for estado in (SubidaPendiente.Estado.PENDIENTE, SubidaPendiente.Estado.AGOTADA):
+            subida = _crear_subida(f'{estado}.pdf', estado=estado)
+            url = reverse('admin:documents_subidapendiente_delete', args=[subida.pk])
+            self.assertEqual(self.client.post(url, {'post': 'yes'}).status_code, 403)
+            self.assertTrue(SubidaPendiente.objects.filter(pk=subida.pk).exists())
+
+    def test_permite_eliminar_subida(self):
+        subida = _crear_subida(estado=SubidaPendiente.Estado.SUBIDA)
+        url = reverse('admin:documents_subidapendiente_delete', args=[subida.pk])
+        self.client.post(url, {'post': 'yes'})
+        self.assertFalse(SubidaPendiente.objects.filter(pk=subida.pk).exists())
+
+    def test_sin_borrado_masivo(self):
+        _crear_subida()
+        response = self.client.get(reverse('admin:documents_subidapendiente_changelist'))
+        acciones = [nombre for nombre, _ in response.context['action_form'].fields['action'].choices]
+        self.assertNotIn('delete_selected', acciones)
+        self.assertIn('reintentar_ahora', acciones)
+
+    def test_solo_campos_de_la_tabla_y_todos_de_solo_lectura(self):
+        subida = _crear_subida()
+        url = reverse('admin:documents_subidapendiente_change', args=[subida.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        adminform = response.context['adminform']
+        self.assertEqual(list(adminform.form.fields), [])
+        self.assertEqual(
+            list(adminform.readonly_fields),
+            ['key', 'destino', 'content_type', 'estado', 'intentos', 'ultimo_error',
+             'creada', 'ultimo_intento', 'subida_en'],
+        )

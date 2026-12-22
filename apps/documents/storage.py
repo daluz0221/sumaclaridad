@@ -50,3 +50,53 @@ def read_private(key):
     from apps.documents.services import s3_client
     response = s3_client().get_object(Bucket=settings.AWS_S3_BUCKET, Key=key)
     return response['Body'].read()
+
+
+# SPEC 12 · reintentos hacia S3.
+
+class FaltaCopiaLocal(Exception):
+    """La copia local de una subida pendiente ya no existe: no se puede reintentar."""
+
+
+def _copia_local(subida):
+    return _local_path(subida.key)
+
+
+def subir_pendiente(subida):
+    """
+    Un intento de subir a S3 una SubidaPendiente a partir de su copia local.
+
+    Si sale bien, la marca `subida` y borra la copia local. Si falla, guarda el
+    error y relanza la excepción. Si falta la copia local, la marca `agotada` y
+    lanza FaltaCopiaLocal.
+    """
+    from django.utils import timezone
+
+    from apps.documents.models import SubidaPendiente
+    from apps.documents.services import s3_client
+
+    path = _copia_local(subida)
+    if not path.is_file():
+        subida.estado = SubidaPendiente.Estado.AGOTADA
+        subida.ultimo_error = 'Falta la copia local.'
+        subida.save()
+        raise FaltaCopiaLocal(subida.key)
+
+    try:
+        s3_client().put_object(
+            Bucket=settings.AWS_S3_BUCKET,
+            Key=subida.key,
+            Body=path.read_bytes(),
+            ContentType=subida.content_type,
+            ServerSideEncryption='AES256',
+        )
+    except Exception as exc:
+        subida.ultimo_error = str(exc) or exc.__class__.__name__
+        subida.save()
+        raise
+
+    subida.estado = SubidaPendiente.Estado.SUBIDA
+    subida.subida_en = timezone.now()
+    subida.ultimo_error = ''
+    subida.save()
+    path.unlink(missing_ok=True)
