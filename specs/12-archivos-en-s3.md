@@ -1,6 +1,6 @@
 # SPEC 12 — Archivos en S3: reintentos, PDF de módulo desde el admin e imágenes administrables
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 02, SPEC 05, SPEC 06b, SPEC 09
 > **Fecha:** 2026-12-21
 > **Objetivo:** Que los PDF de módulo y todas las imágenes de la web se suban desde el admin y se guarden en S3 (las imágenes, convertidas a WebP y con URL pública), y que cualquier guardado en S3 que falle quede en una copia local que se sirve mientras tanto y se reintenta hasta subirla.
@@ -272,24 +272,24 @@ Se añade a `.env.example`.
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] Con S3 caído, un alumno que aprueba el último módulo recibe su certificado y lo descarga.
-- [ ] Con S3 caído, un administrador sube un PDF de módulo o una imagen, se guarda y el admin indica que está pendiente de subir a S3.
-- [ ] Mientras un archivo está pendiente, el alumno descarga el PDF y el visitante ve la imagen, servidos desde la copia local.
-- [ ] `reintentar_subidas_s3` sube las pendientes, las marca como subidas y borra sus copias locales.
-- [ ] Tras 20 intentos fallidos, la subida queda "agotada", sale un ERROR en el log y el comando termina con código 1.
-- [ ] La acción "Reintentar ahora" del admin sube una subida pendiente o agotada.
-- [ ] Si falla la copia temporal con marca de agua, el alumno recibe el PDF igualmente.
-- [ ] En el admin, un recurso de tipo PDF tiene un campo para subir el archivo, en el inline del módulo y en su propia página, y `pdf_ref` no se ve.
-- [ ] Un archivo que no es un PDF válido, uno con contraseña o uno de más de 20 MB se rechaza con su mensaje, y no se guarda nada.
-- [ ] Cada PDF subido recibe una key única. Reemplazarlo no borra el anterior.
-- [ ] Los `pdf_ref` escritos a mano y los `pending://` siguen funcionando.
-- [ ] Las imágenes del curso y de la Home se guardan en S3 bajo `public/`, como WebP de 2000 px como mucho, y se ven con `DEBUG=False`.
-- [ ] Una imagen que no es JPG, PNG ni WebP, o de más de 10 MB, se rechaza con su mensaje.
-- [ ] Sin `AWS_S3_BUCKET` y con `DEBUG=True`, todo funciona en local como antes.
-- [ ] El README explica el almacenamiento, el comando, la acción del admin y la configuración del bucket.
-- [ ] `specs/pendientes-para-afinar.md` marca los puntos 1, 6 y 11 como resueltos y amplía los puntos 17 y 22.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] Con S3 caído, un alumno que aprueba el último módulo recibe su certificado y lo descarga.
+- [x] Con S3 caído, un administrador sube un PDF de módulo o una imagen, se guarda y el admin indica que está pendiente de subir a S3.
+- [x] Mientras un archivo está pendiente, el alumno descarga el PDF y el visitante ve la imagen, servidos desde la copia local.
+- [x] `reintentar_subidas_s3` sube las pendientes, las marca como subidas y borra sus copias locales.
+- [x] Tras 20 intentos fallidos, la subida queda "agotada", sale un ERROR en el log y el comando termina con código 1.
+- [x] La acción "Reintentar ahora" del admin sube una subida pendiente o agotada.
+- [x] Si falla la copia temporal con marca de agua, el alumno recibe el PDF igualmente.
+- [x] En el admin, un recurso de tipo PDF tiene un campo para subir el archivo, en el inline del módulo y en su propia página, y `pdf_ref` no se ve.
+- [x] Un archivo que no es un PDF válido, uno con contraseña o uno de más de 20 MB se rechaza con su mensaje, y no se guarda nada.
+- [x] Cada PDF subido recibe una key única. Reemplazarlo no borra el anterior.
+- [x] Los `pdf_ref` escritos a mano y los `pending://` siguen funcionando.
+- [x] Las imágenes del curso y de la Home se guardan en S3 bajo `public/`, como WebP de 2000 px como mucho, y se ven con `DEBUG=False`.
+- [x] Una imagen que no es JPG, PNG ni WebP, o de más de 10 MB, se rechaza con su mensaje.
+- [x] Sin `AWS_S3_BUCKET` y con `DEBUG=True`, todo funciona en local como antes.
+- [x] El README explica el almacenamiento, el comando, la acción del admin y la configuración del bucket.
+- [x] `specs/pendientes-para-afinar.md` marca los puntos 1, 6 y 11 como resueltos y amplía los puntos 17 y 22.
 
 ---
 

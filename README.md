@@ -35,14 +35,68 @@ La base del inglés está lista (campos `*_en`, `User.prefer_language`), pero ap
 
 El idioma se decide en un único punto: `apps/catalog/i18n.py` → `get_content_language(user)`.
 
-## PDFs y certificados sin S3 (modo local)
-Si `AWS_S3_BUCKET` está vacío, los PDFs privados se guardan en `media/private/` (ignorado por git):
-- Certificados: `media/private/certificates/<id_matricula>/<codigo>.pdf`.
-- PDFs de módulo: copiar el PDF base a `media/private/<pdf_ref>` (mismo valor que `Resource.pdf_ref`).
-- La descarga pasa por la vista, que comprueba la matrícula. El PDF con marca de agua no se guarda.
+## Archivos y S3
+Todo lo que se guarda de forma permanente va al bucket `AWS_S3_BUCKET`: certificados, PDF de módulo e imágenes.
 
-El modo local **solo funciona con `DEBUG=True`**.
-Con `DEBUG=False` y sin `AWS_S3_BUCKET`, Django no arranca (`ImproperlyConfigured`).
+**Modo local (sin `AWS_S3_BUCKET`).** Solo funciona con `DEBUG=True`: con `DEBUG=False` y sin bucket, Django no arranca (`ImproperlyConfigured`).
+- PDFs privados en `media/private/` (ignorado por git):
+  - certificados: `media/private/certificates/<id_matricula>/<codigo>.pdf`;
+  - PDF de módulo: `media/private/<pdf_ref>`.
+- Imágenes en `media/public/` (`MEDIA_URL='/media/'`), servidas solo con `DEBUG=True` (`core/media.py`).
+- La descarga de los PDF pasa por la vista, que comprueba la matrícula. El PDF con marca de agua no se guarda.
+- `media/private/` nunca tiene URL.
+
+**PDFs privados (con bucket).** Cifrados en S3 (`AES256`) y entregados con URL prefirmada (`apps/documents/storage.py` y `services.py`).
+
+**PDF de módulo desde el admin.** En el inline de recursos del módulo y en la página del recurso, campo "Archivo PDF":
+- Solo en recursos de tipo PDF. Se rechaza, con su mensaje y sin guardar nada, un archivo que no es un PDF válido (cabecera `%PDF-` y que `pypdf` lo abra), un PDF con contraseña (no admite la marca de agua) o uno de más de 20 MB.
+- El sistema le da una key única: `pdfs/<curso>/<modulo>/<uuid>-<nombre>.pdf`. `pdf_ref` no se ve en el admin.
+- Reemplazar el PDF no borra el anterior: se conserva en S3.
+- La columna "PDF" muestra "Sin PDF", "PDF subido" o "PDF subido (pendiente de subir a S3)", con el enlace "Ver PDF".
+- Un recurso PDF puede guardarse sin archivo. Las keys escritas a mano y los `pending://` anteriores siguen funcionando.
+
+**Imágenes** (`Course.image` y las tres de la página de inicio). Con bucket, se guardan en S3 con `django-storages` (`core/storages.py`):
+- En el mismo bucket, bajo el prefijo `public/` (`public/courses/`, `public/home/`), con URL directa sin firma y `Cache-Control` de un año (un nombre nunca se reutiliza).
+- `AWS_S3_CUSTOM_DOMAIN` (opcional): dominio de CloudFront para las imágenes. Vacío: URL directa del bucket.
+- Al subirlas desde el admin se convierten a WebP (`apps/documents/imagenes.py`): lado mayor de 2000 px como mucho, calidad 82, orientación de la foto respetada y transparencia conservada. Se aceptan JPG, PNG y WebP de hasta 10 MB.
+- Sin imagen, las pantallas 07 y 12 muestran los marcadores de la maqueta.
+- **Las imágenes subidas antes de la SPEC 12** están en `media/public/` y no se ven con `DEBUG=False`: hay que volver a subirlas a mano desde el admin (son como mucho cuatro).
+
+**Qué necesita el bucket:**
+- Una política de lectura pública **solo para `public/*`**. Los PDF nunca usan ese prefijo.
+- "Block Public Access" ajustado para permitir esa política (sin bloquear las políticas públicas del bucket). Si no, las imágenes dan 403.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "ImagenesPublicas",
+    "Effect": "Allow",
+    "Principal": "*",
+    "Action": "s3:GetObject",
+    "Resource": "arn:aws:s3:::<bucket>/public/*"
+  }]
+}
+```
+
+**Subidas pendientes.** Si S3 falla al guardar un certificado, un PDF de módulo o una imagen:
+- El archivo se guarda en una copia local (`media/private/<key>` o `media/<key>`), también con `DEBUG=False`, y queda en Admin → Subidas pendientes a S3.
+- Mientras tanto se sirve desde la copia local: el certificado y el PDF por sus vistas, y la imagen por `/media/public/…`, que con `DEBUG=False` solo sirve las imágenes pendientes. Nadie nota la caída.
+- Si falla la copia temporal con marca de agua, el PDF marcado se entrega en la propia respuesta, sin reintento.
+- **Estados:** `pendiente` (se reintenta), `agotada` (20 intentos fallidos; ya no se reintenta sola) y `subida` (queda como historial y se puede eliminar). Las pendientes y agotadas no se pueden eliminar.
+- **Copia local en producción:** `media/` tiene que estar en un volumen persistente, o un redespliegue borra las copias pendientes. Si falta la copia, la subida pasa a "agotada" con "Falta la copia local.".
+
+**Comando `reintentar_subidas_s3`:** reintenta las subidas `pendiente`, en orden de llegada. Si lo logra, la marca `subida` y borra la copia local.
+
+  docker compose exec web python manage.py reintentar_subidas_s3
+
+- **Frecuencia prevista:** cada 15 minutos (20 intentos ≈ 5 horas). La programación llega con la SPEC 08. Hasta entonces se lanza a mano.
+- **Simulación:** `--dry-run` lista las pendientes sin subir ni cambiar nada.
+- **Resumen:** "Subidas: N. Fallidas: N. Agotadas: N.". Al agotarse una subida, sale un ERROR en el log con su key.
+- **Código de salida 1** si algún intento falla o si existe alguna subida agotada; 0 en otro caso. Sin bucket, no hace nada y termina con 0.
+- Dos ejecuciones a la vez no suben dos veces el mismo archivo (bloqueo por fila).
+
+**Acción "Reintentar ahora"** (Admin → Subidas pendientes a S3): un intento en el momento sobre las pendientes y agotadas seleccionadas. Si sale bien, pasa a `subida`. Si falla, vuelve a `pendiente` con un ciclo nuevo de 20 intentos.
 
 ## Diseño visual: la maqueta es la fuente de la verdad
 El diseño de la plataforma sale de `maqueta_sumaclaridad/` (HTML, CSS y JS estáticos). Ante cualquier duda visual, manda la maqueta.
@@ -72,15 +126,9 @@ Todo el contenido se edita en Admin → Página de inicio. Son fijos los textos 
   - **Acordeón suave y de altura fija** (`static/js/faq.js`, solo en esas dos páginas): las preguntas se abren y se cierran con una transición, y la lista reserva el alto de su pregunta más larga abierta, para que la sección de abajo no se mueva. Sin animación con "reducir movimiento" del sistema. Sin JavaScript, funciona el acordeón nativo.
 - **Opiniones:** las 6 aprobadas más recientes, firmadas con nombre, inicial y cargo ("Ana T."). La casilla "Mostrar opiniones" oculta la sección.
 - **Resumen de cada módulo:** se edita en Admin → Modules (`resumen_es`). Si está vacío, sale el "resumen común" de la página de inicio.
-- **Imágenes** (portada, "Para quién es" y cierre): opcionales, en `media/public/home/`. Como las del curso, solo se sirven con `DEBUG=True`.
+- **Imágenes** (portada, "Para quién es" y cierre): opcionales. Como las del curso, se guardan en S3 bajo `public/home/` y se convierten a WebP (ver "Archivos y S3").
 
 Los botones y los enlaces de los módulos cambian según el visitante: sin sesión, con acceso al curso destacado (matrícula vigente o staff) o con sesión pero sin acceso. Las reglas están en `apps/pages/services.py` y la vista en `apps/pages/views.py`.
-
-## Imágenes del curso (modo local)
-`Course.image` se sube desde el admin y se guarda en `media/public/courses/` (`MEDIA_URL='/media/'`).
-- Las imágenes públicas **solo se sirven con `DEBUG=True`** (`core/media.py`). Con `DEBUG=False` responden 404: en producción irán a S3 (`specs/pendientes-para-afinar.md`, punto 6).
-- `media/private/` nunca tiene URL: sus PDFs solo se entregan a través de las vistas que comprueban la matrícula.
-- Sin imagen, las pantallas 07 y 12 muestran los marcadores de la maqueta.
 
 ## Opiniones
 Los alumnos escriben su opinión sobre el curso (20 a 600 caracteres) en `/accounts/opinion/`. No se publica nada hasta que el equipo la aprueba.

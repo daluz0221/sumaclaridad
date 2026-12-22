@@ -17,7 +17,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Dónde se registra el estado pendiente: un campo en `Certificate`, o un modelo nuevo de "subidas pendientes"?
   - ¿Se avisa al admin si se agotan los reintentos?
   - ¿Debe permitirse el guardado local en producción solo para este caso, a pesar de la regla `DEBUG=True` de SPEC 02?
-- **Spec:** SPEC 12 (archivos en S3).
+- **Spec:** SPEC 12 (archivos en S3). Resuelto: si S3 falla, el certificado, el PDF de módulo o la imagen se guarda en una copia local (también con `DEBUG=False`) con una `SubidaPendiente` (modelo genérico de `apps/documents`), y mientras tanto se sirve desde ella. El comando `reintentar_subidas_s3` (cron, sin cola) lo reintenta hasta 20 veces; al lograrlo borra la copia local, y al agotarse queda "agotada", con ERROR en el log y código de salida 1, sin correo. El admin ve las subidas y tiene la acción "Reintentar ahora". La copia temporal con marca de agua no se reintenta: si falla, se entrega en la respuesta.
 
 ## 2. Páginas de error 404 y 500 personalizadas
 
@@ -106,7 +106,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Los SVG decorativos del CSS, iconos y logotipo quedan fuera de la regla? (Recomendación: sí. Son diseño, no contenido, y viven en la maqueta.)
   - ¿Cómo se pasan a S3 las imágenes subidas en local antes del go-live: se vuelven a subir a mano o con un comando?
   - ¿Va junto con la SPEC 08 (producción) o en una spec propia antes del go-live?
-- **Spec:** SPEC 12 (archivos en S3).
+- **Spec:** SPEC 12 (archivos en S3). Resuelto: revisado el 2026-12-21, no hay imágenes de contenido fijas en `templates/` ni `static/` (los SVG del CSS quedan fuera). Las cuatro imágenes (`Course.image` y las tres de `HomePage`) se guardan con `django-storages` en el mismo bucket, bajo `public/`, con URL directa sin firma (`AWS_S3_CUSTOM_DOMAIN` para CloudFront). Al subirlas se convierten a WebP (2000 px como mucho, calidad 82; JPG, PNG y WebP de hasta 10 MB). Usan los mismos reintentos que los PDF. Las subidas antes de la SPEC 12 se vuelven a subir a mano.
 
 ## 7. Barra del curso en el detalle de módulo (pantalla 09)
 
@@ -198,7 +198,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Qué forma tiene la key: `pdfs/<curso>/<modulo>/<nombre>.pdf`, como en la ayuda actual del campo, o con un identificador único para no sobrescribir archivos?
   - Al reemplazar un PDF o borrar el recurso, ¿se borra el archivo anterior o se conserva?
   - ¿`pdf_ref` queda visible como solo lectura o se oculta? ¿Qué pasa con los valores `pending://` y las keys ya escritas a mano?
-- **Spec:** SPEC 12 (archivos en S3).
+- **Spec:** SPEC 12 (archivos en S3). Resuelto: campo "Archivo PDF" en el inline del módulo y en la página del recurso, solo para recursos de tipo PDF. Se valida el contenido (`%PDF-`, `pypdf`, sin contraseña, 20 MB como mucho) y, si falla, no se guarda nada. Key única `pdfs/<curso>/<modulo>/<uuid>-<nombre>.pdf`; al reemplazarlo, el anterior se conserva. `pdf_ref` queda oculto, con una columna de estado y "Ver PDF". Mientras está pendiente de subir a S3, el alumno descarga desde la copia local. Las keys escritas a mano y los `pending://` siguen funcionando.
 
 ## 12. Retirar el nombre anterior del curso ("Jefes a Punto")
 
@@ -295,7 +295,12 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Además:**
   - fijar `SITE_URL` con el dominio real. Sin él, los enlaces del correo apuntan a `localhost`;
   - programar también `limpiar_intentos_acceso` una vez al día (SPEC 10: borra los intentos de login fallidos de más de 30 días);
-  - fijar `AXES_IPWARE_PROXY_COUNT=1` detrás de Caddy y comprobarlo al desplegar (SPEC 10). Sin él, todos los alumnos comparten la IP del proxy en los límites de recuperación de contraseña y registro.
+  - fijar `AXES_IPWARE_PROXY_COUNT=1` detrás de Caddy y comprobarlo al desplegar (SPEC 10). Sin él, todos los alumnos comparten la IP del proxy en los límites de recuperación de contraseña y registro;
+  - programar `reintentar_subidas_s3` cada 15 minutos (SPEC 12) y vigilar su código de salida: 1 si algún intento falló o hay alguna subida agotada;
+  - montar `media/` en un volumen persistente (SPEC 12): guarda las copias locales de respaldo mientras S3 falla, y un redespliegue las borraría;
+  - política del bucket con lectura pública solo para `public/*`, y "Block Public Access" ajustado para permitirla (SPEC 12). Comprobar al desplegar que una imagen se ve y que un PDF no;
+  - fijar `AWS_S3_CUSTOM_DOMAIN` si las imágenes se sirven con CloudFront (SPEC 12);
+  - que Caddy acepte peticiones de al menos 20 MB, para subir los PDF de módulo desde el admin (SPEC 12).
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Dónde corre: cron del servidor, un servicio cron en Docker o el planificador del proveedor de hosting?
   - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
@@ -372,7 +377,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - Al reemplazar el vídeo o eliminar el recurso (borrado lógico), ¿se borra el vídeo en Bunny o se conserva?
   - ¿Tamaño y formatos máximos?
   - ¿`video_ref` queda visible como solo lectura? ¿Qué pasa con los valores `pending://` y los identificadores ya escritos a mano?
-  - ¿Comparte patrón de subida directa con los PDF y las imágenes de la SPEC 12?
+  - ¿Comparte patrón de subida directa con los PDF y las imágenes de la SPEC 12? Respuesta de la SPEC 12: no. Los PDF (hasta 20 MB) y las imágenes (hasta 10 MB) se suben a través de Django, así que no hay un patrón de subida directa que compartir.
 - **Spec:** sin asignar (recomendado: una SPEC 14 propia, aparte de la SPEC 12, porque Bunny tiene otra API, otras credenciales y otro flujo).
 
 ## 23. Diseño de la pantalla «Acepta el consentimiento vigente» en la maqueta
