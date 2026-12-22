@@ -1,9 +1,10 @@
-{% autoescape off %}Hola, {{ nombre }}:
+{% extends "emails/base.txt" %}
+{% block contenido %}{% autoescape off %}Hola, {{ nombre }}:
 
 Tu acceso al curso {{ curso }} caduca el {{ fecha }}. Te quedan {{ dias }} día{{ dias|pluralize:"s" }}.
 
 Aprovecha este tiempo para terminar los módulos que tengas pendientes antes de esa fecha.
 
 Entra a tu curso aquí:
-{{ enlace }}
-{% endautoescape %}
+{{ enlace }}{% endautoescape %}{% endblock %}
+{% block motivo %}Recibes este correo porque tienes una matrícula activa en Suma Claridad.{% endblock %}

@@ -1,13 +1,11 @@
 from django.conf import settings
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.dateformat import format as format_date
 
 from apps.catalog.i18n import get_content_language
 from apps.enrollment.models import Enrollment
-from apps.notifications.correos import registrar_correo
+from apps.notifications.correos import enviar
 from apps.notifications.models import SentEmail
 
 FORMATO_FECHA_LARGA = r'j \d\e F \d\e Y'
@@ -37,36 +35,11 @@ def enviar_aviso_caducidad(enrollment):
     Si el envío falla, la excepción sube y la matrícula queda sin marcar.
     """
     contexto = contexto_aviso_caducidad(enrollment)
-    asunto = ' '.join(
-        render_to_string('notifications/aviso_caducidad_subject.txt', contexto).splitlines()
-    ).strip()
-    cuerpo = render_to_string('notifications/aviso_caducidad_email.txt', contexto)
-    destinatario = enrollment.user.email
-
-    try:
-        send_mail(
-            asunto,
-            cuerpo,
-            settings.DEFAULT_FROM_EMAIL,
-            [destinatario],
-            fail_silently=False,
-        )
-    except Exception as exc:
-        registrar_correo(
-            tipo=SentEmail.Tipo.CADUCIDAD,
-            destinatario=destinatario,
-            asunto=asunto,
-            cuerpo=cuerpo,
-            exito=False,
-            error=str(exc),
-        )
-        raise
-
-    registrar_correo(
+    enviar(
+        'aviso_caducidad',
+        contexto,
+        [enrollment.user.email],
         tipo=SentEmail.Tipo.CADUCIDAD,
-        destinatario=destinatario,
-        asunto=asunto,
-        cuerpo=cuerpo,
     )
 
     # update() y no save(): save() asigna el rol, crea avances y puede emitir el certificado.

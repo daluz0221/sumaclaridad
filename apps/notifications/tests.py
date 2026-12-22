@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.core.mail import send_mail as send_mail_real
+from django.core.mail.backends.locmem import EmailBackend
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
@@ -13,11 +13,14 @@ from django.utils import timezone
 
 from apps.catalog.models import Course, Module
 from apps.enrollment.models import Certificate, Enrollment, ModuleCompletion
-from apps.notifications.services import enviar_aviso_caducidad
+from apps.notifications.models import SentEmail
+from apps.notifications.motores import ErrorEnvioCorreo
+from apps.notifications.services import contexto_aviso_caducidad, enviar_aviso_caducidad
 
 User = get_user_model()
 
 BOGOTA = ZoneInfo('America/Bogota')
+ENVIO_BACKEND = 'django.core.mail.backends.locmem.EmailBackend.send_messages'
 
 
 class AvisoCaducidadBase(TestCase):
@@ -63,7 +66,6 @@ class EnviarAvisoCaducidadTests(AvisoCaducidadBase):
         correo = mail.outbox[0]
         self.assertEqual(correo.to, [enrollment.user.email])
         self.assertEqual(correo.from_email, 'avisos@ejemplo.com')
-        self.assertEqual(correo.alternatives, [])
 
     def test_asunto_y_cuerpo_con_curso_y_fecha_larga(self):
         caducidad = datetime(2027, 6, 18, 10, 0, tzinfo=BOGOTA)
@@ -91,6 +93,52 @@ class EnviarAvisoCaducidadTests(AvisoCaducidadBase):
         enviar_aviso_caducidad(self._enrollment(self._en_dias(10)))
         self.assertIn('https://cursos.ejemplo.com/curso/jefes-a-punto/', mail.outbox[0].body)
 
+    @override_settings(SITE_URL='https://cursos.ejemplo.com')
+    def test_html_con_el_boton_al_curso(self):
+        enrollment = self._enrollment(datetime(2027, 6, 18, 10, 0, tzinfo=BOGOTA))
+
+        enviar_aviso_caducidad(enrollment)
+
+        html, tipo_mime = mail.outbox[0].alternatives[0]
+        enlace = f'https://cursos.ejemplo.com/curso/{self.course.slug}/'
+        self.assertEqual(tipo_mime, 'text/html')
+        self.assertRegex(html, rf'<a href="{enlace}"[^>]*>Ir a mi curso</a>')
+        self.assertIn(self.course.titulo_es, html)
+        self.assertIn('18 de junio de 2027', html)
+        self.assertIn(enrollment.user.name, html)
+        self.assertIn('porque tienes una matrícula activa en Suma Claridad.', html)
+
+    @override_settings(SITE_URL='https://cursos.ejemplo.com')
+    def test_texto_plano_completo(self):
+        enrollment = self._enrollment(self._en_dias(12))
+
+        enviar_aviso_caducidad(enrollment)
+
+        datos = contexto_aviso_caducidad(enrollment)
+        self.assertEqual(
+            mail.outbox[0].body.strip(),
+            f'Hola, {enrollment.user.name}:\n\n'
+            f'Tu acceso al curso {self.course.titulo_es} caduca el {datos["fecha"]}. '
+            'Te quedan 12 días.\n\n'
+            'Aprovecha este tiempo para terminar los módulos que tengas pendientes '
+            'antes de esa fecha.\n\n'
+            'Entra a tu curso aquí:\n'
+            f'{datos["enlace"]}\n\n'
+            '—\n'
+            'Suma Claridad · https://cursos.ejemplo.com\n'
+            'Recibes este correo porque tienes una matrícula activa en Suma Claridad.',
+        )
+
+    def test_registra_el_envio_en_sentemail(self):
+        enrollment = self._enrollment(self._en_dias(10))
+
+        enviar_aviso_caducidad(enrollment)
+
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.CADUCIDAD)
+        self.assertEqual(registro.destinatario, enrollment.user.email)
+        self.assertTrue(registro.exito)
+
     def test_un_dia_en_singular(self):
         enviar_aviso_caducidad(self._enrollment(self._en_dias(1)))
         body = mail.outbox[0].body
@@ -115,15 +163,18 @@ class EnviarAvisoCaducidadTests(AvisoCaducidadBase):
         enrollment.refresh_from_db()
         self.assertEqual(enrollment.aviso_caducidad_para, enrollment.expiration_date)
 
-    @patch('apps.notifications.services.send_mail', side_effect=ConnectionError('SMTP caído'))
+    @patch(ENVIO_BACKEND, side_effect=ConnectionError('SMTP caído'))
     def test_si_falla_el_envio_la_excepcion_sube_y_no_marca(self, _mock_send):
         enrollment = self._enrollment(self._en_dias(10))
 
-        with self.assertRaises(ConnectionError):
+        with self.assertRaises(ErrorEnvioCorreo):
             enviar_aviso_caducidad(enrollment)
 
         enrollment.refresh_from_db()
         self.assertIsNone(enrollment.aviso_caducidad_para)
+        registro = SentEmail.objects.get()
+        self.assertFalse(registro.exito)
+        self.assertEqual(registro.error, 'SMTP caído')
 
     def test_marcar_no_cambia_rol_ni_crea_avances_ni_certificados(self):
         Module.objects.create(course=self.course, slug='unico', titulo_es='Único')
@@ -207,13 +258,15 @@ class AvisarCaducidadCommandTests(AvisoCaducidadBase):
         falla = self._enrollment(self._en_dias(5))
         ok = self._enrollment(self._en_dias(14))
 
-        def send_mail_que_falla(subject, message, from_email, recipient_list, **kwargs):
-            if recipient_list == [falla.user.email]:
+        envio_real = EmailBackend.send_messages
+
+        def envio_que_falla(backend, mensajes):
+            if mensajes[0].to == [falla.user.email]:
                 raise ConnectionError('SMTP caído')
-            return send_mail_real(subject, message, from_email, recipient_list, **kwargs)
+            return envio_real(backend, mensajes)
 
         out, err = StringIO(), StringIO()
-        with patch('apps.notifications.services.send_mail', side_effect=send_mail_que_falla):
+        with patch(ENVIO_BACKEND, autospec=True, side_effect=envio_que_falla):
             with self.assertRaises(CommandError):
                 call_command('avisar_caducidad', stdout=out, stderr=err)
 

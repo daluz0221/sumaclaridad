@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Te quedan {{ dias }} día{{ dias|pluralize:"s" }} para terminar el curso {{ curso }}.{% endblock %}
+{% block titulo %}Tu acceso caduca el {{ fecha }}{% endblock %}
+{% block contenido %}
+<p style="margin:0 0 16px;">Hola, {{ nombre }}:</p>
+<p style="margin:0 0 16px;">Tu acceso al curso <strong>{{ curso }}</strong> caduca el <strong>{{ fecha }}</strong>. Te quedan {{ dias }} día{{ dias|pluralize:"s" }}.</p>
+<p style="margin:0 0 16px;">Aprovecha este tiempo para terminar los módulos que tengas pendientes antes de esa fecha.</p>
+{% include "emails/_boton.html" with texto="Ir a mi curso" url=enlace %}
+{% endblock %}
+{% block motivo %}Recibes este correo porque tienes una matrícula activa en Suma Claridad.{% endblock %}
