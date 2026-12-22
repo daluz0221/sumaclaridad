@@ -1,5 +1,8 @@
 from django import forms
 from django.contrib import admin
+from django.db import models
+
+from apps.documents.imagenes import ImagenWebPField
 
 from core.soft_delete_admin import SoftDeleteAdminMixin
 
@@ -59,6 +62,8 @@ class FaqItemInline(admin.StackedInline):
 @admin.register(HomePage)
 class HomePageAdmin(admin.ModelAdmin):
     """Registro único: se puede crear si falta, pero no duplicar ni borrar."""
+
+    formfield_overrides = {models.ImageField: {'form_class': ImagenWebPField}}
 
     fieldsets = (
         ('Curso', {

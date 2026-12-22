@@ -250,15 +250,30 @@ AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY', '')
 AWS_S3_REGION = os.getenv('AWS_S3_REGION', '')
 AWS_S3_BUCKET = os.getenv('AWS_S3_BUCKET', '')
 AWS_S3_SIGNED_URL_TTL = int(os.getenv('AWS_S3_SIGNED_URL_TTL', '120'))
+# SPEC 12: dominio de las imágenes públicas (CloudFront). Vacío: URL directa del bucket.
+AWS_S3_CUSTOM_DOMAIN = os.getenv('AWS_S3_CUSTOM_DOMAIN', '')
 
 # Almacenamiento privado local (solo desarrollo, cuando AWS_S3_BUCKET está vacío).
 # Nunca se sirve como estático: lo entregan vistas que comprueban la matrícula.
 MEDIA_ROOT = BASE_DIR / 'media'
 PRIVATE_STORAGE_ROOT = MEDIA_ROOT / 'private'
 
-# Imágenes públicas (Course.image) en media/public/. Solo se sirven con DEBUG=True
-# (core/media.py); en producción irán a S3 (pendientes para afinar, punto 6).
+# SPEC 12: imágenes públicas (Course.image y las de HomePage). Con bucket, en S3 bajo
+# public/ (core/storages.py); sin bucket, en media/public/, servidas solo con DEBUG=True.
+# Con DEBUG=False, media/public/ solo sirve las copias locales pendientes de subir a S3
+# (core/media.py).
 MEDIA_URL = '/media/'
+STORAGES = {
+    'default': {
+        'BACKEND': (
+            'core.storages.ImagenesPublicasStorage' if AWS_S3_BUCKET
+            else 'django.core.files.storage.FileSystemStorage'
+        ),
+    },
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
 
 if not DEBUG and not AWS_S3_BUCKET:
     raise ImproperlyConfigured(

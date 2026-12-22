@@ -13,6 +13,7 @@ se lee desde la copia local, y reintentar_subidas_s3 lo sube a S3.
 import logging
 from pathlib import Path
 
+from boto3.exceptions import S3UploadFailedError
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.exceptions import SuspiciousFileOperation
@@ -20,7 +21,8 @@ from django.core.exceptions import SuspiciousFileOperation
 logger = logging.getLogger(__name__)
 
 # SPEC 12: errores de S3 que activan la copia local y la subida pendiente.
-ERRORES_S3 = (BotoCoreError, ClientError)
+# S3UploadFailedError es el que lanza upload_fileobj (imágenes, django-storages).
+ERRORES_S3 = (BotoCoreError, ClientError, S3UploadFailedError)
 
 
 def use_local_storage():
@@ -103,7 +105,22 @@ class FaltaCopiaLocal(Exception):
 
 
 def _copia_local(subida):
+    from apps.documents.models import SubidaPendiente
+    from core.storages import ruta_local_publica
+
+    if subida.destino == SubidaPendiente.Destino.PUBLICO:
+        return ruta_local_publica(subida.key)
     return _local_path(subida.key)
+
+
+def _parametros_subida(subida):
+    """privado: cifrado en S3. publico: los del almacenamiento de imágenes."""
+    from apps.documents.models import SubidaPendiente
+    from core.storages import PARAMETROS_IMAGEN
+
+    if subida.destino == SubidaPendiente.Destino.PUBLICO:
+        return dict(PARAMETROS_IMAGEN)
+    return {'ServerSideEncryption': 'AES256'}
 
 
 def subir_pendiente(subida):
@@ -132,7 +149,7 @@ def subir_pendiente(subida):
             Key=subida.key,
             Body=path.read_bytes(),
             ContentType=subida.content_type,
-            ServerSideEncryption='AES256',
+            **_parametros_subida(subida),
         )
     except Exception as exc:
         subida.ultimo_error = str(exc) or exc.__class__.__name__

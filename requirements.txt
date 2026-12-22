@@ -2,6 +2,7 @@ asgiref==3.12.1
 charset-normalizer==3.4.9
 Django==5.2
 django-axes[ipware]==9.1.0
+django-storages[s3]==1.14.6
 django-ipware==9.0.1
 pillow==12.3.0
 psycopg2-binary==2.9.10

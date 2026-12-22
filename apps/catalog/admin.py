@@ -1,9 +1,11 @@
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db import models
 from django.forms.models import BaseInlineFormSet
 from django.urls import reverse
 from django.utils.html import format_html
 
+from apps.documents.imagenes import ImagenWebPField
 from apps.documents.models import SubidaPendiente
 from apps.documents.services import is_s3_pdf_key
 from core.soft_delete_admin import SoftDeleteAdminMixin
@@ -158,6 +160,7 @@ class ModuleInline(admin.TabularInline):
 
 @admin.register(Course)
 class CourseAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    formfield_overrides = {models.ImageField: {'form_class': ImagenWebPField}}
     list_display = ('titulo_es', 'slug', 'is_published')
     list_filter = ('is_published',)
     search_fields = ('titulo_es', 'titulo_en', 'slug')

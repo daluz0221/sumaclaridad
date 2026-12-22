@@ -51,7 +51,6 @@ class SubidaPendienteAdmin(admin.ModelAdmin):
         subidas = fallidas = 0
         reintentables = queryset.filter(
             estado__in=[SubidaPendiente.Estado.PENDIENTE, SubidaPendiente.Estado.AGOTADA],
-            destino=SubidaPendiente.Destino.PRIVADO,
         )
         for subida in reintentables:
             subida.ultimo_intento = timezone.now()

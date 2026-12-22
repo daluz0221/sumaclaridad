@@ -928,3 +928,264 @@ class EntregaConS3CaidoTests(_ConBucketYCarpetaTemporal):
         cliente.get_object.assert_not_called()
         marcado = cliente.put_object.call_args.kwargs['Body']
         self.assertIn('caido@test.com', PdfReader(BytesIO(marcado)).pages[0].extract_text())
+
+
+# SPEC 12 · paso 5: imágenes en S3 y WebP.
+
+import tempfile
+
+from boto3.exceptions import S3UploadFailedError
+from django import forms
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+
+from apps.documents.imagenes import FORMATO_NO_ACEPTADO, IMAGEN_DEMASIADO_GRANDE, ImagenWebPField
+
+STORAGES_S3 = {
+    'default': {'BACKEND': 'core.storages.ImagenesPublicasStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+
+
+def _imagen(formato, tamano=(40, 30), modo='RGB', color=(138, 142, 115), **opciones):
+    buf = BytesIO()
+    Image.new(modo, tamano, color).save(buf, format=formato, **opciones)
+    return buf.getvalue()
+
+
+def _subir(datos, nombre, content_type='image/jpeg'):
+    return SimpleUploadedFile(nombre, datos, content_type=content_type)
+
+
+def _abrir(archivo):
+    archivo.seek(0)
+    imagen = Image.open(BytesIO(archivo.read()))
+    imagen.load()
+    return imagen
+
+
+class ImagenWebPFieldTests(TestCase):
+    def _limpiar(self, datos, nombre, content_type='image/jpeg'):
+        return ImagenWebPField().clean(_subir(datos, nombre, content_type))
+
+    def test_jpg_grande_se_guarda_como_webp_de_2000_px(self):
+        archivo = self._limpiar(_imagen('JPEG', (3000, 2000)), 'Foto Portada.jpg')
+        self.assertEqual(archivo.name, 'foto-portada.webp')
+        imagen = _abrir(archivo)
+        self.assertEqual(imagen.format, 'WEBP')
+        self.assertEqual(imagen.size, (2000, 1333))
+
+    def test_png_pequena_con_transparencia_no_se_amplia_y_conserva_la_transparencia(self):
+        datos = _imagen('PNG', (40, 30), modo='RGBA', color=(255, 0, 0, 0))
+        imagen = _abrir(self._limpiar(datos, 'logo.png', 'image/png'))
+        self.assertEqual(imagen.format, 'WEBP')
+        self.assertEqual(imagen.size, (40, 30))
+        self.assertEqual(imagen.mode, 'RGBA')
+        self.assertEqual(imagen.getpixel((0, 0))[3], 0)
+
+    def test_webp_se_acepta(self):
+        imagen = _abrir(self._limpiar(_imagen('WEBP'), 'foto.webp', 'image/webp'))
+        self.assertEqual(imagen.format, 'WEBP')
+
+    def test_respeta_la_orientacion_exif(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6  # girada 90°: se ve en vertical
+        datos = _imagen('JPEG', (300, 100), exif=exif.tobytes())
+        self.assertEqual(_abrir(self._limpiar(datos, 'movil.jpg')).size, (100, 300))
+
+    def _assert_rechazada(self, datos, nombre, mensaje, content_type='image/jpeg'):
+        with self.assertRaises(forms.ValidationError) as ctx:
+            self._limpiar(datos, nombre, content_type)
+        self.assertEqual(ctx.exception.messages, [mensaje])
+
+    def test_rechaza_un_gif(self):
+        self._assert_rechazada(_imagen('GIF'), 'animacion.gif', FORMATO_NO_ACEPTADO, 'image/gif')
+
+    def test_rechaza_un_archivo_que_no_es_imagen(self):
+        self._assert_rechazada(b'no soy una imagen', 'foto.jpg', FORMATO_NO_ACEPTADO)
+
+    def test_rechaza_una_imagen_de_mas_de_10_mb(self):
+        datos = _imagen('JPEG') + b'0' * (10 * 1024 * 1024)
+        self._assert_rechazada(datos, 'enorme.jpg', IMAGEN_DEMASIADO_GRANDE)
+
+
+class _ConMediaTemporal(TestCase):
+    def setUp(self):
+        # FileResponse deja abierto el archivo servido (ver CourseImageTests).
+        self._tmp_media = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self._tmp_media.cleanup)
+        self.media = Path(self._tmp_media.name)
+        override = override_settings(MEDIA_ROOT=self._tmp_media.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def _con_s3(self):
+        override = override_settings(
+            AWS_S3_BUCKET='test-bucket', AWS_S3_REGION='us-east-1', STORAGES=STORAGES_S3,
+        )
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def _simular_s3(self, guardar=None, existe=None):
+        """Sustituye las llamadas de django-storages a S3."""
+        guardar = guardar or MagicMock(side_effect=lambda name, content: name)
+        existe = existe or MagicMock(return_value=False)
+        for nombre, mock in (('_save', guardar), ('exists', existe)):
+            patcher = patch(f'storages.backends.s3.S3Storage.{nombre}', mock)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return guardar
+
+    def _curso_con_imagen(self, nombre='portada.webp'):
+        course = Course.objects.create(slug='con-imagen', titulo_es='Con imagen')
+        course.image.save(nombre, ContentFile(_imagen('WEBP')))
+        return course
+
+
+class ImagenesEnS3Tests(_ConMediaTemporal):
+    def test_almacenamiento_con_los_parametros_del_spec(self):
+        from core.storages import ImagenesPublicasStorage
+        self._con_s3()
+        with override_settings(AWS_S3_CUSTOM_DOMAIN='cdn.example.com'):
+            storage = ImagenesPublicasStorage()
+        self.assertEqual(storage.bucket_name, 'test-bucket')
+        self.assertEqual(storage.region_name, 'us-east-1')
+        self.assertFalse(storage.querystring_auth)
+        self.assertIsNone(storage.default_acl)
+        self.assertFalse(storage.file_overwrite)
+        self.assertEqual(storage.custom_domain, 'cdn.example.com')
+        self.assertEqual(storage.object_parameters, {'CacheControl': 'public, max-age=31536000'})
+
+    def test_con_bucket_la_url_es_la_de_s3_sin_firma(self):
+        self._con_s3()
+        guardar = self._simular_s3()
+        course = self._curso_con_imagen()
+        guardar.assert_called_once()
+        self.assertTrue(course.image.name.startswith('public/courses/'))
+        url = course.image.url
+        self.assertTrue(url.startswith('https://test-bucket.s3'), url)
+        self.assertIn('/public/courses/', url)
+        self.assertNotIn('?', url)
+        self.assertNotIn('Signature', url)
+        self.assertFalse((self.media / 'public').exists())
+        self.assertFalse(SubidaPendiente.objects.exists())
+
+    def test_si_s3_falla_queda_copia_local_pendiente_y_url_local(self):
+        self._con_s3()
+        self._simular_s3(
+            guardar=MagicMock(side_effect=S3UploadFailedError('S3 caído')),
+            existe=MagicMock(side_effect=_error_s3('HeadObject')),
+        )
+        with self.assertLogs('apps.documents.storage', level='WARNING'):
+            course = self._curso_con_imagen()
+
+        name = course.image.name
+        self.assertTrue(name.startswith('public/courses/'))
+        self.assertTrue((self.media / name).is_file())
+        subida = SubidaPendiente.objects.get(key=name)
+        self.assertEqual(subida.destino, SubidaPendiente.Destino.PUBLICO)
+        self.assertEqual(subida.content_type, 'image/webp')
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.PENDIENTE)
+        self.assertEqual(course.image.url, f'/media/{name}')
+
+    def test_con_s3_caido_no_se_pisa_una_copia_local_con_el_mismo_nombre(self):
+        self._con_s3()
+        self._simular_s3(
+            guardar=MagicMock(side_effect=S3UploadFailedError('S3 caído')),
+            existe=MagicMock(side_effect=_error_s3('HeadObject')),
+        )
+        with self.assertLogs('apps.documents.storage', level='WARNING'):
+            primera = self._curso_con_imagen().image.name
+            otro = Course.objects.create(slug='otro', titulo_es='Otro')
+            otro.image.save('portada.webp', ContentFile(_imagen('WEBP')))
+        self.assertNotEqual(otro.image.name, primera)
+        self.assertEqual(SubidaPendiente.objects.count(), 2)
+
+    def test_sin_debug_media_public_sirve_una_imagen_pendiente_y_404_si_no(self):
+        name = 'public/courses/pendiente.webp'
+        (self.media / 'public/courses').mkdir(parents=True)
+        (self.media / name).write_bytes(_imagen('WEBP'))
+        (self.media / 'public/courses/subida.webp').write_bytes(_imagen('WEBP'))
+        _crear_subida(name, destino=SubidaPendiente.Destino.PUBLICO, content_type='image/webp')
+        _crear_subida(
+            'public/courses/subida.webp', destino=SubidaPendiente.Destino.PUBLICO,
+            content_type='image/webp', estado=SubidaPendiente.Estado.SUBIDA,
+        )
+
+        with override_settings(DEBUG=False):
+            self.assertEqual(self.client.get(f'/media/{name}').status_code, 200)
+            self.assertEqual(self.client.get('/media/public/courses/subida.webp').status_code, 404)
+            self.assertEqual(self.client.get('/media/public/courses/sin-fila.webp').status_code, 404)
+
+    def test_sin_bucket_las_imagenes_se_guardan_en_media_public(self):
+        course = self._curso_con_imagen()
+        self.assertTrue((self.media / course.image.name).is_file())
+        self.assertTrue(course.image.url.startswith('/media/public/courses/'))
+        self.assertFalse(SubidaPendiente.objects.exists())
+
+    def test_subir_imagen_desde_el_admin_guarda_un_webp(self):
+        self.client.force_login(_crear_admin())
+        response = self.client.post(reverse('admin:catalog_course_add'), {
+            'slug': 'curso-foto',
+            'titulo_es': 'Curso con foto',
+            'image': _subir(_imagen('JPEG', (3000, 2000)), 'Portada Grande.jpg'),
+            'modules-TOTAL_FORMS': '0',
+            'modules-INITIAL_FORMS': '0',
+            'modules-MIN_NUM_FORMS': '0',
+            'modules-MAX_NUM_FORMS': '1000',
+        })
+        self.assertEqual(response.status_code, 302)
+        course = Course.objects.get(slug='curso-foto')
+        self.assertRegex(course.image.name, r'^public/courses/portada-grande(_\w+)?\.webp$')
+        with Image.open(self.media / course.image.name) as imagen:
+            self.assertEqual((imagen.format, imagen.size), ('WEBP', (2000, 1333)))
+
+    def test_la_home_tambien_usa_el_campo_webp(self):
+        self.client.force_login(_crear_admin())
+        from apps.pages.models import HomePage
+        home = HomePage.load()
+        response = self.client.get(reverse('admin:pages_homepage_change', args=[home.pk]))
+        campos = response.context['adminform'].form.fields
+        for campo in ('hero_imagen', 'curso_imagen', 'cierre_imagen'):
+            self.assertIsInstance(campos[campo], ImagenWebPField)
+
+
+class SubirImagenPendienteTests(_ConMediaTemporal):
+    def setUp(self):
+        super().setUp()
+        override = override_settings(AWS_S3_BUCKET='test-bucket')
+        override.enable()
+        self.addCleanup(override.disable)
+        self.name = 'public/home/hero.webp'
+        (self.media / 'public/home').mkdir(parents=True)
+        (self.media / self.name).write_bytes(b'RIFF-webp')
+        self.subida = _crear_subida(
+            self.name, destino=SubidaPendiente.Destino.PUBLICO, content_type='image/webp',
+        )
+        self.cliente = MagicMock()
+        patcher = patch('apps.documents.services.s3_client', return_value=self.cliente)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _assert_subida(self):
+        self.cliente.put_object.assert_called_once_with(
+            Bucket='test-bucket', Key=self.name, Body=b'RIFF-webp',
+            ContentType='image/webp', CacheControl='public, max-age=31536000',
+        )
+        self.subida.refresh_from_db()
+        self.assertEqual(self.subida.estado, SubidaPendiente.Estado.SUBIDA)
+        self.assertFalse((self.media / self.name).exists())
+
+    def test_el_comando_sube_una_imagen_pendiente_y_borra_la_copia_local(self):
+        from io import StringIO
+        call_command('reintentar_subidas_s3', stdout=StringIO(), stderr=StringIO())
+        self._assert_subida()
+
+    def test_la_accion_del_admin_sube_una_imagen_pendiente(self):
+        self.client.force_login(_crear_admin())
+        self.client.post(
+            reverse('admin:documents_subidapendiente_changelist'),
+            {'action': 'reintentar_ahora', '_selected_action': [self.subida.pk]},
+        )
+        self._assert_subida()
