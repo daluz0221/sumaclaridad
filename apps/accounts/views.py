@@ -23,6 +23,7 @@ from apps.catalog.i18n import get_content_language
 from apps.documents.services import fecha_hora_larga
 from apps.enrollment.access import access_denied_context
 from apps.enrollment.models import Certificate
+from apps.notifications.services import enviar_bienvenida
 from apps.pages.services import ambito_del_visitante
 from apps.reviews.services import contexto_opinion
 
@@ -61,6 +62,8 @@ class RegisterView(CreateView):
         limites.sumar(clave_ip, ventana)
         # Con varios backends (SPEC 10, axes) hay que indicar con cuál entra.
         login(self.request, self.object, backend='django.contrib.auth.backends.ModelBackend')
+        # SPEC 13: si el correo falla, el registro sigue (queda en el log y en SentEmail).
+        enviar_bienvenida(self.object)
         messages.success(self.request, 'Cuenta creada correctamente.')
         return response
 

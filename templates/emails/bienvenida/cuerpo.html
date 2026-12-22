@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Tu cuenta en Suma Claridad ya está creada.{% endblock %}
+{% block titulo %}Te damos la bienvenida{% endblock %}
+{% block contenido %}
+<p style="margin:0 0 16px;">Hola, {{ nombre }}:</p>
+<p style="margin:0 0 16px;">Tu cuenta en Suma Claridad ya está creada.</p>
+<p style="margin:0 0 16px;">Desde Mi cuenta verás tus cursos y tus certificados.</p>
+{% include "emails/_boton.html" with texto="Ir a Mi cuenta" url=enlace %}
+{% endblock %}
+{% block motivo %}Recibes este correo porque creaste una cuenta en Suma Claridad con esta dirección.{% endblock %}

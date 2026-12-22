@@ -340,6 +340,88 @@ class RegisterMaquetaTests(TestCase):
         self.assertNotContains(response, 'English')
 
 
+class BienvenidaTests(TestCase):
+    """SPEC 13 · paso 5: correo de bienvenida al registrarse."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+    def _registrar(self, **overrides):
+        return self.client.post(reverse('accounts:register'), {
+            'name': 'Ana & Luis',
+            'email': 'nueva@empresa.com',
+            'phone_prefix': '+57',
+            'phone_number': '300 123 4567',
+            'position': 'Analista',
+            'company': '',
+            'profession': '',
+            'password1': 'Claridad2026!',
+            'password2': 'Claridad2026!',
+            'accepted_consent': True,
+            **overrides,
+        })
+
+    def _nada_enviado(self):
+        from django.core import mail
+        from apps.notifications.models import SentEmail
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(SentEmail.objects.exists())
+
+    @override_settings(SITE_URL='https://cursos.ejemplo.com')
+    def test_registrarse_envia_la_bienvenida(self):
+        from django.core import mail
+        from apps.notifications.models import SentEmail
+
+        self._registrar()
+
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        enlace = 'https://cursos.ejemplo.com' + reverse('accounts:profile')
+        self.assertEqual(correo.to, ['nueva@empresa.com'])
+        self.assertEqual(correo.subject, 'Te damos la bienvenida a Suma Claridad')
+        self.assertIn('Hola, Ana & Luis:', correo.body)
+        self.assertIn(enlace, correo.body)
+        html, tipo_mime = correo.alternatives[0]
+        self.assertEqual(tipo_mime, 'text/html')
+        self.assertIn('Hola, Ana &amp; Luis:', html)
+        self.assertRegex(html, rf'<a href="{enlace}"[^>]*>Ir a Mi cuenta</a>')
+
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.BIENVENIDA)
+        self.assertEqual(registro.destinatario, 'nueva@empresa.com')
+        self.assertTrue(registro.exito)
+
+    def test_si_falla_el_envio_la_cuenta_se_crea_y_entra(self):
+        from unittest.mock import patch
+        from apps.notifications.models import SentEmail
+
+        with patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                   side_effect=ConnectionError('SMTP caído')), \
+                self.assertLogs('apps.notifications.services', level='ERROR'):
+            response = self._registrar()
+
+        self.assertRedirects(response, reverse('accounts:profile'))
+        user = User.objects.get(email='nueva@empresa.com')
+        self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.BIENVENIDA)
+        self.assertFalse(registro.exito)
+        self.assertEqual(registro.error, 'SMTP caído')
+
+    def test_un_formulario_invalido_no_envia_nada(self):
+        self.assertEqual(self._registrar(accepted_consent='').status_code, 200)
+        self._nada_enviado()
+
+    def test_el_limite_por_ip_no_envia_nada(self):
+        from unittest.mock import patch
+        with patch('apps.accounts.views.limites.alcanzado', return_value=True):
+            self.assertEqual(self._registrar().status_code, 200)
+        self.assertFalse(User.objects.filter(email='nueva@empresa.com').exists())
+        self._nada_enviado()
+
+
 class RegistroConSesionTests(TestCase):
     """SPEC 10 · paso 1: el registro con la sesión iniciada lleva a Mi cuenta."""
 

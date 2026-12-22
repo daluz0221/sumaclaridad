@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -7,6 +9,8 @@ from apps.catalog.i18n import get_content_language
 from apps.enrollment.models import Enrollment
 from apps.notifications.correos import enviar
 from apps.notifications.models import SentEmail
+
+logger = logging.getLogger(__name__)
 
 FORMATO_FECHA_LARGA = r'j \d\e F \d\e Y'
 
@@ -46,3 +50,22 @@ def enviar_aviso_caducidad(enrollment):
     Enrollment.objects.filter(pk=enrollment.pk).update(
         aviso_caducidad_para=enrollment.expiration_date,
     )
+
+
+def enviar_bienvenida(user):
+    """
+    Envía el correo de bienvenida a quien acaba de crear su cuenta (SPEC 13).
+
+    Devuelve True si se envió. Si falla, lo escribe en el log y devuelve False: la cuenta ya
+    está creada y el registro sigue. El fallo queda también en SentEmail.
+    """
+    contexto = {
+        'nombre': user.name,
+        'enlace': settings.SITE_URL + reverse('accounts:profile'),
+    }
+    try:
+        enviar('bienvenida', contexto, [user.email], tipo=SentEmail.Tipo.BIENVENIDA)
+    except Exception:
+        logger.exception('Bienvenida: no se pudo enviar el correo al usuario %s', user.pk)
+        return False
+    return True

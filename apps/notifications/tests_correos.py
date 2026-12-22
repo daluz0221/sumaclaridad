@@ -1,4 +1,5 @@
 """SPEC 13: motores de correo y servicio de envío."""
+import ast
 from unittest.mock import patch
 
 from django.apps import apps
@@ -181,3 +182,30 @@ class MotoresTests(SimpleTestCase):
 
         self.assertIn('MOTOR_CORREO no es válido: no se enviará ningún correo', logs.output[0])
         self.assertIn('no.existe.Motor', logs.output[0])
+
+
+class ImportacionesTests(SimpleTestCase):
+    """Solo motores.py conoce django.core.mail: cambiar de proveedor no toca nada más."""
+
+    @staticmethod
+    def _importa_correo_de_django(codigo):
+        for nodo in ast.walk(ast.parse(codigo)):
+            if isinstance(nodo, ast.Import):
+                nombres = [alias.name for alias in nodo.names]
+            elif isinstance(nodo, ast.ImportFrom) and not nodo.level:
+                nombres = [nodo.module, *(f'{nodo.module}.{alias.name}' for alias in nodo.names)]
+            else:
+                continue
+            if any(f'{nombre}.'.startswith('django.core.mail.') for nombre in nombres):
+                return True
+        return False
+
+    def test_solo_motores_importa_django_core_mail(self):
+        encontrados = [
+            ruta.relative_to(settings.BASE_DIR).as_posix()
+            for carpeta in ('apps', 'core')
+            for ruta in sorted((settings.BASE_DIR / carpeta).rglob('*.py'))
+            if not ruta.name.startswith('test')
+            and self._importa_correo_de_django(ruta.read_text(encoding='utf-8'))
+        ]
+        self.assertEqual(encontrados, ['apps/notifications/motores.py'])

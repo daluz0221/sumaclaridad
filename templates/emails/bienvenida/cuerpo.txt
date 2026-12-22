@@ -1,0 +1,10 @@
+{% extends "emails/base.txt" %}
+{% block contenido %}{% autoescape off %}Hola, {{ nombre }}:
+
+Tu cuenta en Suma Claridad ya está creada.
+
+Desde Mi cuenta verás tus cursos y tus certificados.
+
+Ir a Mi cuenta:
+{{ enlace }}{% endautoescape %}{% endblock %}
+{% block motivo %}Recibes este correo porque creaste una cuenta en Suma Claridad con esta dirección.{% endblock %}
