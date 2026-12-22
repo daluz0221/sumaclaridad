@@ -5,15 +5,32 @@ El modo local solo existe para desarrollo: core/settings.py impide arrancar
 con DEBUG=False y AWS_S3_BUCKET vacío. Los archivos locales viven en
 PRIVATE_STORAGE_ROOT y nunca se sirven como estáticos: solo los entregan
 vistas que comprueban la matrícula.
+
+SPEC 12: con bucket, si S3 falla al guardar, el archivo queda en esa misma ruta
+local como copia de respaldo, con una SubidaPendiente. Mientras está pendiente,
+se lee desde la copia local, y reintentar_subidas_s3 lo sube a S3.
 """
+import logging
 from pathlib import Path
 
+from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
 from django.core.exceptions import SuspiciousFileOperation
+
+logger = logging.getLogger(__name__)
+
+# SPEC 12: errores de S3 que activan la copia local y la subida pendiente.
+ERRORES_S3 = (BotoCoreError, ClientError)
 
 
 def use_local_storage():
     return not settings.AWS_S3_BUCKET
+
+
+def _escribir_local(key, data):
+    path = _local_path(key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
 
 
 def _local_path(key):
@@ -27,24 +44,33 @@ def _local_path(key):
 
 def save_private(key, data, content_type='application/pdf'):
     if use_local_storage():
-        path = _local_path(key)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
+        _escribir_local(key, data)
         return key
 
     from apps.documents.services import s3_client
-    s3_client().put_object(
-        Bucket=settings.AWS_S3_BUCKET,
-        Key=key,
-        Body=data,
-        ContentType=content_type,
-        ServerSideEncryption='AES256',
-    )
+    try:
+        s3_client().put_object(
+            Bucket=settings.AWS_S3_BUCKET,
+            Key=key,
+            Body=data,
+            ContentType=content_type,
+            ServerSideEncryption='AES256',
+        )
+    except ERRORES_S3 as exc:
+        # SPEC 12: copia local de respaldo y subida pendiente. Si también falla
+        # la escritura local, la excepción sube como antes.
+        from apps.documents.models import SubidaPendiente
+        _escribir_local(key, data)
+        registrar_pendiente(key, SubidaPendiente.Destino.PRIVADO, content_type, exc)
     return key
 
 
 def read_private(key):
     if use_local_storage():
+        return _local_path(key).read_bytes()
+
+    from apps.documents.models import SubidaPendiente
+    if SubidaPendiente.esta_pendiente(key):
         return _local_path(key).read_bytes()
 
     from apps.documents.services import s3_client
@@ -53,6 +79,24 @@ def read_private(key):
 
 
 # SPEC 12 · reintentos hacia S3.
+
+def registrar_pendiente(key, destino, content_type, exc):
+    """Crea o reabre la SubidaPendiente de una key que no se pudo guardar en S3."""
+    from apps.documents.models import SubidaPendiente
+
+    logger.warning('S3 no disponible: %s queda en copia local pendiente de subir (%s).', key, exc)
+    return SubidaPendiente.objects.update_or_create(
+        key=key,
+        defaults={
+            'destino': destino,
+            'content_type': content_type,
+            'estado': SubidaPendiente.Estado.PENDIENTE,
+            'intentos': 0,
+            'ultimo_error': str(exc) or exc.__class__.__name__,
+            'subida_en': None,
+        },
+    )[0]
+
 
 class FaltaCopiaLocal(Exception):
     """La copia local de una subida pendiente ya no existe: no se puede reintentar."""

@@ -594,3 +594,243 @@ class SubidaPendienteAdminTests(TestCase):
             ['key', 'destino', 'content_type', 'estado', 'intentos', 'ultimo_error',
              'creada', 'ultimo_intento', 'subida_en'],
         )
+
+
+# SPEC 12 · paso 2: respaldo local y reintentos de los PDF privados.
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+from botocore.exceptions import ClientError
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from apps.documents.models import MAX_INTENTOS
+
+
+def _error_s3(operacion='PutObject'):
+    return ClientError({'Error': {'Code': '503', 'Message': 'S3 caído'}}, operacion)
+
+
+def _cliente_s3_caido():
+    cliente = MagicMock()
+    cliente.put_object.side_effect = _error_s3()
+    cliente.get_object.side_effect = _error_s3('GetObject')
+    return cliente
+
+
+class _ConBucketYCarpetaTemporal(TestCase):
+    """Bucket configurado y PRIVATE_STORAGE_ROOT en una carpeta temporal."""
+
+    def setUp(self):
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.raiz = Path(self._tmp.name)
+        override = override_settings(AWS_S3_BUCKET='test-bucket', PRIVATE_STORAGE_ROOT=self._tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def _usar_s3(self, cliente):
+        patcher = patch('apps.documents.services.s3_client', return_value=cliente)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return cliente
+
+    def _pendiente_con_copia(self, key='certificates/1/abc.pdf', datos=b'%PDF-copia', **kwargs):
+        (self.raiz / key).parent.mkdir(parents=True, exist_ok=True)
+        (self.raiz / key).write_bytes(datos)
+        return _crear_subida(key, **kwargs)
+
+
+class SavePrivateConS3CaidoTests(_ConBucketYCarpetaTemporal):
+    def test_si_put_object_falla_queda_copia_local_y_subida_pendiente(self):
+        from apps.documents.storage import save_private
+        self._usar_s3(_cliente_s3_caido())
+
+        with self.assertLogs('apps.documents.storage', level='WARNING'):
+            key = save_private('certificates/1/abc.pdf', b'%PDF-prueba')
+
+        self.assertEqual(key, 'certificates/1/abc.pdf')
+        self.assertEqual((self.raiz / key).read_bytes(), b'%PDF-prueba')
+        subida = SubidaPendiente.objects.get(key=key)
+        self.assertEqual(subida.destino, SubidaPendiente.Destino.PRIVADO)
+        self.assertEqual(subida.content_type, 'application/pdf')
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.PENDIENTE)
+        self.assertEqual(subida.intentos, 0)
+        self.assertIn('S3 caído', subida.ultimo_error)
+
+    def test_si_s3_funciona_no_hay_copia_local_ni_subida_pendiente(self):
+        from apps.documents.storage import save_private
+        cliente = self._usar_s3(MagicMock())
+        save_private('certificates/1/abc.pdf', b'%PDF-prueba')
+        cliente.put_object.assert_called_once()
+        self.assertFalse((self.raiz / 'certificates').exists())
+        self.assertFalse(SubidaPendiente.objects.exists())
+
+    def test_read_private_lee_la_copia_local_de_una_key_pendiente(self):
+        from apps.documents.storage import read_private
+        cliente = self._usar_s3(_cliente_s3_caido())
+        self._pendiente_con_copia(datos=b'%PDF-local')
+        self.assertEqual(read_private('certificates/1/abc.pdf'), b'%PDF-local')
+        cliente.get_object.assert_not_called()
+
+    def test_certificado_se_emite_aunque_s3_falle_y_se_lee_de_la_copia_local(self):
+        from apps.documents.storage import read_private
+        self._usar_s3(_cliente_s3_caido())
+        user = User.objects.create_user(
+            email='cert-caido@test.com', password='Secreta123!', name='Ana Caída',
+            phone='3001234567', position='Jefe',
+        )
+        course = Course.objects.create(slug='curso-caido', titulo_es='Curso Caído')
+        Module.objects.create(course=course, slug='unico', order=1, titulo_es='Único')
+        enrollment = Enrollment.objects.create(user=user, course=course)
+        enrollment.activate()
+        ModuleCompletion.objects.filter(enrollment=enrollment).update(
+            estado=ModuleCompletion.Estado.APROBADO,
+        )
+
+        with self.assertLogs('apps.documents.storage', level='WARNING'):
+            certificate = enrollment.issue_certificate_if_ready()
+
+        self.assertIsNotNone(certificate)
+        self.assertTrue(SubidaPendiente.esta_pendiente(certificate.s3_key))
+        texto = PdfReader(BytesIO(read_private(certificate.s3_key))).pages[0].extract_text()
+        self.assertIn('Ana Caída', texto)
+
+
+class ReintentarSubidasS3Tests(_ConBucketYCarpetaTemporal):
+    def _ejecutar(self, *args):
+        from io import StringIO
+        salida = StringIO()
+        call_command('reintentar_subidas_s3', *args, stdout=salida, stderr=StringIO())
+        return salida.getvalue()
+
+    def test_sube_la_pendiente_la_marca_subida_y_borra_la_copia_local(self):
+        cliente = self._usar_s3(MagicMock())
+        subida = self._pendiente_con_copia(datos=b'%PDF-copia')
+
+        salida = self._ejecutar()
+
+        cliente.put_object.assert_called_once_with(
+            Bucket='test-bucket', Key=subida.key, Body=b'%PDF-copia',
+            ContentType='application/pdf', ServerSideEncryption='AES256',
+        )
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.SUBIDA)
+        self.assertEqual(subida.intentos, 1)
+        self.assertIsNotNone(subida.subida_en)
+        self.assertFalse((self.raiz / subida.key).exists())
+        self.assertIn('Subidas: 1. Fallidas: 0. Agotadas: 0.', salida)
+
+    def test_un_fallo_suma_un_intento_sigue_pendiente_y_termina_con_codigo_1(self):
+        self._usar_s3(_cliente_s3_caido())
+        subida = self._pendiente_con_copia()
+        with self.assertRaises(CommandError):
+            self._ejecutar()
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.PENDIENTE)
+        self.assertEqual(subida.intentos, 1)
+        self.assertIsNotNone(subida.ultimo_intento)
+        self.assertIn('S3 caído', subida.ultimo_error)
+        self.assertTrue((self.raiz / subida.key).exists())
+
+    def test_al_vigesimo_fallo_pasa_a_agotada_con_error_en_el_log_y_codigo_1(self):
+        self._usar_s3(_cliente_s3_caido())
+        subida = self._pendiente_con_copia(intentos=MAX_INTENTOS - 1)
+        with self.assertLogs('apps.documents.management.commands.reintentar_subidas_s3', level='ERROR') as logs:
+            with self.assertRaises(CommandError):
+                self._ejecutar()
+        subida.refresh_from_db()
+        self.assertEqual(subida.intentos, MAX_INTENTOS)
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.AGOTADA)
+        self.assertIn(subida.key, '\n'.join(logs.output))
+
+    def test_una_agotada_no_se_reintenta_sola_y_el_comando_termina_con_codigo_1(self):
+        cliente = self._usar_s3(MagicMock())
+        subida = self._pendiente_con_copia(estado=SubidaPendiente.Estado.AGOTADA, intentos=MAX_INTENTOS)
+        with self.assertRaises(CommandError):
+            self._ejecutar()
+        cliente.put_object.assert_not_called()
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.AGOTADA)
+        self.assertEqual(subida.intentos, MAX_INTENTOS)
+
+    def test_sin_bucket_termina_con_codigo_0_sin_hacer_nada(self):
+        cliente = self._usar_s3(MagicMock())
+        subida = self._pendiente_con_copia()
+        with override_settings(AWS_S3_BUCKET=''):
+            salida = self._ejecutar()
+        self.assertIn('Sin bucket configurado: nada que reintentar.', salida)
+        cliente.put_object.assert_not_called()
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.PENDIENTE)
+        self.assertEqual(subida.intentos, 0)
+
+    def test_dry_run_no_cambia_nada(self):
+        cliente = self._usar_s3(MagicMock())
+        subida = self._pendiente_con_copia()
+        salida = self._ejecutar('--dry-run')
+        self.assertIn(subida.key, salida)
+        cliente.put_object.assert_not_called()
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.PENDIENTE)
+        self.assertEqual(subida.intentos, 0)
+        self.assertIsNone(subida.ultimo_intento)
+        self.assertTrue((self.raiz / subida.key).exists())
+
+    def test_si_falta_la_copia_local_pasa_a_agotada(self):
+        cliente = self._usar_s3(MagicMock())
+        subida = _crear_subida('certificates/1/sin-copia.pdf')
+        with self.assertLogs('apps.documents.management.commands.reintentar_subidas_s3', level='ERROR'):
+            with self.assertRaises(CommandError):
+                self._ejecutar()
+        cliente.put_object.assert_not_called()
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.AGOTADA)
+        self.assertEqual(subida.ultimo_error, 'Falta la copia local.')
+
+    def test_sin_pendientes_termina_con_codigo_0(self):
+        self._usar_s3(MagicMock())
+        _crear_subida(estado=SubidaPendiente.Estado.SUBIDA)
+        self.assertIn('Subidas: 0. Fallidas: 0. Agotadas: 0.', self._ejecutar())
+
+
+class ReintentarAhoraAdminTests(_ConBucketYCarpetaTemporal):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(_crear_admin())
+
+    def _reintentar(self, subida):
+        return self.client.post(
+            reverse('admin:documents_subidapendiente_changelist'),
+            {'action': 'reintentar_ahora', '_selected_action': [subida.pk]},
+        )
+
+    def test_sube_una_agotada(self):
+        cliente = self._usar_s3(MagicMock())
+        subida = self._pendiente_con_copia(estado=SubidaPendiente.Estado.AGOTADA, intentos=MAX_INTENTOS)
+        self._reintentar(subida)
+        cliente.put_object.assert_called_once()
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.SUBIDA)
+        self.assertIsNotNone(subida.subida_en)
+        self.assertFalse((self.raiz / subida.key).exists())
+
+    def test_si_falla_la_deja_pendiente_con_0_intentos(self):
+        self._usar_s3(_cliente_s3_caido())
+        subida = self._pendiente_con_copia(estado=SubidaPendiente.Estado.AGOTADA, intentos=MAX_INTENTOS)
+        self._reintentar(subida)
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.PENDIENTE)
+        self.assertEqual(subida.intentos, 0)
+        self.assertIn('S3 caído', subida.ultimo_error)
+        self.assertTrue((self.raiz / subida.key).exists())
+
+    def test_si_falta_la_copia_local_queda_agotada(self):
+        self._usar_s3(MagicMock())
+        subida = _crear_subida('certificates/1/sin-copia.pdf')
+        self._reintentar(subida)
+        subida.refresh_from_db()
+        self.assertEqual(subida.estado, SubidaPendiente.Estado.AGOTADA)
+        self.assertEqual(subida.ultimo_error, 'Falta la copia local.')
