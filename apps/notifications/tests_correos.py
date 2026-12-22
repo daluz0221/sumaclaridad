@@ -1,11 +1,14 @@
 """SPEC 13: motores de correo y servicio de envío."""
 import ast
+from io import StringIO
 from unittest.mock import patch
 
 from django.apps import apps
 from django.conf import settings
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.notifications.correos import enviar, renderizar
@@ -209,3 +212,57 @@ class ImportacionesTests(SimpleTestCase):
             and self._importa_correo_de_django(ruta.read_text(encoding='utf-8'))
         ]
         self.assertEqual(encontrados, ['apps/notifications/motores.py'])
+
+
+@override_settings(
+    CORREO_LUFEP_VALIDACION='validacion@test.com',
+    SITE_URL='https://cursos.ejemplo.com',
+)
+class VerificarCorreoTests(TestCase):
+    """Comando verificar_correo, que se ejecuta en cada arranque del contenedor."""
+
+    def _run(self):
+        out = StringIO()
+        call_command('verificar_correo', stdout=out)
+        return out.getvalue()
+
+    def _comprobar_fallo(self, texto):
+        with self.assertRaisesMessage(CommandError, texto):
+            self._run()
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.VERIFICACION)
+        self.assertFalse(registro.exito)
+        self.assertIn(texto, registro.error)
+
+    def test_envia_la_verificacion_y_la_registra(self):
+        salida = self._run()
+
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ['validacion@test.com'])
+        self.assertEqual(
+            correo.subject, 'Correo healthcheck para sistema de correos web sumaclaridad')
+        for cuerpo in (correo.body, correo.alternatives[0][0]):
+            self.assertIn('El sistema de correos de https://cursos.ejemplo.com funciona.', cuerpo)
+            self.assertIn(settings.MOTOR_CORREO, cuerpo)
+        self.assertIn(
+            'Correo de verificación enviado a validacion@test.com. Comprueba que ha llegado.',
+            salida,
+        )
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.VERIFICACION)
+        self.assertTrue(registro.exito)
+
+    @override_settings(CORREO_LUFEP_VALIDACION='')
+    def test_sin_la_variable_no_envia_nada_y_termina_bien(self):
+        self.assertIn('no se envía la verificación', self._run())
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(SentEmail.objects.exists())
+
+    @patch(ENVIO_BACKEND, side_effect=ConnectionError('SMTP caído'))
+    def test_si_el_motor_falla_termina_con_error(self, _mock):
+        self._comprobar_fallo('SMTP caído')
+
+    @override_settings(MOTOR_CORREO='no.existe.Motor')
+    def test_con_un_motor_no_valido_termina_con_error(self):
+        self._comprobar_fallo('no.existe.Motor')

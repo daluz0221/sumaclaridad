@@ -1,0 +1,6 @@
+{% extends "emails/base.txt" %}
+{% block contenido %}{% autoescape off %}El sistema de correos de {{ site_url }} funciona.
+
+Fecha y hora del envío: {{ fecha }}
+Motor usado: {{ motor }}{% endautoescape %}{% endblock %}
+{% block motivo %}Correo automático de verificación, enviado al arrancar la web.{% endblock %}

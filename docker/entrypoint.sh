@@ -21,4 +21,10 @@ python manage.py migrate --noinput
 echo "Creando la tabla de la caché..."
 python manage.py createcachetable
 
+# SPEC 13: envío real a CORREO_LUFEP_VALIDACION. Ni un fallo ni un proveedor que no responde
+# impiden arrancar la web.
+echo "Verificando el sistema de correos..."
+timeout 30 python manage.py verificar_correo \
+  || echo "AVISO: falló la verificación del sistema de correos. La web arranca igualmente."
+
 exec "$@"

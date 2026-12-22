@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Enviado el {{ fecha }}.{% endblock %}
+{% block titulo %}Verificación del sistema de correos{% endblock %}
+{% block contenido %}
+<p style="margin:0 0 16px;">El sistema de correos de {{ site_url }} funciona.</p>
+<p style="margin:0;word-break:break-word;">
+  <strong>Fecha y hora del envío:</strong> {{ fecha }}<br>
+  <strong>Motor usado:</strong> {{ motor }}
+</p>
+{% endblock %}
+{% block motivo %}Correo automático de verificación, enviado al arrancar la web.{% endblock %}
