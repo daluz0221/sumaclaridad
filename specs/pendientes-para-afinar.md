@@ -365,7 +365,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Situación actual:**
   - `Resource.video_ref` (`apps/catalog/models.py`) es un campo de texto. El vídeo se sube a mano en el panel de Bunny y se copia su identificador en el admin.
   - `apps/media_video/services.py` solo genera la URL firmada del reproductor (`BUNNY_LIBRARY_ID`, `BUNNY_TOKEN_SECURITY_KEY`). No hay cliente de la API de Bunny Stream.
-  - No hay cola de tareas (Celery, RQ o similar) en el proyecto.
+  - No hay cola de tareas (Celer y, RQ o similar) en el proyecto.
 - **Lo que haría falta:**
   1. **Crear el vídeo** en Bunny Stream con su API. Necesita la API key de la librería, que es distinta de la clave de firma que se usa hoy.
   2. **Subir el archivo** sin pasar por una petición normal de Django: un vídeo puede pesar cientos de MB y se cortaría por tiempo o por límite de tamaño (Django, Gunicorn y Caddy). Lo habitual es que el navegador suba directo a Bunny por TUS, con una firma generada en el servidor.
