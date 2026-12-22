@@ -191,7 +191,7 @@ Quién lo usa:
 
 | Correo | Llamador | Si falla |
 | --- | --- | --- |
-| Recuperar contraseña | `send_mail` de `apps/accounts/forms.py` (el form de recuperar contraseña). Usa el contexto que da Django y deja de llamar a `super().send_mail`. | Como hoy: sube la excepción y queda en `SentEmail` con éxito falso. |
+| Recuperar contraseña | `send_mail` de `apps/accounts/forms.py` (el form de recuperar contraseña). Usa el contexto que da Django y deja de llamar a `super().send_mail`. | Se muestra la pantalla normal (paso 2) y el fallo queda en el log y en `SentEmail` con éxito falso. La excepción no sube: un error 500 solo con correos registrados revelaría quién tiene cuenta (decisión del usuario, 2026-12-22). |
 | Aviso de caducidad | `enviar_aviso_caducidad` (`apps/notifications/services.py`). | Como hoy: sube, la matrícula no se marca y el comando termina con código 1. |
 | Copia del contacto | `enviar_copia` (`apps/contact/views.py`), con `reply_to` al visitante y sin `tipo`. | Como hoy: log y devuelve `False`. |
 | Bienvenida | `enviar_bienvenida(user)` (nuevo, en `apps/notifications/services.py`), llamado desde `RegisterView.form_valid` después de crear la cuenta y de iniciar la sesión. | La cuenta se crea igual y el alumno entra (decisión del usuario). El fallo queda en el log y en `SentEmail` con éxito falso. |

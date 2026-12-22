@@ -1007,6 +1007,66 @@ class PasswordResetMaquetaTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('NuevaClave2026!'))
 
+    def _pedir_correo(self):
+        from django.core import mail
+        response = Client().post(
+            reverse('accounts:password_reset'), {'email': 'reset@test.com'}, follow=True)
+        self.assertContains(response, 'Paso 2 de 4')
+        return mail.outbox[-1] if mail.outbox else None
+
+    def test_correo_con_asunto_html_y_boton(self):
+        """SPEC 13: correo con la marca, en texto y HTML, y registrado en SentEmail."""
+        import re
+        from apps.notifications.models import SentEmail
+
+        correo = self._pedir_correo()
+
+        self.assertEqual(correo.subject, 'Restablece tu contraseña — Suma Claridad')
+        self.assertEqual(correo.to, ['reset@test.com'])
+        html, tipo_mime = correo.alternatives[0]
+        self.assertEqual(tipo_mime, 'text/html')
+        boton = re.search(r'<a href="([^"]+)"[^>]*>Crear contraseña nueva</a>', html)
+        self.assertIsNotNone(boton)
+        self.assertIn(boton.group(1), correo.body)
+        self.assertContains(Client().get(boton.group(1), follow=True), 'Paso 3 de 4')
+
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.RESET)
+        self.assertEqual(registro.destinatario, 'reset@test.com')
+        self.assertEqual(registro.cuerpo, correo.body)
+        self.assertTrue(registro.exito)
+
+    def test_el_enlace_del_texto_plano_permite_crear_una_contrasena(self):
+        import re
+        enlace = re.search(r'^http://testserver/\S+$', self._pedir_correo().body, re.M).group()
+
+        client = Client()
+        response = client.get(enlace, follow=True)
+        response = client.post(response.redirect_chain[-1][0], {
+            'new_password1': 'NuevaClave2026!',
+            'new_password2': 'NuevaClave2026!',
+        }, follow=True)
+
+        self.assertContains(response, 'Paso 4 de 4')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('NuevaClave2026!'))
+
+    def test_si_falla_el_envio_muestra_el_paso_2_y_registra_el_fallo(self):
+        """SPEC 13: un error visible revelaría qué correos tienen cuenta."""
+        from unittest.mock import patch
+        from apps.notifications.models import SentEmail
+
+        with patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                   side_effect=ConnectionError('SMTP caído')):
+            with self.assertLogs('apps.accounts.forms', level='ERROR') as logs:
+                self.assertIsNone(self._pedir_correo())
+
+        self.assertNotIn('reset@test.com', logs.output[0])
+        registro = SentEmail.objects.get()
+        self.assertEqual(registro.tipo, SentEmail.Tipo.RESET)
+        self.assertFalse(registro.exito)
+        self.assertEqual(registro.error, 'SMTP caído')
+
     def test_email_inexistente_tambien_muestra_el_paso_2(self):
         response = Client().post(reverse('accounts:password_reset'), {'email': 'nadie@test.com'}, follow=True)
         self.assertContains(response, 'Si hay una cuenta asociada a ese email')

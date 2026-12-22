@@ -1,3 +1,5 @@
+import logging
+
 from django import forms
 from django.db import transaction
 from django.utils import timezone
@@ -8,15 +10,16 @@ from django.contrib.auth.forms import (
     UserCreationForm,
 )
 from django.contrib.auth import get_user_model
-from django.template.loader import render_to_string
+from django.urls import reverse
 
+from apps.notifications.correos import enviar
 from apps.notifications.models import SentEmail
-from apps.notifications.services import registrar_correo
 from apps.pages.models import LegalDocument
 
 from .models import ConsentimientoAceptado
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 
 class MaquetaFormMixin:
@@ -269,35 +272,29 @@ class MaquetaPasswordResetForm(MaquetaFormMixin, PasswordResetForm):
         to_email,
         html_email_template_name=None,
     ):
-        asunto = ''.join(
-            render_to_string(subject_template_name, context).splitlines()
-        )
-        cuerpo = render_to_string(email_template_name, context)
+        """
+        Envía el correo con el servicio propio (SPEC 13); no usa las plantillas de Django.
+
+        Si falla, no sube la excepción, igual que hace Django: un error 500 solo con correos
+        registrados revelaría quién tiene cuenta. El fallo queda en el log y en SentEmail.
+        """
+        ruta = reverse('accounts:password_reset_confirm', kwargs={
+            'uidb64': context['uid'],
+            'token': context['token'],
+        })
+        enlace = f'{context["protocol"]}://{context["domain"]}{ruta}'
         try:
-            super().send_mail(
-                subject_template_name,
-                email_template_name,
-                context,
-                from_email,
-                to_email,
-                html_email_template_name=html_email_template_name,
-            )
-        except Exception as exc:
-            registrar_correo(
+            enviar(
+                'recuperar_contrasena',
+                {**context, 'enlace': enlace},
+                [to_email],
                 tipo=SentEmail.Tipo.RESET,
-                destinatario=to_email,
-                asunto=asunto,
-                cuerpo=cuerpo,
-                exito=False,
-                error=str(exc),
             )
-            raise
-        registrar_correo(
-            tipo=SentEmail.Tipo.RESET,
-            destinatario=to_email,
-            asunto=asunto,
-            cuerpo=cuerpo,
-        )
+        except Exception:
+            logger.exception(
+                'Recuperar contraseña: no se pudo enviar el correo al usuario %s',
+                context['user'].pk,
+            )
 
 
 class MaquetaSetPasswordForm(MaquetaFormMixin, SetPasswordForm):

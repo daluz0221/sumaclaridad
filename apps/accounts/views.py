@@ -146,8 +146,6 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 class UserPasswordResetView(PasswordResetView):
     form_class = MaquetaPasswordResetForm
     template_name = 'accounts/password_reset.html'
-    email_template_name = 'accounts/password_reset_email.html'
-    subject_template_name = 'accounts/password_reset_subject.txt'
     success_url = reverse_lazy('accounts:password_reset_done')
 
     def form_valid(self, form):

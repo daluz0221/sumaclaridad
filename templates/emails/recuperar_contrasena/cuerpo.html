@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% block preheader %}Crea una contraseña nueva para tu cuenta.{% endblock %}
+{% block titulo %}Restablece tu contraseña{% endblock %}
+{% block contenido %}
+<p style="margin:0 0 16px;">Hola,</p>
+<p style="margin:0 0 16px;">Recibimos una solicitud para restablecer la contraseña de <strong>{{ email }}</strong>.</p>
+{% include "emails/_boton.html" with texto="Crear contraseña nueva" url=enlace %}
+<p style="margin:0;">Si no fuiste tú, ignora este mensaje.</p>
+{% endblock %}
+{% block motivo %}Recibes este correo porque alguien pidió restablecer la contraseña de tu cuenta. Si no fuiste tú, ignóralo.{% endblock %}
