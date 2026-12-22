@@ -1,0 +1,38 @@
+{# Base de los correos (SPEC 13): tablas y estilos en línea, sin imágenes ni recursos externos. #}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Suma Claridad</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F3EDE2;">
+  <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#F3EDE2;">{% block preheader %}{% endblock %}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F3EDE2" style="background-color:#F3EDE2;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">
+          <tr>
+            <td bgcolor="#2C3328" style="padding:24px;background-color:#2C3328;border-bottom:4px solid #97D45C;color:#F7F4EE;font-family:'Bodoni Moda',Didot,Georgia,serif;font-size:26px;line-height:1.2;">Suma Claridad</td>
+          </tr>
+          <tr>
+            <td bgcolor="#F7F4EE" style="padding:32px 24px;background-color:#F7F4EE;color:#1A1A1A;font-family:Poppins,Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;">
+              <h1 style="margin:0 0 20px;color:#1A1A1A;font-family:'Bodoni Moda',Didot,Georgia,serif;font-size:26px;font-weight:400;line-height:1.25;">{% block titulo %}{% endblock %}</h1>
+              {% block contenido %}{% endblock %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 24px;color:#3A3A38;font-family:Poppins,Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;">
+              <strong>Suma Claridad</strong> · <a href="{{ site_url }}" target="_blank" style="color:#3A3A38;text-decoration:underline;">{{ site_url }}</a><br>
+              {% block motivo %}{% endblock %}
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

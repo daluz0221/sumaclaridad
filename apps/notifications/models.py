@@ -9,6 +9,8 @@ class SentEmail(SoftDeleteModel):
     class Tipo(models.TextChoices):
         RESET = 'reset', 'Recuperación de contraseña'
         CADUCIDAD = 'caducidad', 'Aviso de caducidad'
+        BIENVENIDA = 'bienvenida', 'Bienvenida'
+        VERIFICACION = 'verificacion', 'Verificación del sistema'
         OTRO = 'otro', 'Otro'
 
     tipo = models.CharField(max_length=20, choices=Tipo.choices, default=Tipo.OTRO)

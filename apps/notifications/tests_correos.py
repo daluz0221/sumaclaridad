@@ -1,0 +1,183 @@
+"""SPEC 13: motores de correo y servicio de envío."""
+from unittest.mock import patch
+
+from django.apps import apps
+from django.conf import settings
+from django.core import mail
+from django.core.exceptions import ImproperlyConfigured
+from django.test import SimpleTestCase, TestCase, override_settings
+
+from apps.notifications.correos import enviar, renderizar
+from apps.notifications.models import SentEmail
+from apps.notifications.motores import (
+    Correo, ErrorEnvioCorreo, MotorCorreo, MotorDjango, obtener_motor,
+)
+
+RUTA_TESTS = 'apps.notifications.tests_correos'
+ENVIO_BACKEND = 'django.core.mail.backends.locmem.EmailBackend.send_messages'
+
+# Correo de prueba en memoria, sobre las plantillas base reales.
+PLANTILLAS = {
+    'emails/prueba/asunto.txt': '{% autoescape off %}Hola,\n{{ nombre }}\n{% endautoescape %}\n',
+    'emails/prueba/cuerpo.txt': (
+        '{% extends "emails/base.txt" %}'
+        '{% block contenido %}Texto para {{ nombre }}{% endblock %}'
+        '{% block motivo %}Motivo de prueba{% endblock %}'
+    ),
+    'emails/prueba/cuerpo.html': (
+        '{% extends "emails/base.html" %}'
+        '{% block titulo %}Título{% endblock %}'
+        '{% block contenido %}<p>HTML para {{ nombre }}</p>'
+        '{% include "emails/_boton.html" with texto="Abrir" url="https://ejemplo.com/x/" %}'
+        '{% endblock %}'
+        '{% block motivo %}Motivo de prueba{% endblock %}'
+    ),
+}
+TEMPLATES_PRUEBA = [{
+    **settings.TEMPLATES[0],
+    'APP_DIRS': False,
+    'OPTIONS': {
+        **settings.TEMPLATES[0]['OPTIONS'],
+        'loaders': [
+            ('django.template.loaders.locmem.Loader', PLANTILLAS),
+            'django.template.loaders.filesystem.Loader',
+        ],
+    },
+}]
+
+
+class MotorDePrueba(MotorCorreo):
+    """Guarda los correos que recibe, sin pasar por django.core.mail."""
+
+    recibidos = []
+
+    def enviar(self, correo):
+        self.recibidos.append(correo)
+
+
+class NoEsUnMotor:
+    pass
+
+
+@override_settings(
+    TEMPLATES=TEMPLATES_PRUEBA,
+    DEFAULT_FROM_EMAIL='Marca <avisos@ejemplo.com>',
+    SITE_URL='https://cursos.ejemplo.com',
+)
+class EnviarTests(TestCase):
+    def setUp(self):
+        MotorDePrueba.recibidos.clear()
+
+    def _enviar(self, **kwargs):
+        enviar('prueba', {'nombre': 'Ana & Luis'}, ['ana@test.com'], **kwargs)
+
+    def test_envia_texto_y_html_desde_default_from_email(self):
+        self._enviar()
+
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.from_email, 'Marca <avisos@ejemplo.com>')
+        self.assertEqual(correo.to, ['ana@test.com'])
+        self.assertIn('Texto para Ana & Luis', correo.body)
+        self.assertEqual(len(correo.alternatives), 1)
+        html, tipo_mime = correo.alternatives[0]
+        self.assertEqual(tipo_mime, 'text/html')
+        self.assertIn('HTML para Ana &amp; Luis', html)
+
+    def test_las_bases_llevan_marca_enlace_y_motivo_sin_recursos_externos(self):
+        _, texto, html = renderizar('prueba', {'nombre': 'Ana'})
+
+        self.assertIn('—\nSuma Claridad · https://cursos.ejemplo.com\nMotivo de prueba', texto)
+        self.assertIn('Suma Claridad</td>', html)
+        self.assertIn('href="https://cursos.ejemplo.com"', html)
+        self.assertIn('href="https://ejemplo.com/x/"', html)
+        self.assertIn('Motivo de prueba', html)
+        for externo in ('<img', '<link', '<style', '<script', '@import', 'url('):
+            self.assertNotIn(externo, html)
+
+    def test_el_asunto_sale_en_una_sola_linea(self):
+        self._enviar()
+        self.assertEqual(mail.outbox[0].subject, 'Hola, Ana & Luis')
+
+    def test_con_tipo_registra_el_envio_con_el_texto_plano(self):
+        self._enviar(tipo=SentEmail.Tipo.BIENVENIDA)
+
+        registro = SentEmail.objects.get()
+        self.assertTrue(registro.exito)
+        self.assertEqual(registro.error, '')
+        self.assertEqual(registro.tipo, SentEmail.Tipo.BIENVENIDA)
+        self.assertEqual(registro.destinatario, 'ana@test.com')
+        self.assertEqual(registro.asunto, 'Hola, Ana & Luis')
+        self.assertEqual(registro.cuerpo, mail.outbox[0].body)
+
+    @patch(ENVIO_BACKEND, side_effect=ConnectionError('SMTP caído'))
+    def test_con_tipo_registra_el_fallo_y_relanza(self, _mock):
+        with self.assertRaises(ErrorEnvioCorreo):
+            self._enviar(tipo=SentEmail.Tipo.RESET)
+
+        registro = SentEmail.objects.get()
+        self.assertFalse(registro.exito)
+        self.assertEqual(registro.error, 'SMTP caído')
+
+    def test_sin_tipo_no_registra(self):
+        self._enviar()
+        self.assertFalse(SentEmail.objects.exists())
+
+    @patch(ENVIO_BACKEND, side_effect=ConnectionError('SMTP caído'))
+    def test_sin_tipo_el_fallo_sube_y_no_registra(self, _mock):
+        with self.assertRaises(ErrorEnvioCorreo):
+            self._enviar()
+        self.assertFalse(SentEmail.objects.exists())
+
+    @override_settings(MOTOR_CORREO=f'{RUTA_TESTS}.MotorDePrueba')
+    def test_entrega_el_correo_completo_al_motor_configurado(self):
+        self._enviar(reply_to=['visitante@test.com'])
+
+        _, texto, html = renderizar('prueba', {'nombre': 'Ana & Luis'})
+        self.assertEqual(MotorDePrueba.recibidos, [Correo(
+            asunto='Hola, Ana & Luis',
+            texto=texto,
+            html=html,
+            remitente='Marca <avisos@ejemplo.com>',
+            destinatarios=('ana@test.com',),
+            reply_to=('visitante@test.com',),
+        )])
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(MOTOR_CORREO='no.existe.Motor')
+    def test_con_un_motor_no_valido_registra_el_fallo_y_relanza(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._enviar(tipo=SentEmail.Tipo.CADUCIDAD)
+
+        registro = SentEmail.objects.get()
+        self.assertFalse(registro.exito)
+        self.assertIn('no.existe.Motor', registro.error)
+
+
+class MotoresTests(SimpleTestCase):
+    def test_motor_django_convierte_el_error_y_conserva_su_texto(self):
+        correo = Correo('Asunto', 'Texto', '<p>HTML</p>', 'a@test.com', ('b@test.com',))
+        original = ConnectionError('SMTP caído')
+
+        with patch(ENVIO_BACKEND, side_effect=original):
+            with self.assertRaisesMessage(ErrorEnvioCorreo, 'SMTP caído') as cm:
+                MotorDjango().enviar(correo)
+
+        self.assertIs(cm.exception.__cause__, original)
+
+    def test_motor_por_defecto(self):
+        self.assertIsInstance(obtener_motor(), MotorDjango)
+
+    def test_obtener_motor_rechaza_rutas_y_clases_no_validas(self):
+        for ruta in ('', 'no.existe.Motor', f'{RUTA_TESTS}.NoExiste', f'{RUTA_TESTS}.NoEsUnMotor'):
+            with self.subTest(ruta=ruta), override_settings(MOTOR_CORREO=ruta):
+                with self.assertRaises(ImproperlyConfigured):
+                    obtener_motor()
+
+    @override_settings(MOTOR_CORREO='no.existe.Motor')
+    def test_ready_con_un_motor_no_valido_solo_escribe_en_el_log(self):
+        with self.assertLogs('apps.notifications.apps', level='ERROR') as logs:
+            apps.get_app_config('notifications').ready()
+
+        self.assertIn('MOTOR_CORREO no es válido: no se enviará ningún correo', logs.output[0])
+        self.assertIn('no.existe.Motor', logs.output[0])

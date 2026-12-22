@@ -225,6 +225,9 @@ EMAIL_BACKEND = os.getenv(
     'django.core.mail.backends.console.EmailBackend',
 )
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'no-reply@jefesapunto.com')
+# SPEC 13 · clase que entrega los correos (apps/notifications/motores.py). MotorDjango usa
+# EMAIL_BACKEND. Si la ruta no es válida, la web arranca y el error queda en el log.
+MOTOR_CORREO = os.getenv('MOTOR_CORREO', 'apps.notifications.motores.MotorDjango').strip()
 
 # SPEC 11 · reCAPTCHA v3 del formulario de contacto (apps/contact/recaptcha.py).
 # Sin claves: con DEBUG=True los mensajes quedan como "omitido"; con DEBUG=False, como

@@ -1,0 +1,6 @@
+{% autoescape off %}{% block contenido %}{% endblock %}
+
+—
+Suma Claridad · {{ site_url }}
+{% block motivo %}{% endblock %}
+{% endautoescape %}

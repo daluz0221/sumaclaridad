@@ -7,20 +7,10 @@ from django.utils.dateformat import format as format_date
 
 from apps.catalog.i18n import get_content_language
 from apps.enrollment.models import Enrollment
+from apps.notifications.correos import registrar_correo
 from apps.notifications.models import SentEmail
 
 FORMATO_FECHA_LARGA = r'j \d\e F \d\e Y'
-
-
-def registrar_correo(*, tipo, destinatario, asunto, cuerpo, exito=True, error=''):
-    return SentEmail.objects.create(
-        tipo=tipo,
-        destinatario=destinatario,
-        asunto=asunto[:255],
-        cuerpo=cuerpo,
-        exito=exito,
-        error=error,
-    )
 
 
 def contexto_aviso_caducidad(enrollment):
