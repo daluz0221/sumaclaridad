@@ -1,0 +1,13 @@
+{% extends "emails/base.txt" %}
+{% block contenido %}{% autoescape off %}Nuevo mensaje desde el formulario de contacto de Suma Claridad.
+
+Nombre: {{ mensaje.nombre }}
+Correo: {{ mensaje.correo }}
+Recibido: {{ mensaje.creado|date:"j/m/Y H:i" }}
+
+Mensaje:
+{{ mensaje.mensaje }}
+
+Para responder, contesta a este correo: la respuesta irá a {{ mensaje.correo }}.
+Cuando lo atiendas, márcalo en el admin: {{ admin_url }}{% endautoescape %}{% endblock %}
+{% block motivo %}Copia del formulario de contacto de {{ site_url }}.{% endblock %}

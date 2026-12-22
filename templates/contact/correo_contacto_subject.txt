@@ -1,1 +1,0 @@
-Nuevo mensaje de contacto: {{ mensaje.nombre }}

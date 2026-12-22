@@ -3,13 +3,12 @@ import logging
 from urllib.parse import quote
 
 from django.conf import settings
-from django.core.mail import EmailMessage
 from django.shortcuts import redirect
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.generic import FormView, TemplateView
 
 from apps.accounts import limites
+from apps.notifications.correos import enviar
 from apps.pages.models import LegalDocument
 from apps.pages.services import ambito_del_visitante
 
@@ -63,19 +62,8 @@ def enviar_copia(mensaje, correo_destino):
         'mensaje': mensaje,
         'admin_url': settings.SITE_URL + reverse('admin:contact_mensajecontacto_change', args=[mensaje.pk]),
     }
-    asunto = ' '.join(
-        render_to_string('contact/correo_contacto_subject.txt', contexto).splitlines()
-    ).strip()
-    cuerpo = render_to_string('contact/correo_contacto.txt', contexto)
-    correo = EmailMessage(
-        asunto,
-        cuerpo,
-        settings.DEFAULT_FROM_EMAIL,
-        [correo_destino],
-        reply_to=[mensaje.correo],
-    )
     try:
-        correo.send(fail_silently=False)
+        enviar('copia_contacto', contexto, [correo_destino], reply_to=[mensaje.correo])
     except Exception:
         logger.exception('Contacto: no se pudo enviar la copia del mensaje %s.', mensaje.pk)
         return False

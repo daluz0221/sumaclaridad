@@ -241,6 +241,30 @@ class ContactoPageTests(TestCase):
         self.assertIn('Quiero saber cuándo empieza el curso.', correo.body)
         self.assertIn(f'/admin/contact/mensajecontacto/{mensaje.pk}/change/', correo.body)
 
+    @override_settings(SITE_URL='https://cursos.ejemplo.com')
+    def test_la_copia_lleva_html_con_el_mensaje_y_el_enlace_al_admin(self):
+        """SPEC 13: la copia usa la base común y no se registra en SentEmail."""
+        from django.core import mail
+        from apps.notifications.models import SentEmail
+        DatosContacto.objects.create(pk=1, correo_destino='hola@sumaclaridad.com')
+
+        self.client.post(self.url, self.datos_validos(
+            nombre='Ana & Luis', mensaje='Primera línea\n<b>Segunda</b> línea'))
+
+        correo = mail.outbox[0]
+        html, tipo_mime = correo.alternatives[0]
+        self.assertEqual(tipo_mime, 'text/html')
+        admin_url = ('https://cursos.ejemplo.com/admin/contact/mensajecontacto/'
+                     f'{MensajeContacto.objects.get().pk}/change/')
+        self.assertRegex(html, rf'<a href="{admin_url}"[^>]*>Abrir en el admin</a>')
+        self.assertIn('Copia del formulario de contacto de https://cursos.ejemplo.com.', html)
+        # Lo que escribe el visitante va escapado en el HTML y tal cual en el asunto y el texto.
+        self.assertRegex(html, r'Primera línea<br>\s*&lt;b&gt;Segunda&lt;/b&gt; línea')
+        self.assertIn('Ana &amp; Luis', html)
+        self.assertEqual(correo.subject, 'Nuevo mensaje de contacto: Ana & Luis')
+        self.assertIn('<b>Segunda</b> línea', correo.body)
+        self.assertFalse(SentEmail.objects.exists())
+
     def test_sin_correo_destino_no_se_envia_nada(self):
         from django.core import mail
         response = self.client.post(self.url, self.datos_validos())
@@ -251,7 +275,7 @@ class ContactoPageTests(TestCase):
     def test_si_el_envio_falla_se_guarda_sin_copia_y_se_ve_la_gracias(self):
         from unittest import mock
         DatosContacto.objects.create(pk=1, correo_destino='hola@sumaclaridad.com')
-        with mock.patch('apps.contact.views.EmailMessage.send', side_effect=OSError('SMTP caído')), \
+        with mock.patch('django.core.mail.backends.locmem.EmailBackend.send_messages', side_effect=OSError('SMTP caído')), \
                 self.assertLogs('apps.contact.views', level='ERROR'):
             response = self.client.post(self.url, self.datos_validos(), follow=True)
         self.assertRedirects(response, self.enviado_url)
