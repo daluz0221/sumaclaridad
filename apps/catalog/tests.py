@@ -620,3 +620,314 @@ class AdminPublicacionYBorradoTests(TestCase):
         self.assertContains(response, SLUG_EN_USO.format(slug='ocupado'))
         self.assertIsNotNone(Course.all_objects.get(pk=ocupado.pk).deleted_at)
         self.assertIsNone(Course.all_objects.get(pk=libre.pk).deleted_at)
+
+
+# SPEC 12 · paso 4: PDF de módulo desde el admin.
+
+import re
+import tempfile
+from io import BytesIO
+from pathlib import Path
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from pypdf import PdfReader, PdfWriter
+from reportlab.pdfgen import canvas
+
+from apps.catalog.forms import (
+    PDF_CON_CONTRASENA,
+    PDF_DEMASIADO_GRANDE,
+    PDF_NO_VALIDO,
+    SOLO_PDF_LLEVA_ARCHIVO,
+)
+from apps.documents.models import SubidaPendiente
+
+
+def _pdf_valido(texto='Guía del módulo'):
+    buf = BytesIO()
+    c = canvas.Canvas(buf)
+    c.drawString(72, 720, texto)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def _pdf_con_contrasena():
+    writer = PdfWriter()
+    writer.append(PdfReader(BytesIO(_pdf_valido())))
+    writer.encrypt('clave')
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def _subida(datos, nombre='Guía Práctica.pdf'):
+    return SimpleUploadedFile(nombre, datos, content_type='application/pdf')
+
+
+KEY_PDF = re.compile(r'^pdfs/curso-pdf/modulo-pdf/[0-9a-f]{32}-guia-practica\.pdf$')
+
+
+class PdfDeModuloAdminTests(TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.raiz = Path(self._tmp.name)
+        override = override_settings(AWS_S3_BUCKET='', PRIVATE_STORAGE_ROOT=self._tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+
+        self.admin = get_user_model().objects.create_superuser(
+            email='admin-pdf@test.com', password='Secreta123!', name='Admin',
+            phone='3000000000', position='Admin',
+        )
+        self.client.force_login(self.admin)
+        self.course = Course.objects.create(slug='curso-pdf', titulo_es='Curso PDF', is_published=True)
+        self.module = Module.objects.create(
+            course=self.course, slug='modulo-pdf', order=1, titulo_es='Módulo PDF', is_published=True,
+        )
+
+    # --- Ayudas ---
+
+    def _archivos_guardados(self):
+        return [p for p in self.raiz.rglob('*') if p.is_file()]
+
+    def _post_recurso(self, archivo=None, tipo='pdf', resource=None, publicado=True):
+        datos = {
+            'module': str(self.module.pk),
+            'tipo': tipo,
+            'order': '1',
+            'titulo_es': 'Guía',
+            'titulo_en': '',
+            'texto_es': '',
+            'texto_en': '',
+            'video_ref': '',
+        }
+        if publicado:
+            datos['is_published'] = 'on'
+        if archivo is not None:
+            datos['archivo_pdf'] = archivo
+        if resource is None:
+            url = reverse('admin:catalog_resource_add')
+        else:
+            url = reverse('admin:catalog_resource_change', args=[resource.pk])
+        return self.client.post(url, datos)
+
+    def _post_inline(self, archivo=None, tipo='pdf'):
+        datos = {
+            'course': str(self.course.pk),
+            'slug': self.module.slug,
+            'order': '1',
+            'titulo_es': self.module.titulo_es,
+            'titulo_en': '',
+            'intro_es': '',
+            'intro_en': '',
+            'resumen_es': '',
+            'resumen_en': '',
+            'is_published': 'on',
+            'resources-TOTAL_FORMS': '1',
+            'resources-INITIAL_FORMS': '0',
+            'resources-MIN_NUM_FORMS': '0',
+            'resources-MAX_NUM_FORMS': '1000',
+            'resources-0-module': str(self.module.pk),
+            'resources-0-tipo': tipo,
+            'resources-0-order': '1',
+            'resources-0-titulo_es': 'Guía',
+            'resources-0-is_published': 'on',
+        }
+        if archivo is not None:
+            datos['resources-0-archivo_pdf'] = archivo
+        return self.client.post(reverse('admin:catalog_module_change', args=[self.module.pk]), datos)
+
+    # --- Campos del admin ---
+
+    def test_pdf_ref_no_se_ve_y_hay_campo_de_archivo(self):
+        response = self.client.get(reverse('admin:catalog_resource_add'))
+        campos = response.context['adminform'].form.fields
+        self.assertIn('archivo_pdf', campos)
+        self.assertNotIn('pdf_ref', campos)
+        self.assertNotContains(response, 'name="pdf_ref"')
+
+        response = self.client.get(reverse('admin:catalog_module_change', args=[self.module.pk]))
+        self.assertContains(response, 'name="resources-0-archivo_pdf"')
+        self.assertNotContains(response, 'pdf_ref')
+        self.assertContains(response, 'enctype="multipart/form-data"')
+
+    # --- Subida válida ---
+
+    def test_subir_pdf_valido_en_la_pagina_del_recurso(self):
+        pdf = _pdf_valido()
+        response = self._post_recurso(_subida(pdf))
+        self.assertEqual(response.status_code, 302)
+        resource = Resource.objects.get()
+        self.assertRegex(resource.pdf_ref, KEY_PDF)
+        self.assertEqual((self.raiz / resource.pdf_ref).read_bytes(), pdf)
+
+    def test_subir_pdf_valido_en_el_inline_del_modulo(self):
+        response = self._post_inline(_subida(_pdf_valido()))
+        self.assertEqual(response.status_code, 302)
+        resource = Resource.objects.get()
+        self.assertRegex(resource.pdf_ref, KEY_PDF)
+        self.assertTrue((self.raiz / resource.pdf_ref).is_file())
+
+    def test_reemplazar_el_pdf_genera_key_nueva_y_conserva_el_anterior(self):
+        self._post_recurso(_subida(_pdf_valido('Primera')))
+        resource = Resource.objects.get()
+        anterior = resource.pdf_ref
+
+        self._post_recurso(_subida(_pdf_valido('Segunda')), resource=resource)
+
+        resource.refresh_from_db()
+        self.assertNotEqual(resource.pdf_ref, anterior)
+        self.assertRegex(resource.pdf_ref, KEY_PDF)
+        self.assertTrue((self.raiz / anterior).is_file())
+        self.assertTrue((self.raiz / resource.pdf_ref).is_file())
+
+    def test_editar_sin_subir_archivo_conserva_el_pdf(self):
+        resource = Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.PDF, titulo_es='Guía',
+            pdf_ref='pdfs/curso-pdf/modulo-pdf/a-mano.pdf',
+        )
+        self._post_recurso(resource=resource)
+        resource.refresh_from_db()
+        self.assertEqual(resource.pdf_ref, 'pdfs/curso-pdf/modulo-pdf/a-mano.pdf')
+
+    def test_recurso_pdf_publicado_sin_archivo_se_guarda(self):
+        response = self._post_recurso()
+        self.assertEqual(response.status_code, 302)
+        resource = Resource.objects.get()
+        self.assertTrue(resource.is_published)
+        self.assertEqual(resource.pdf_ref, '')
+
+    # --- Rechazos ---
+
+    def _assert_rechazado(self, response, mensaje):
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(mensaje, response.context['adminform'].form.errors['archivo_pdf'])
+        self.assertFalse(Resource.objects.exists())
+        self.assertEqual(self._archivos_guardados(), [])
+
+    def test_rechaza_pdf_danado(self):
+        with self.assertLogs('pypdf', level='WARNING'):  # pypdf avisa de que falta el final del archivo
+            response = self._post_recurso(_subida(b'%PDF-1.7\nbasura sin estructura'))
+        self._assert_rechazado(response, PDF_NO_VALIDO)
+
+    def test_rechaza_archivo_que_no_es_pdf_con_extension_pdf(self):
+        self._assert_rechazado(self._post_recurso(_subida(b'Hola, soy un texto.')), PDF_NO_VALIDO)
+
+    def test_rechaza_pdf_con_contrasena(self):
+        self._assert_rechazado(self._post_recurso(_subida(_pdf_con_contrasena())), PDF_CON_CONTRASENA)
+
+    def test_rechaza_pdf_de_mas_de_20_mb(self):
+        grande = _pdf_valido() + b'0' * (20 * 1024 * 1024)
+        self._assert_rechazado(self._post_recurso(_subida(grande)), PDF_DEMASIADO_GRANDE)
+
+    def test_rechaza_archivo_en_recurso_de_texto_o_video(self):
+        for tipo in ('texto', 'video'):
+            self._assert_rechazado(self._post_recurso(_subida(_pdf_valido()), tipo=tipo), SOLO_PDF_LLEVA_ARCHIVO)
+
+    def test_inline_rechaza_sin_guardar_nada(self):
+        response = self._post_inline(_subida(_pdf_con_contrasena()))
+        self.assertEqual(response.status_code, 200)
+        errores = response.context['inline_admin_formsets'][0].formset.forms[0].errors
+        self.assertIn(PDF_CON_CONTRASENA, errores['archivo_pdf'])
+        self.assertFalse(Resource.objects.exists())
+        self.assertEqual(self._archivos_guardados(), [])
+
+    # --- Estado del PDF ---
+
+    def _estado(self, pdf_ref):
+        from django.contrib.admin.sites import site
+        resource = Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.PDF, titulo_es='Guía', pdf_ref=pdf_ref,
+        )
+        return str(site._registry[Resource].estado_pdf(resource)), resource
+
+    def test_estado_pdf_sin_pdf_para_pending_o_vacio(self):
+        self.assertEqual(self._estado('pending://guia')[0], 'Sin PDF')
+        self.assertEqual(self._estado('')[0], 'Sin PDF')
+
+    def test_estado_pdf_subido_para_una_key_escrita_a_mano_con_enlace(self):
+        estado, resource = self._estado('pdfs/curso-pdf/modulo-pdf/a-mano.pdf')
+        self.assertIn('PDF subido', estado)
+        self.assertNotIn('pendiente', estado)
+        url = reverse('curso:pdf_download', kwargs={
+            'course_slug': self.course.slug, 'module_slug': self.module.slug, 'resource_id': resource.pk,
+        })
+        self.assertIn(f'href="{url}"', estado)
+        self.assertIn('Ver PDF', estado)
+
+    def test_estado_pdf_marca_la_subida_pendiente(self):
+        key = 'pdfs/curso-pdf/modulo-pdf/pendiente.pdf'
+        SubidaPendiente.objects.create(
+            key=key, destino=SubidaPendiente.Destino.PRIVADO, content_type='application/pdf',
+        )
+        self.assertIn('PDF subido (pendiente de subir a S3)', self._estado(key)[0])
+
+    def test_estado_pdf_se_ve_en_la_pagina_y_en_el_inline(self):
+        Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.PDF, titulo_es='Guía',
+            pdf_ref='pdfs/curso-pdf/modulo-pdf/a-mano.pdf',
+        )
+        resource = Resource.objects.get()
+        self.assertContains(
+            self.client.get(reverse('admin:catalog_resource_change', args=[resource.pk])), 'Ver PDF',
+        )
+        self.assertContains(
+            self.client.get(reverse('admin:catalog_module_change', args=[self.module.pk])), 'Ver PDF',
+        )
+
+    # --- Descarga del alumno ---
+
+    def test_el_alumno_descarga_con_marca_de_agua_el_pdf_recien_subido(self):
+        self._post_recurso(_subida(_pdf_valido()))
+        resource = Resource.objects.get()
+        alumno = get_user_model().objects.create_user(
+            email='alumno-pdf@test.com', password='Secreta123!', name='Ana Alumna',
+            phone='3001234567', position='Jefe',
+        )
+        Enrollment.objects.create(user=alumno, course=self.course).activate()
+        self.client.force_login(alumno)
+
+        response = self.client.get(reverse('curso:pdf_download', kwargs={
+            'course_slug': self.course.slug, 'module_slug': self.module.slug, 'resource_id': resource.pk,
+        }))
+
+        self.assertEqual(response.status_code, 200)
+        texto = PdfReader(BytesIO(b''.join(response.streaming_content))).pages[0].extract_text()
+        self.assertIn('Guía del módulo', texto)
+        self.assertIn('alumno-pdf@test.com', texto)
+
+
+class PdfDeModuloConS3CaidoTests(TestCase):
+    """SPEC 12 · criterio: con S3 caído, el PDF subido desde el admin queda pendiente."""
+
+    def test_subida_con_s3_caido_queda_pendiente(self):
+        from unittest.mock import MagicMock, patch
+
+        from botocore.exceptions import ClientError
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        cliente = MagicMock()
+        cliente.put_object.side_effect = ClientError({'Error': {'Code': '503', 'Message': 'caído'}}, 'PutObject')
+        course = Course.objects.create(slug='curso-pdf', titulo_es='Curso PDF')
+        module = Module.objects.create(course=course, slug='modulo-pdf', order=1, titulo_es='Módulo')
+        self.client.force_login(get_user_model().objects.create_superuser(
+            email='admin-caido@test.com', password='Secreta123!', name='Admin',
+            phone='3000000000', position='Admin',
+        ))
+
+        with override_settings(AWS_S3_BUCKET='test-bucket', PRIVATE_STORAGE_ROOT=tmp.name), \
+                patch('apps.documents.services.s3_client', return_value=cliente), \
+                self.assertLogs('apps.documents.storage', level='WARNING'):
+            response = self.client.post(reverse('admin:catalog_resource_add'), {
+                'module': str(module.pk), 'tipo': 'pdf', 'order': '1', 'titulo_es': 'Guía',
+                'is_published': 'on', 'archivo_pdf': _subida(_pdf_valido()),
+            })
+            self.assertEqual(response.status_code, 302)
+            resource = Resource.objects.get()
+            self.assertRegex(resource.pdf_ref, KEY_PDF)
+            self.assertTrue(SubidaPendiente.esta_pendiente(resource.pdf_ref))
+            self.assertTrue((Path(tmp.name) / resource.pdf_ref).is_file())
+            response = self.client.get(reverse('admin:catalog_resource_change', args=[resource.pk]))
+            self.assertContains(response, 'PDF subido (pendiente de subir a S3)')

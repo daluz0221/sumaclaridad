@@ -1,9 +1,14 @@
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
+from django.urls import reverse
+from django.utils.html import format_html
 
+from apps.documents.models import SubidaPendiente
+from apps.documents.services import is_s3_pdf_key
 from core.soft_delete_admin import SoftDeleteAdminMixin
 
+from .forms import ResourceAdminForm
 from .models import (
     CURSO_CON_MATRICULAS,
     CURSO_SIN_MODULOS,
@@ -59,8 +64,29 @@ class ResourceInlineFormSet(BaseInlineFormSet):
                 form.add_error('is_published', VIDEO_YA_PUBLICADO.format(titulo=actual))
 
 
-class ResourceInline(admin.TabularInline):
+class EstadoPdfMixin:
+    """SPEC 12 · columna de solo lectura con el estado del PDF y el enlace "Ver PDF"."""
+
+    @admin.display(description='PDF')
+    def estado_pdf(self, obj):
+        if obj is None or not is_s3_pdf_key(obj.pdf_ref):
+            return 'Sin PDF'
+        estado = 'PDF subido'
+        if SubidaPendiente.esta_pendiente(obj.pdf_ref):
+            estado = 'PDF subido (pendiente de subir a S3)'
+        if not obj.pk:
+            return estado
+        url = reverse('curso:pdf_download', kwargs={
+            'course_slug': obj.module.course.slug,
+            'module_slug': obj.module.slug,
+            'resource_id': obj.pk,
+        })
+        return format_html('{} · <a href="{}" target="_blank" rel="noopener">Ver PDF</a>', estado, url)
+
+
+class ResourceInline(EstadoPdfMixin, admin.TabularInline):
     model = Resource
+    form = ResourceAdminForm
     formset = ResourceInlineFormSet
     extra = 1
     fields = (
@@ -71,9 +97,11 @@ class ResourceInline(admin.TabularInline):
         'texto_es',
         'texto_en',
         'video_ref',
-        'pdf_ref',
+        'archivo_pdf',
+        'estado_pdf',
         'is_published',
     )
+    readonly_fields = ('estado_pdf',)
 
 
 class ModuleInlineFormSet(BaseInlineFormSet):
@@ -185,8 +213,23 @@ class ModuleAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Resource)
-class ResourceAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+class ResourceAdmin(EstadoPdfMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
+    form = ResourceAdminForm
     list_display = ('titulo_es', 'tipo', 'module', 'order', 'is_published')
     list_filter = ('tipo', 'is_published', 'module__course')
     search_fields = ('titulo_es', 'module__titulo_es')
     autocomplete_fields = ('module',)
+    fields = (
+        'module',
+        'tipo',
+        'order',
+        'titulo_es',
+        'titulo_en',
+        'texto_es',
+        'texto_en',
+        'video_ref',
+        'archivo_pdf',
+        'estado_pdf',
+        'is_published',
+    )
+    readonly_fields = ('estado_pdf',)
