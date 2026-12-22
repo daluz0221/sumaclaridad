@@ -1,3 +1,4 @@
+import logging
 from io import BytesIO
 
 from django.contrib import messages
@@ -14,12 +15,16 @@ from apps.documents.services import (
     entregar_certificado,
     is_s3_pdf_key,
     issue_watermarked_download,
+    marcar_pdf,
     mensaje_limite_descarga,
     watermark_pdf,
 )
-from apps.documents.storage import read_private, use_local_storage
+from apps.documents.storage import ERRORES_S3, read_private, use_local_storage
 from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
 from apps.enrollment.models import Certificate
+
+logger = logging.getLogger(__name__)
+
 
 def _pdf_attachment(pdf_bytes, filename):
     return FileResponse(
@@ -63,12 +68,21 @@ class PdfDownloadView(CourseEnrollmentRequiredMixin, View):
             marked = watermark_pdf(base, request.user.name, request.user.email)
             return _pdf_attachment(marked, filename)
 
-        url = issue_watermarked_download(
-            base_key=resource.pdf_ref,
-            user=request.user,
-            resource_id=resource.id,
-            filename=filename,
-        )
+        marked = marcar_pdf(resource.pdf_ref, request.user)
+        try:
+            url = issue_watermarked_download(
+                marked,
+                user=request.user,
+                resource_id=resource.id,
+                filename=filename,
+            )
+        except ERRORES_S3 as exc:
+            # SPEC 12: la copia temporal no se reintenta; el PDF marcado ya está en memoria.
+            logger.warning(
+                'S3 no disponible al guardar la copia con marca de agua del recurso %s; '
+                'se entrega en la respuesta (%s).', resource.id, exc,
+            )
+            return _pdf_attachment(marked, filename)
         return HttpResponseRedirect(url)
 
 def _nombre_certificado(user, course):

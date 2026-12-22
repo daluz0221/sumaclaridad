@@ -86,9 +86,19 @@ def presigned_download_url(key, filename):
     )
 
 
-def issue_watermarked_download(base_key, user, resource_id, filename):
+def marcar_pdf(base_key, user):
+    """PDF base (de S3 o de su copia local pendiente) con la marca de agua del alumno."""
     raw = fetch_base_pdf(base_key)
-    marked = watermark_pdf(raw, user.name, user.email)
+    return watermark_pdf(raw, user.name, user.email)
+
+
+def issue_watermarked_download(marked, user, resource_id, filename):
+    """
+    Guarda en S3 la copia temporal ya marcada y devuelve su URL prefirmada.
+
+    SPEC 12: va aparte de marcar_pdf para que la vista pueda capturar un fallo
+    de S3 aquí y entregar el PDF marcado en la propia respuesta.
+    """
     marked_key = store_watermarked_pdf(marked, user.id, resource_id)
     return presigned_download_url(marked_key, filename)
 
@@ -153,8 +163,8 @@ def mensaje_limite_descarga(certificate):
 
 def entregar_certificado(certificate, filename):
     """
-    Entrega el PDF del certificado (local) o redirige a su URL prefirmada (S3)
-    y fija `ultima_descarga`. Lo comparten la pantalla 08 y Mi cuenta.
+    Entrega el PDF del certificado (local, o copia local pendiente de subir a S3)
+    o redirige a su URL prefirmada (S3) y fija `ultima_descarga`. Lo comparten la pantalla 08 y Mi cuenta.
 
     `ultima_descarga` solo se actualiza si la entrega se preparó sin error, y con
     una actualización condicional: si otra petición descargó el certificado
@@ -162,7 +172,10 @@ def entregar_certificado(certificate, filename):
     """
     from apps.enrollment.models import HORAS_ENTRE_DESCARGAS, Certificate
 
-    if use_local_storage():
+    from apps.documents.models import SubidaPendiente
+
+    # SPEC 12: un certificado pendiente de subir a S3 se entrega desde su copia local.
+    if use_local_storage() or SubidaPendiente.esta_pendiente(certificate.s3_key):
         response = FileResponse(
             BytesIO(read_private(certificate.s3_key)),
             as_attachment=True,

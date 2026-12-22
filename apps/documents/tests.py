@@ -76,8 +76,9 @@ class PdfDownloadGuardTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
     @override_settings(AWS_S3_BUCKET='test-bucket')
+    @patch('apps.documents.views.marcar_pdf', return_value=b'%PDF-marcado')
     @patch('apps.documents.views.issue_watermarked_download', return_value='https://signed.example/file.pdf')
-    def test_matricula_vigente_redirige_a_url_firmada(self, _mock):
+    def test_matricula_vigente_redirige_a_url_firmada(self, _mock, _mock_marcar):
         enrollment = Enrollment.objects.create(user=self.user, course=self.course)
         enrollment.activate()
         self.client.force_login(User.objects.get(email='alum@test.com'))
@@ -834,3 +835,96 @@ class ReintentarAhoraAdminTests(_ConBucketYCarpetaTemporal):
         subida.refresh_from_db()
         self.assertEqual(subida.estado, SubidaPendiente.Estado.AGOTADA)
         self.assertEqual(subida.ultimo_error, 'Falta la copia local.')
+
+
+# SPEC 12 · paso 3: entrega con S3 caído.
+
+class EntregaConS3CaidoTests(_ConBucketYCarpetaTemporal):
+    def setUp(self):
+        super().setUp()
+        self.user = User.objects.create_user(
+            email='caido@test.com', password='Secreta123!', name='Ana Caída',
+            phone='3001234567', position='Jefe',
+        )
+        self.course = Course.objects.create(slug='curso-caido', titulo_es='Curso Caído', is_published=True)
+        self.module = Module.objects.create(
+            course=self.course, slug='unico', order=1, titulo_es='Único', is_published=True,
+        )
+        self.enrollment = Enrollment.objects.create(user=self.user, course=self.course)
+        self.enrollment.activate()
+        self.client.force_login(self.user)
+
+    def test_certificado_pendiente_se_entrega_como_archivo_y_respeta_el_limite(self):
+        cliente = self._usar_s3(_cliente_s3_caido())
+        with self.assertLogs('apps.documents.storage', level='WARNING'):
+            ModuleCompletion.objects.filter(enrollment=self.enrollment).update(
+                estado=ModuleCompletion.Estado.APROBADO,
+            )
+            certificate = self.enrollment.issue_certificate_if_ready()
+        self.assertTrue(SubidaPendiente.esta_pendiente(certificate.s3_key))
+        url = reverse('curso:certificate_download', kwargs={'course_slug': self.course.slug})
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('attachment', response['Content-Disposition'])
+        texto = PdfReader(BytesIO(b''.join(response.streaming_content))).pages[0].extract_text()
+        self.assertIn('Ana Caída', texto)
+        cliente.generate_presigned_url.assert_not_called()
+        certificate.refresh_from_db()
+        self.assertIsNotNone(certificate.ultima_descarga)
+
+        # Segunda descarga antes de 24 horas: vuelve a la pantalla 08, sin archivo.
+        segunda = self.client.get(url)
+        self.assertRedirects(
+            segunda,
+            reverse('curso:module_list', kwargs={'course_slug': self.course.slug}),
+            fetch_redirect_response=False,
+        )
+
+    def test_si_falla_la_copia_marcada_se_entrega_el_pdf_marcado_sin_subida_pendiente(self):
+        cliente = self._usar_s3(MagicMock())
+        cliente.get_object.return_value = {'Body': BytesIO(_minimal_pdf_bytes())}
+        cliente.put_object.side_effect = _error_s3()
+        resource = Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.PDF, order=1, titulo_es='Guía',
+            pdf_ref='pdfs/curso-caido/unico/guia.pdf', is_published=True,
+        )
+        url = reverse('curso:pdf_download', kwargs={
+            'course_slug': self.course.slug, 'module_slug': self.module.slug, 'resource_id': resource.pk,
+        })
+
+        with self.assertLogs('apps.documents.views', level='WARNING'):
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/pdf')
+        self.assertIn('attachment', response['Content-Disposition'])
+        reader = PdfReader(BytesIO(b''.join(response.streaming_content)))
+        for page in reader.pages:
+            self.assertIn('caido@test.com', page.extract_text() or '')
+        cliente.put_object.assert_called_once()
+        self.assertFalse(SubidaPendiente.objects.exists())
+        self.assertFalse((self.raiz / 'tmp').exists())
+
+    def test_pdf_base_pendiente_se_lee_de_la_copia_local(self):
+        cliente = self._usar_s3(MagicMock())
+        cliente.generate_presigned_url.return_value = 'https://signed.example/marcado.pdf'
+        key = 'pdfs/curso-caido/unico/guia.pdf'
+        self._pendiente_con_copia(key, datos=_minimal_pdf_bytes())
+        resource = Resource.objects.create(
+            module=self.module, tipo=Resource.Tipo.PDF, order=1, titulo_es='Guía',
+            pdf_ref=key, is_published=True,
+        )
+        url = reverse('curso:pdf_download', kwargs={
+            'course_slug': self.course.slug, 'module_slug': self.module.slug, 'resource_id': resource.pk,
+        })
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, 'https://signed.example/marcado.pdf')
+        cliente.get_object.assert_not_called()
+        marcado = cliente.put_object.call_args.kwargs['Body']
+        self.assertIn('caido@test.com', PdfReader(BytesIO(marcado)).pages[0].extract_text())
