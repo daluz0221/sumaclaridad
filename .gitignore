@@ -79,3 +79,7 @@ celerybeat.pid
 
 # Docs / PDFs del proyecto
 *.pdf
+
+# SPEC 16: el modelo de la solicitud sí va al repositorio; lo que se envía, no
+!documentos/cliente/*.pdf
+documentos/cliente/envio/

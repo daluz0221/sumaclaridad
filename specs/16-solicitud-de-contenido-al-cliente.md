@@ -109,7 +109,7 @@ class Seccion:
 **1. Confirmaciones rápidas** (lo que más bloquea)
 
 - Número de módulos y su orden. Hoy se cuenta con un curso y unos 3 módulos, sin confirmar.
-- Persona que aprueba los textos y persona que hace la revisión legal.
+- Persona que aprueba los textos. La persona que hace la revisión legal no se pide: ya se sabe quién es (decisión del usuario, 2026-12-22).
 
 **2. Curso**
 
@@ -197,7 +197,7 @@ docker compose exec web python documentos/cliente/generar.py \
 ```
 
 - **Parámetros:** los cuatro o ninguno. Con solo algunos, termina con error y dice cuáles faltan. La fecha tiene formato `AAAA-MM-DD` y no puede ser pasada.
-- **Sin parámetros:** en lugar de los datos aparece "Por confirmar".
+- **Sin parámetros:** la primera página no muestra la fecha límite, el contacto ni el enlace (decisión del usuario, 2026-12-22: la carpeta aún no existe).
 - **Los datos personales no van al repositorio.** Los documentos con parámetros solo se escriben en `envio/`.
 - **Si falta `python-docx`:** termina con error y muestra el comando para instalarlo.
 - El script carga Django (`core.settings`) solo para leer los límites de los modelos. No consulta la base de datos.
@@ -206,7 +206,7 @@ docker compose exec web python documentos/cliente/generar.py \
 ### 3.7 Aspecto
 
 - **PDF** con `reportlab`, en A4: portada, instrucciones, secciones y resumen final. Usa los colores de la marca (`#2C3328`, `#97D45C`, `#F7F4EE`, `#1A1A1A`) y Helvetica, que cubre el español. Lleva número de página.
-- **Primera página:** qué es el documento, los pasos (leer el PDF, rellenar el Word, subir todo a la carpeta), la fecha límite, el contacto y el enlace.
+- **Primera página:** qué es el documento y los pasos (leer el PDF, rellenar el Word, enviar todo). Con parámetros, también la fecha límite, el contacto y el enlace.
 - **Cada dato:** una casilla vacía, el número, el nombre, "Obligatorio" u "Opcional", la explicación, el ejemplo y el límite.
 - **Resumen final:** una página con los datos obligatorios, para comprobar que no falta nada.
 - **Word:** una tabla por dato, con su número, nombre y límite, y una celda vacía debajo. Las fichas repetibles indican "Copia esta ficha por cada módulo" (o pregunta).

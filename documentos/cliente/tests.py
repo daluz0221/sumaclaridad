@@ -1,12 +1,21 @@
+import io
 import re
+import zipfile
+from contextlib import redirect_stderr
+from datetime import date, timedelta
+from importlib.util import find_spec
+from unittest import mock, skipUnless
+from xml.etree import ElementTree
 
 from django.contrib import admin
 from django.db import models
 from django.test import SimpleTestCase
+from pypdf import PdfReader
 
 from apps.contact.models import DatosContacto
 
 from .contenido import EXCLUIDOS, SECCIONES, campo_del_modelo, limite_de
+from .generar import AQUI, INSTALAR_DOCX, Envio, crear_pdf, crear_word, leer_parametros, main
 
 # SPEC 16, 3.7: el cliente no tiene por qué conocerlos.
 TERMINOS_PROHIBIDOS = ('slug', 'seed', 'S3', 'admin', 'Bunny', 'backend')
@@ -132,3 +141,156 @@ class LimiteTests(SimpleTestCase):
 
     def test_un_dato_sin_campo_ni_limite_no_muestra_limite(self):
         self.assertEqual(limite_de(self.dato('1.1')), '')
+
+
+class ParametrosTests(SimpleTestCase):
+    def parametros(self, **cambios):
+        valores = {
+            'fecha-limite': (date.today() + timedelta(days=30)).isoformat(),
+            'contacto-nombre': 'Ana Pérez',
+            'contacto-correo': 'ana@ejemplo.com',
+            'enlace-drive': 'https://ejemplo.com/carpeta',
+            **cambios,
+        }
+        return [f'--{nombre}={valor}' for nombre, valor in valores.items() if valor is not None]
+
+    def error(self, argv):
+        salida = io.StringIO()
+        with redirect_stderr(salida), self.assertRaises(SystemExit) as contexto:
+            leer_parametros(argv)
+        self.assertNotEqual(contexto.exception.code, 0)
+        return salida.getvalue()
+
+    def test_sin_parametros_es_el_modelo(self):
+        envio = leer_parametros([])
+        self.assertTrue(envio.es_modelo)
+        self.assertEqual(envio.carpeta, AQUI)
+
+    def test_con_los_cuatro_va_a_la_carpeta_de_envio(self):
+        envio = leer_parametros(self.parametros())
+        self.assertFalse(envio.es_modelo)
+        self.assertEqual(envio.carpeta, AQUI / 'envio')
+
+    def test_con_algunos_dice_cuales_faltan(self):
+        error = self.error(self.parametros(**{'contacto-correo': None, 'enlace-drive': None}))
+        faltan = error.split('Faltan:')[1]
+        self.assertIn('--contacto-correo', faltan)
+        self.assertIn('--enlace-drive', faltan)
+        self.assertNotIn('--contacto-nombre', faltan)
+        self.assertNotIn('--fecha-limite', faltan)
+
+    def test_un_parametro_vacio_cuenta_como_que_falta(self):
+        self.assertIn('--contacto-nombre', self.error(self.parametros(**{'contacto-nombre': ' '})))
+
+    def test_fecha_mal_escrita_o_pasada(self):
+        ayer = (date.today() - timedelta(days=1)).isoformat()
+        for fecha in ('15/01/2027', '2027-02-30', ayer):
+            with self.subTest(fecha=fecha):
+                self.assertIn('--fecha-limite', self.error(self.parametros(**{'fecha-limite': fecha})))
+
+    def test_hoy_es_una_fecha_valida(self):
+        hoy = date.today()
+        envio = leer_parametros(self.parametros(**{'fecha-limite': hoy.isoformat()}))
+        self.assertEqual(envio.fecha_limite, hoy)
+
+
+class PdfTests(SimpleTestCase):
+    def paginas(self, envio):
+        archivo = io.BytesIO()
+        crear_pdf(archivo, envio)
+        return [pagina.extract_text() for pagina in PdfReader(archivo).pages]
+
+    def test_el_modelo_tiene_todos_los_datos_y_nada_personal(self):
+        paginas = self.paginas(Envio())
+        for rotulo in ('Fecha límite', 'Contacto', 'Carpeta compartida'):
+            with self.subTest(rotulo=rotulo):
+                self.assertNotIn(rotulo, paginas[0])
+        texto = '\n'.join(paginas[2:-1])
+        for dato in DATOS:
+            with self.subTest(dato=dato.numero):
+                self.assertRegex(texto, rf'(?m)^{re.escape(dato.numero)}\s')
+
+    def test_la_primera_pagina_lleva_los_datos_del_envio(self):
+        portada = self.paginas(Envio(
+            fecha_limite=date(2027, 1, 15),
+            contacto_nombre='Ana & Pérez',
+            contacto_correo='ana@ejemplo.com',
+            enlace_drive='https://ejemplo.com/carpeta?a=1&b=2',
+        ))[0]
+        for texto in (
+            '15 de enero de 2027', 'Ana & Pérez', 'ana@ejemplo.com',
+            'https://ejemplo.com/carpeta?a=1&b=2',
+        ):
+            with self.subTest(texto=texto):
+                self.assertIn(texto, portada)
+
+    def test_el_resumen_cabe_en_la_ultima_pagina(self):
+        ultima = self.paginas(Envio())[-1]
+        self.assertIn('Resumen', ultima)
+        for dato in DATOS:
+            with self.subTest(dato=dato.numero):
+                patron = rf'(?m)^{re.escape(dato.numero)}\s'
+                (self.assertRegex if dato.obligatorio else self.assertNotRegex)(ultima, patron)
+
+    def test_la_letra_del_pdf_tiene_todos_los_caracteres(self):
+        """Helvetica solo cubre cp1252: lo demás saldría como un cuadro negro."""
+        for dato in DATOS:
+            with self.subTest(dato=dato.numero):
+                ' '.join(
+                    [dato.nombre, dato.explicacion, dato.ejemplo, dato.bloque, limite_de(dato)]
+                ).encode('cp1252')
+
+
+class SinPythonDocxTests(SimpleTestCase):
+    def test_dice_como_instalarlo_y_no_crea_nada(self):
+        with (
+            mock.patch.dict('sys.modules', {'docx': None}),
+            mock.patch('documentos.cliente.generar.crear_pdf') as pdf,
+            self.assertRaises(SystemExit) as contexto,
+        ):
+            main([])
+        self.assertIn(INSTALAR_DOCX, str(contexto.exception.code))
+        pdf.assert_not_called()
+
+
+@skipUnless(find_spec('docx'), 'python-docx no está instalado: la web no lo necesita.')
+class WordTests(SimpleTestCase):
+    W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+
+    def cuerpo(self, envio):
+        archivo = io.BytesIO()
+        crear_word(archivo, envio)
+        with zipfile.ZipFile(archivo) as word:
+            return ElementTree.fromstring(word.read('word/document.xml'))
+
+    def texto(self, elemento):
+        return ''.join(t.text or '' for t in elemento.iter(f'{self.W}t'))
+
+    def test_una_tabla_por_dato_con_un_hueco_vacio(self):
+        tablas = list(self.cuerpo(Envio()).iter(f'{self.W}tbl'))
+        self.assertEqual(len(tablas), len(DATOS))
+        for dato, tabla in zip(DATOS, tablas):
+            with self.subTest(dato=dato.numero):
+                cabecera, hueco = tabla.iter(f'{self.W}tr')
+                self.assertTrue(
+                    self.texto(cabecera).startswith(f'{dato.numero}  {dato.nombre}')
+                )
+                self.assertIn(limite_de(dato), self.texto(cabecera))
+                self.assertEqual(self.texto(hueco), '')
+
+    def test_las_fichas_dicen_que_se_copian(self):
+        texto = self.texto(self.cuerpo(Envio()))
+        self.assertEqual(texto.count('Copia esta ficha por cada módulo.'), 1)
+        self.assertEqual(texto.count('Copia esta ficha por cada pregunta.'), 1)
+
+    def test_los_datos_del_envio_solo_salen_con_parametros(self):
+        self.assertNotIn('Fecha límite', self.texto(self.cuerpo(Envio())))
+        texto = self.texto(self.cuerpo(Envio(
+            fecha_limite=date(2027, 1, 15),
+            contacto_nombre='Ana Pérez',
+            contacto_correo='ana@ejemplo.com',
+            enlace_drive='https://ejemplo.com/carpeta',
+        )))
+        for dato in ('15 de enero de 2027', 'Ana Pérez · ana@ejemplo.com', 'https://ejemplo.com/carpeta'):
+            with self.subTest(dato=dato):
+                self.assertIn(dato, texto)

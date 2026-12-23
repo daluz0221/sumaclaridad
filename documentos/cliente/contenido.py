@@ -102,12 +102,6 @@ SECCIONES = (
                 'Nombre y apellido, correo@ejemplo.com.',
                 True,
             ),
-            Dato(
-                '1.4', 'Persona que hace la revisión legal',
-                'Nombre y correo del abogado o la abogada que validará los textos legales.',
-                'Nombre y apellido, abogado@ejemplo.com.',
-                True,
-            ),
         ),
     ),
     Seccion(
@@ -696,6 +690,19 @@ SECCIONES = (
             ),
         ),
     ),
+)
+
+
+# Carpeta compartida donde el cliente deja todo: (carpeta, qué va dentro).
+CARPETA_RAIZ = 'Suma Claridad — Contenido'
+CARPETAS = (
+    ('00-documento', ('plantilla-de-contenido.docx, rellenada',)),
+    ('01-curso', ('curso.jpg',)),
+    ('02-modulos/modulo-01', (
+        'modulo-01-video.mp4', 'modulo-01-pdf-01.pdf', 'modulo-01-pdf-02.pdf',
+    )),
+    ('03-inicio', ('inicio-portada.jpg', 'inicio-para-quien-es.jpg', 'inicio-cierre.jpg')),
+    ('04-certificado', ('certificado-firma.png', 'certificado-logo.png')),
 )
 
 
