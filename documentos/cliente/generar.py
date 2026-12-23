@@ -2,10 +2,10 @@
 Crea los documentos para pedir el contenido al cliente (SPEC 16).
 
     python documentos/cliente/generar.py            modelo, sin datos personales
-    python documentos/cliente/generar.py --fecha-limite 2027-01-15 \\
-        --contacto-nombre "…" --contacto-correo "…" --enlace-drive "https://…"
+    python documentos/cliente/generar.py --enlace-drive "https://…"
 
-Con los cuatro parámetros, los documentos quedan en envio/, que git ignora.
+Con el enlace, los documentos quedan en envio/, que git ignora. Se pueden añadir
+--fecha-limite 2027-01-15, --contacto-nombre "…" y --contacto-correo "…".
 """
 import argparse
 import io
@@ -71,7 +71,7 @@ class Envio:
 
     @property
     def es_modelo(self):
-        return self.fecha_limite is None
+        return not self.enlace_drive
 
     @property
     def carpeta(self):
@@ -83,12 +83,15 @@ class Envio:
         return f'{fecha.day} de {MESES[fecha.month - 1]} de {fecha.year}'
 
     @property
-    def contacto_texto(self):
-        return f'{self.contacto_nombre} · {self.contacto_correo}'
+    def rotulos(self):
+        """(rótulo, texto) de lo que se indicó. El enlace va aparte."""
+        contacto = ' · '.join(filter(None, (self.contacto_nombre, self.contacto_correo)))
+        rotulos = [('Fecha límite', self.fecha_texto)] if self.fecha_limite else []
+        return rotulos + ([('Contacto', contacto)] if contacto else [])
 
 
 def leer_parametros(argv=None):
-    """Los cuatro parámetros o ninguno. Si no, termina con error."""
+    """Sin parámetros, el modelo. Con alguno, el enlace es obligatorio."""
     parser = argparse.ArgumentParser(
         description='Crea los documentos para pedir el contenido al cliente.',
         allow_abbrev=False,
@@ -103,11 +106,12 @@ def leer_parametros(argv=None):
         return Envio()
 
     valores = {nombre: (valor or '').strip() for nombre, valor in vars(args).items()}
-    faltan = [f'--{nombre.replace("_", "-")}' for nombre, valor in valores.items() if not valor]
-    if faltan:
-        parser.error(f'indica los cuatro parámetros o ninguno. Faltan: {", ".join(faltan)}')
+    if not valores['enlace_drive']:
+        parser.error('falta --enlace-drive: los demás parámetros solo se usan con él')
 
     texto_fecha = valores.pop('fecha_limite')
+    if not texto_fecha:
+        return Envio(**valores)
     try:
         fecha = datetime.strptime(texto_fecha, '%Y-%m-%d').date()
     except ValueError:
@@ -194,14 +198,13 @@ def _tabla(filas, anchos, *estilos):
 
 
 def _datos_del_envio(envio):
-    """Recuadro de la portada con la fecha, el contacto y el enlace. El modelo no lo lleva."""
+    """Recuadro de la portada con el enlace y, si se indican, la fecha y el contacto."""
     if envio.es_modelo:
         return []
     destino = escape(envio.enlace_drive, {'"': '&quot;'})
     enlace = f'<link href="{destino}"><u>{escape(envio.enlace_drive)}</u></link>'
     datos = [
-        ('Fecha límite', escape(envio.fecha_texto)),
-        ('Contacto', escape(envio.contacto_texto)),
+        *((rotulo, escape(texto)) for rotulo, texto in envio.rotulos),
         ('Carpeta compartida', enlace),
     ]
     filas = [
@@ -227,8 +230,9 @@ def _portada(envio):
         'Lee este PDF. Explica qué necesitamos, con un ejemplo de cada dato.',
         f'Rellena el Word «{NOMBRE_WORD}». Tiene los mismos datos, con los '
         'mismos números.',
-        'Envíanos el Word, las fotos, los vídeos y los demás archivos, ordenados como se '
-        'explica en la página siguiente.',
+        f'{"Envíanos" if envio.es_modelo else "Sube a la carpeta compartida"} el Word, las '
+        'fotos, los vídeos y los demás archivos, ordenados como se explica en la página '
+        'siguiente.',
     ]
     return [
         Spacer(1, 22 * mm),
@@ -593,11 +597,7 @@ def crear_word(destino, envio):
     ):
         documento.add_paragraph(paso, style='List Bullet')
     if not envio.es_modelo:
-        for nombre, valor in (
-            ('Fecha límite', envio.fecha_texto),
-            ('Contacto', envio.contacto_texto),
-            ('Carpeta compartida', envio.enlace_drive),
-        ):
+        for nombre, valor in (*envio.rotulos, ('Carpeta compartida', envio.enlace_drive)):
             parrafo = documento.add_paragraph()
             parrafo.add_run(f'{nombre}: ').bold = True
             parrafo.add_run(valor)

@@ -166,21 +166,18 @@ class ParametrosTests(SimpleTestCase):
         self.assertTrue(envio.es_modelo)
         self.assertEqual(envio.carpeta, AQUI)
 
-    def test_con_los_cuatro_va_a_la_carpeta_de_envio(self):
-        envio = leer_parametros(self.parametros())
-        self.assertFalse(envio.es_modelo)
-        self.assertEqual(envio.carpeta, AQUI / 'envio')
+    def test_con_el_enlace_va_a_la_carpeta_de_envio(self):
+        for argv in (['--enlace-drive=https://ejemplo.com/carpeta'], self.parametros()):
+            with self.subTest(argv=argv):
+                envio = leer_parametros(argv)
+                self.assertFalse(envio.es_modelo)
+                self.assertEqual(envio.carpeta, AQUI / 'envio')
 
-    def test_con_algunos_dice_cuales_faltan(self):
-        error = self.error(self.parametros(**{'contacto-correo': None, 'enlace-drive': None}))
-        faltan = error.split('Faltan:')[1]
-        self.assertIn('--contacto-correo', faltan)
-        self.assertIn('--enlace-drive', faltan)
-        self.assertNotIn('--contacto-nombre', faltan)
-        self.assertNotIn('--fecha-limite', faltan)
-
-    def test_un_parametro_vacio_cuenta_como_que_falta(self):
-        self.assertIn('--contacto-nombre', self.error(self.parametros(**{'contacto-nombre': ' '})))
+    def test_sin_el_enlace_da_error(self):
+        for enlace in (None, ' '):
+            with self.subTest(enlace=enlace):
+                error = self.error(self.parametros(**{'enlace-drive': enlace}))
+                self.assertIn('falta --enlace-drive', error)
 
     def test_fecha_mal_escrita_o_pasada(self):
         ayer = (date.today() - timedelta(days=1)).isoformat()
@@ -223,6 +220,13 @@ class PdfTests(SimpleTestCase):
         ):
             with self.subTest(texto=texto):
                 self.assertIn(texto, portada)
+
+    def test_solo_con_el_enlace_no_salen_la_fecha_ni_el_contacto(self):
+        portada = self.paginas(Envio(enlace_drive='https://ejemplo.com/carpeta'))[0]
+        self.assertIn('https://ejemplo.com/carpeta', portada)
+        self.assertIn('Sube a la carpeta compartida', portada)
+        self.assertNotIn('Fecha límite', portada)
+        self.assertNotIn('Contacto', portada)
 
     def test_el_resumen_cabe_en_la_ultima_pagina(self):
         ultima = self.paginas(Envio())[-1]

@@ -7,10 +7,10 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 
 | Spec | Puntos | Depende de |
 | --- | --- | --- |
-| SPEC 08 — Producción | 17 | Cuentas, dominio y servidor |
+| SPEC 08 — Producción | 17 | Cuentas y servidor |
 | SPEC 14 — Vídeo y restauración en el admin | 21 y 22 | Nada para el 21; cuenta de Bunny para el 22 |
 | SPEC 15 — Ajustes con la maqueta | 16, 19, 20, 23 y 24 | El diseño de la maqueta |
-| SPEC 16 — Contenido y textos del cliente | 13 y 25 | Las respuestas del cliente |
+| SPEC 16b — Borradores de los textos legales | 25 | Los datos de la sección 7 de la solicitud de contenido (SPEC 16) |
 
 ---
 
@@ -226,7 +226,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Se renombra la base de datos local? Con el volumen de Docker ya creado, cambiar `POSTGRES_DB` o `POSTGRES_USER` en `.env` no la renombra: hay que recrearla o migrarla a mano. (Recomendación: usar el nombre nuevo solo en producción, que se crea desde cero.)
   - Al cambiar el slug de un curso cambian sus URL (`/curso/<slug>/`). ¿Hace falta redirigir las anteriores? (Recomendación: no, si se hace antes del go-live.)
   - ¿Va junto con la maquetación de los correos (punto 3) o como un cambio pequeño aparte, antes?
-- **Spec:** SPEC 13 (correos y marca). Resuelto: el nombre anterior ya no está en el asunto, el remitente por defecto (`Suma Claridad <no-reply@sumaclaridad.com>`), `.env.example`, el README, la ayuda de `pdf_ref` ni los tests. La base de datos local no se renombra: el nombre nuevo solo va en `.env.example`. Los cursos con el slug `jefes-a-punto` se cambian a mano desde el admin, sin redirecciones. El dominio definitivo se pide al cliente (punto 13).
+- **Spec:** SPEC 13 (correos y marca). Resuelto: el nombre anterior ya no está en el asunto, el remitente por defecto (`Suma Claridad <no-reply@sumaclaridad.com>`), `.env.example`, el README, la ayuda de `pdf_ref` ni los tests. La base de datos local no se renombra: el nombre nuevo solo va en `.env.example`. Los cursos con el slug `jefes-a-punto` se cambian a mano desde el admin, sin redirecciones. El dominio definitivo ya está decidido (2026-12-22): fijarlo en `DEFAULT_FROM_EMAIL` y `SITE_URL` va en la SPEC 08 (punto 17).
 
 ## 13. PDF para pedir al cliente los datos del curso
 
@@ -246,7 +246,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Otros datos que dependen del cliente (para pedirlos en el mismo envío):**
   - **Página de inicio:** revisar los textos actuales, los datos de portada y del curso, los pasos (máximo 4 por lista) y las preguntas frecuentes. Foto de portada, imagen de "Para quién es" con su descripción y foto de cierre.
   - **Textos legales:** privacidad, términos y consentimiento, para LATAM y España (SPEC 05b). Se cargan en Admin → Textos legales: cada texto, en secciones con título y cuerpo, y con su fecha de vigencia. El consentimiento debe explicar que la página de inicio publica el nombre, la inicial y el cargo de quien deja una opinión.
-  - **Correos y contacto:** dominio y remitente de los correos (sigue pendiente; por defecto, `no-reply@sumaclaridad.com`, SPEC 13), WhatsApp y correo del negocio (punto 10).
+  - **Correos y contacto:** WhatsApp (punto 10). El dominio, el remitente y el correo del negocio no se piden: ya se tienen (2026-12-22).
 - **Preguntas a resolver cuando se haga:**
   - ¿El PDF es solo para leer o tiene campos rellenables? (Recomendación: PDF como lista y un documento editable aparte para los textos largos.)
   - ¿Cómo entrega el cliente los vídeos, los PDF y las fotos: carpeta compartida u otro medio? ¿Con qué nombres de archivo?
@@ -255,7 +255,16 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Hay fecha límite de entrega y una persona de contacto?
   - ¿El contenido real se escribe en el seed o se carga desde el admin? El seed sobrescribe los textos del curso, de sus módulos y de sus recursos cada vez que se ejecuta. (Recomendación de la SPEC 01: cargarlo desde el admin.)
   - ¿El PDF se guarda en el repo o fuera de él?
-- **Spec:** SPEC 16 (contenido y textos del cliente), por escribir.
+- **Spec:** SPEC 16. Resuelto: los documentos están en `documentos/cliente/` y se generan con `generar.py`. Respuestas a las preguntas:
+  - **Formato:** un PDF como lista y un Word con los mismos números para responder.
+  - **Entrega:** carpeta compartida de Google Drive, con la estructura y los nombres de archivo que indica el PDF.
+  - **Fotos:** JPG o PNG de hasta 10 MB, con un mínimo y una orientación distintos para cada una.
+  - **Inglés:** no se pide.
+  - **Fecha límite y contacto:** son parámetros opcionales del script. El enlace de la carpeta es el único necesario para enviar.
+  - **Carga:** desde el admin, con `guia-de-carga.md`. El seed no cambia.
+  - **Repositorio:** solo los modelos, sin datos personales. Los que se envían quedan en `envio/`, que git ignora.
+  - **Textos de la página de inicio:** se piden desde cero.
+  - **Textos legales:** solo se piden los datos. Los borradores los redactamos nosotros en la SPEC 16b.
 
 ## 14. Página de preguntas frecuentes
 
@@ -312,7 +321,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - que Caddy acepte peticiones de al menos 20 MB, para subir los PDF de módulo desde el admin (SPEC 12);
   - integrar el proveedor de correo (SPEC 13) con un motor propio que herede de `MotorCorreo` (`apps/notifications/motores.py`) o por SMTP con `MotorDjango`, siempre con un tiempo de espera máximo: la bienvenida se envía durante el registro;
   - configurar SPF y DKIM del dominio de los correos (SPEC 13);
-  - fijar `DEFAULT_FROM_EMAIL` con el dominio que confirme el cliente, y `CORREO_LUFEP_VALIDACION` (SPEC 13);
+  - fijar `DEFAULT_FROM_EMAIL` con el dominio definitivo, que ya está decidido (2026-12-22), y `CORREO_LUFEP_VALIDACION` (SPEC 13);
   - comprobar tras cada despliegue que llega el correo de verificación (SPEC 13);
   - enviar los cuatro correos a Gmail, Outlook y Apple Mail y revisar cómo se ven (SPEC 13).
 - **Preguntas a resolver cuando se haga la spec:**
@@ -421,10 +430,18 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 
 - **Origen:** SPEC 11.
 - **Fecha:** 2026-12-21
-- **Tipo:** pedido al cliente (no es desarrollo de la plataforma).
+- **Tipo:** redacción de textos legales (no es desarrollo de la plataforma).
 - **Situación actual:** el formulario de contacto usa reCAPTCHA v3 de Google, que recibe la IP y datos del navegador del visitante, y guarda los mensajes (nombre, correo, texto) en la base de datos, con copia al correo del negocio. Los textos de privacidad de LATAM y España no lo mencionan.
-- **Lo que se quiere:** que el cliente añada a la política de privacidad (y, si procede, al consentimiento) de los dos ámbitos:
+- **Lo que se quiere:** añadir a la política de privacidad (y, si procede, al consentimiento) de los dos ámbitos:
   - el uso de reCAPTCHA de Google en el formulario de contacto, con enlace a su política de privacidad y sus términos;
   - qué datos guarda cada mensaje, para qué y durante cuánto tiempo, y cómo pedir su eliminación.
 - **Al publicar el cambio:** si afecta al consentimiento, cambiar su "vigente desde" hace que los alumnos lo vuelvan a aceptar (SPEC 10).
-- **Spec:** SPEC 16 (contenido y textos del cliente), por escribir. Se pide al cliente con el resto de textos legales (punto 13).
+- **Spec:** SPEC 16b (borradores de los textos legales), por escribir. Los borradores los redactamos nosotros y los valida el abogado del cliente. Espera los datos de la sección 7 de la solicitud de contenido (SPEC 16).
+
+## 26. Firma y logotipo en el certificado
+
+- **Origen:** SPEC 16.
+- **Fecha:** 2026-12-23
+- **Situación actual:** el certificado no muestra firma ni logotipo. La solicitud de contenido pide al cliente el nombre y el cargo de quien firma, la imagen de la firma y el logotipo (sección 6, datos opcionales).
+- **Lo que se quiere:** añadirlos al diseño del certificado cuando el cliente los entregue.
+- **Spec:** sin asignar. Espera los archivos del cliente.

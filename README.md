@@ -144,6 +144,31 @@ Los alumnos escriben su opinión sobre el curso (20 a 600 caracteres) en `/accou
 
 Las reglas están en `apps/reviews/services.py`.
 
+## Contenido del cliente
+Dos documentos para pedir al cliente, en un solo envío, todos los textos, archivos y datos que faltan. Están en `documentos/cliente/`:
+- `solicitud-de-contenido.pdf`: la lista de lo que se pide, con explicación, ejemplo, límite y si es obligatorio.
+- `plantilla-de-contenido.docx`: los mismos datos, con los mismos números y un hueco para cada respuesta.
+
+Los dos salen de `contenido.py`. Si cambia lo que se pide, se edita ese archivo y se vuelven a generar: no se editan a mano. Los límites de caracteres se leen de los modelos.
+
+```sh
+# Una vez, y de nuevo si se recrea el contenedor: la web no necesita python-docx
+docker compose exec web pip install -r documentos/cliente/requirements.txt
+
+# Modelo, sin datos personales: actualiza los dos documentos del repositorio
+docker compose exec web python documentos/cliente/generar.py
+
+# Para enviar: los deja en documentos/cliente/envio/
+docker compose exec web python documentos/cliente/generar.py \
+  --enlace-drive "https://…"
+```
+
+- **Parámetros:** para enviar basta con `--enlace-drive`. Con él se pueden añadir `--fecha-limite 2027-01-15` (no puede ser pasada), `--contacto-nombre` y `--contacto-correo`.
+- **Los documentos con datos personales no van al repositorio.** Quedan en `envio/`, que git ignora. El enlace de la carpeta daría acceso al contenido de pago.
+- **Carpeta de Google Drive:** se crea a mano y se comparte solo con las personas que tengan que usarla. Su estructura y los nombres de archivo están en la segunda página del PDF.
+- **Cuando llegue el contenido:** `documentos/cliente/guia-de-carga.md` dice en qué pantalla del admin va cada respuesta. Después no hay que volver a ejecutar `seed_suma_claridad`, porque sobrescribe los textos.
+- **Test:** si se añade al admin un campo de texto en español que no está en `contenido.py`, un test falla. Hay que pedirlo o añadirlo a `EXCLUIDOS` con su motivo.
+
 ## Textos legales
 Política de privacidad, términos y condiciones y consentimiento de datos, para LATAM y España: seis textos en `/legal/<documento>/<ámbito>/` (por ejemplo, `/legal/terminos/espana/`).
 - **Admin → Textos legales.** Los seis los crea la migración `pages.0005`, sin publicar. Se editan, pero no se añaden ni se borran.
@@ -235,7 +260,7 @@ Hay un quinto correo, técnico, que no ve ningún alumno: la verificación al de
   - copia del contacto: el mensaje queda guardado sin copia.
   - Los fallos de recuperar contraseña, bienvenida y copia del contacto quedan en el log.
 - **En local** salen por la consola de `web` (`docker compose logs web`), porque `EMAIL_BACKEND` es el de consola.
-- **Remitente:** `DEFAULT_FROM_EMAIL` en `.env`. Por defecto, `Suma Claridad <no-reply@sumaclaridad.com>`. El dominio está pendiente de que lo confirme el cliente: si es otro, solo cambia esta variable.
+- **Remitente:** `DEFAULT_FROM_EMAIL` en `.env`. Por defecto, `Suma Claridad <no-reply@sumaclaridad.com>`.
 - **Enlaces:** usan `SITE_URL`, salvo el de recuperar contraseña, que usa el dominio de la petición.
 
 **Integrar un proveedor externo:** los correos no dependen del proveedor, sino de la interfaz `MotorCorreo` (`apps/notifications/motores.py`).
