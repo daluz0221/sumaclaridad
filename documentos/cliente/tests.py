@@ -294,3 +294,10 @@ class WordTests(SimpleTestCase):
         for dato in ('15 de enero de 2027', 'Ana Pérez · ana@ejemplo.com', 'https://ejemplo.com/carpeta'):
             with self.subTest(dato=dato):
                 self.assertIn(dato, texto)
+
+
+class GuiaDeCargaTests(SimpleTestCase):
+    def test_dice_donde_va_cada_dato(self):
+        guia = (AQUI / 'guia-de-carga.md').read_text(encoding='utf-8')
+        filas = re.findall(r'(?m)^\| (\d+\.\d+) \| ([^|]+) \| [^|]+ \| [^|]+ \|$', guia)
+        self.assertEqual(filas, [(dato.numero, dato.nombre) for dato in DATOS])
