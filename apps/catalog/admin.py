@@ -2,12 +2,15 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.forms.models import BaseInlineFormSet
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
 
 from apps.documents.imagenes import ImagenWebPField
 from apps.documents.models import SubidaPendiente
 from apps.documents.services import is_s3_pdf_key
+from apps.media_video.models import DIAS_RESTAURABLE
+from apps.media_video.services import contar_videos
 from core.soft_delete_admin import SoftDeleteAdminMixin
 
 from .forms import ResourceAdminForm
@@ -158,8 +161,40 @@ class ModuleInline(admin.TabularInline):
     show_change_link = True
 
 
+class AvisoVideosMixin:
+    """SPEC 14 · la confirmación de eliminar avisa de los vídeos que se borrarán de Bunny.
+
+    El texto lo muestran las plantillas de `templates/admin/catalog/`.
+    """
+
+    def recursos_que_se_eliminan(self, objs):
+        raise NotImplementedError
+
+    def aviso_videos(self, objs):
+        total = contar_videos(self.recursos_que_se_eliminan(objs))
+        if not total:
+            return ''
+        return (
+            f'{total} vídeo(s) se borrarán de Bunny dentro de {DIAS_RESTAURABLE} días. '
+            'Hasta entonces puedes restaurarlos.'
+        )
+
+    def render_delete_form(self, request, context):
+        context['aviso_videos'] = self.aviso_videos([context['object']])
+        return super().render_delete_form(request, context)
+
+    def response_action(self, request, queryset):
+        response = super().response_action(request, queryset)
+        # La confirmación de «Eliminar seleccionados»; aún no se ha pintado.
+        if isinstance(response, TemplateResponse) and 'deletable_objects' in response.context_data:
+            response.context_data['aviso_videos'] = self.aviso_videos(
+                list(response.context_data['queryset']),
+            )
+        return response
+
+
 @admin.register(Course)
-class CourseAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+class CourseAdmin(AvisoVideosMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
     formfield_overrides = {models.ImageField: {'form_class': ImagenWebPField}}
     list_display = ('titulo_es', 'slug', 'is_published')
     list_filter = ('is_published',)
@@ -176,6 +211,9 @@ class CourseAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     )
     inlines = [ModuleInline]
 
+    def recursos_que_se_eliminan(self, objs):
+        return Resource.objects.filter(module__course__in=objs, module__deleted_at__isnull=True)
+
     def motivos_no_eliminable(self, objs):
         motivos = []
         for course in objs:
@@ -186,13 +224,16 @@ class CourseAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Module)
-class ModuleAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+class ModuleAdmin(AvisoVideosMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
     list_display = ('titulo_es', 'course', 'order', 'is_published')
     list_filter = ('course', 'is_published')
     search_fields = ('titulo_es', 'slug', 'course__titulo_es')
     prepopulated_fields = {'slug': ('titulo_es',)}
     autocomplete_fields = ('course',)
     inlines = [ResourceInline]
+
+    def recursos_que_se_eliminan(self, objs):
+        return Resource.objects.filter(module__in=objs)
 
     def motivos_no_eliminable(self, objs):
         """El último módulo publicado de un curso publicado, contando todos los elegidos a la vez."""
@@ -216,7 +257,7 @@ class ModuleAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Resource)
-class ResourceAdmin(EstadoPdfMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
+class ResourceAdmin(EstadoPdfMixin, AvisoVideosMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
     form = ResourceAdminForm
     list_display = ('titulo_es', 'tipo', 'module', 'order', 'is_published')
     list_filter = ('tipo', 'is_published', 'module__course')
@@ -236,3 +277,6 @@ class ResourceAdmin(EstadoPdfMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
         'is_published',
     )
     readonly_fields = ('estado_pdf',)
+
+    def recursos_que_se_eliminan(self, objs):
+        return Resource.objects.filter(pk__in=[obj.pk for obj in objs])

@@ -1,0 +1,6 @@
+{% extends "admin/delete_selected_confirmation.html" %}
+
+{% block content %}
+{% if aviso_videos and not protected and not perms_lacking %}<p class="errornote">{{ aviso_videos }}</p>{% endif %}
+{{ block.super }}
+{% endblock content %}

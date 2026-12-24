@@ -10,12 +10,13 @@ from django.utils import timezone
 from apps.catalog.models import Resource
 
 from . import bunny
-from .models import Video
+from .models import DIAS_RESTAURABLE, SUBIDA_ABANDONADA, Video
 
 logger = logging.getLogger(__name__)
 
 ERROR_AL_PROCESAR = 'Bunny no pudo procesar el vídeo.'
 ERROR_NO_EXISTE = 'El vídeo ya no existe en Bunny.'
+ERROR_ABANDONADA = 'La subida no terminó.'
 
 
 def is_bunny_video_id(value):
@@ -143,3 +144,126 @@ def _aplicar_error(video, motivo):
     video.ultimo_error = motivo
     video.save(update_fields=['estado', 'ultimo_error'])
     marcar_para_borrar(video, timezone.now())
+
+
+# SPEC 14 · abandonados, recursos eliminados y borrados: los usa `sincronizar_videos`.
+
+def subidas_abandonadas():
+    return Video.objects.filter(
+        estado=Video.Estado.SUBIENDO, creado__lte=timezone.now() - SUBIDA_ABANDONADA,
+    )
+
+
+def abandonar_subida(pk):
+    """Pasa a error una subida que no terminó. False si ya no está subiendo."""
+    with transaction.atomic():
+        video = (
+            subidas_abandonadas().select_for_update(skip_locked=True).filter(pk=pk).first()
+        )
+        if video is None:
+            return False
+        _aplicar_error(video, ERROR_ABANDONADA)
+    return True
+
+
+def _esta_en_uso(guid):
+    """¿Algún recurso, activo o eliminado, tiene ese identificador?"""
+    return Resource.all_objects.filter(video_ref=guid).exists()
+
+
+def _videos_sin_marcar(resource):
+    return (
+        Video.objects.filter(resource=resource, borrar_desde__isnull=True)
+        .exclude(estado=Video.Estado.BORRADO)
+    )
+
+
+def recursos_eliminados_vencidos():
+    """Recursos que ya pasaron el margen para restaurarlos con su vídeo."""
+    return Resource.all_objects.filter(
+        deleted_at__lte=timezone.now() - timedelta(days=DIAS_RESTAURABLE),
+    )
+
+
+def guids_por_retirar(resource):
+    """Identificadores de Bunny de un recurso eliminado que no usa ningún otro recurso."""
+    guids = set(_videos_sin_marcar(resource).values_list('guid', flat=True))
+    if is_bunny_video_id(resource.video_ref):
+        guids.add(resource.video_ref)
+    en_otros = (
+        Resource.all_objects.filter(video_ref__in=guids).exclude(pk=resource.pk)
+        .values_list('video_ref', flat=True)
+    )
+    return guids - set(en_otros)
+
+
+def retirar_videos(pk):
+    """Vacía `video_ref` de un recurso eliminado hace tiempo y marca sus vídeos para borrar."""
+    with transaction.atomic():
+        # Bloqueado y comprobado otra vez: alguien puede estar restaurándolo ahora.
+        recurso = (
+            recursos_eliminados_vencidos().select_for_update(skip_locked=True)
+            .filter(pk=pk).first()
+        )
+        if recurso is None:
+            return
+        ahora = timezone.now()
+        video = video_de_guid(recurso.video_ref, recurso)
+        if video is not None:
+            recurso.video_ref = ''
+            recurso.save(update_fields=['video_ref'])
+            if not _esta_en_uso(video.guid):
+                marcar_para_borrar(video, ahora)
+        for otro in _videos_sin_marcar(recurso):
+            if not _esta_en_uso(otro.guid):
+                marcar_para_borrar(otro, ahora)
+
+
+def videos_por_borrar():
+    return (
+        Video.objects.filter(borrar_desde__lte=timezone.now())
+        .exclude(estado=Video.Estado.BORRADO)
+    )
+
+
+def borrar_en_bunny(pk):
+    """
+    Borra en Bunny un vídeo con la fecha de borrado cumplida.
+
+    True si se borró, False si Bunny falló (se reintenta en la siguiente ejecución) y
+    None si no había que borrarlo: lo tiene otra ejecución o lo usa algún recurso.
+    """
+    with transaction.atomic():
+        video = videos_por_borrar().select_for_update(skip_locked=True).filter(pk=pk).first()
+        if video is None:
+            return None
+        if _esta_en_uso(video.guid):
+            video.borrar_desde = None
+            video.save(update_fields=['borrar_desde'])
+            return None
+        try:
+            bunny.borrar_video(video.guid)
+        except bunny.ErrorBunny as exc:
+            logger.warning('No se pudo borrar en Bunny el vídeo %s: %s', video.guid, exc)
+            video.ultimo_error = str(exc)
+            video.save(update_fields=['ultimo_error'])
+            return False
+        video.estado = Video.Estado.BORRADO
+        video.borrado_en = timezone.now()
+        video.save(update_fields=['estado', 'borrado_en'])
+        return True
+
+
+def contar_videos(recursos):
+    """Vídeos que se borrarían de Bunny al eliminar `recursos`, sin los que usan otros."""
+    pks = list(recursos.values_list('pk', flat=True))
+    guids = {
+        ref for ref in recursos.values_list('video_ref', flat=True) if is_bunny_video_id(ref)
+    }
+    guids.update(
+        Video.objects.filter(resource__in=pks, borrar_desde__isnull=True)
+        .exclude(estado=Video.Estado.BORRADO)
+        .values_list('guid', flat=True)
+    )
+    en_otros = Resource.all_objects.filter(video_ref__in=guids).exclude(pk__in=pks)
+    return len(guids - set(en_otros.values_list('video_ref', flat=True)))
