@@ -2,7 +2,7 @@
 {% comment %}
   Pantalla 09 · Detalle de módulo (maqueta_sumaclaridad/09-modulo.html).
   Contexto (ModuleDetailView): num, completado, no_publicado, module_intro, video_item,
-  texto_items, pdf_items, prev_item, next_item, sheet_items, course_titulo.
+  video_en_preparacion, texto_items, pdf_items, prev_item, next_item, sheet_items, course_titulo.
   La barra del curso (course-bar) va en before_main, fuera de <main>, como en la maqueta.
 {% endcomment %}
 {% block title %}{{ num }} · {{ module_titulo }}{% endblock %}
@@ -94,6 +94,8 @@
           <p class="meta" style="margin:0">Solo reproducción en línea</p>
         </figcaption>
       </figure>
+    {% elif video_en_preparacion %}
+      <p class="mod-empty">El vídeo se está preparando. Vuelve en unos minutos.</p>
     {% else %}
       <p class="mod-empty">Este módulo todavía no tiene vídeo.</p>
     {% endif %}

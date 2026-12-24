@@ -54,6 +54,15 @@ def build_embed_url(video_id, now_ts=None):
 
 # SPEC 14 · estado de los vídeos subidos desde el admin.
 
+def se_esta_preparando(resource):
+    """Sin vídeo en uso y con uno procesándose. Lee la base de datos: no llama a Bunny."""
+    if is_bunny_video_id(resource.video_ref):
+        return False
+    return Video.objects.filter(
+        resource=resource, estado=Video.Estado.PROCESANDO, borrar_desde__isnull=True,
+    ).exists()
+
+
 def marcar_para_borrar(video, cuando):
     """`sincronizar_videos` lo borrará en Bunny a partir de `cuando`. No retrasa una fecha anterior."""
     if video.estado == Video.Estado.BORRADO:

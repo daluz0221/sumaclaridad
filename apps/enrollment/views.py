@@ -8,7 +8,7 @@ from apps.enrollment.mixins import CourseEnrollmentRequiredMixin
 from apps.enrollment.models import Certificate, Enrollment, ModuleCompletion
 
 from apps.documents.services import fecha_hora_larga, is_s3_pdf_key
-from apps.media_video.services import build_embed_url
+from apps.media_video.services import build_embed_url, se_esta_preparando
 
 def _lang(user):
     return get_content_language(user)
@@ -180,6 +180,8 @@ class ModuleDetailView(CourseEnrollmentRequiredMixin, DetailView):
         published_videos = [v for v in videos if v.is_published]
         video = published_videos[0] if published_videos else (videos[0] if videos else None)
         context['video_item'] = pack([video])[0] if video else None
+        # SPEC 14: aún no hay vídeo en uso y el primero se está procesando en Bunny.
+        context['video_en_preparacion'] = video is not None and se_esta_preparando(video)
 
         entries = _module_entries(self.course, self.request.user, lang, self.enrollment)
         index = next(i for i, e in enumerate(entries) if e['module'].pk == self.object.pk)

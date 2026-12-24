@@ -1202,6 +1202,54 @@ class VideoPosterMaquetaTests(TestCase):
         self.assertContains(response, 'Este módulo todavía no tiene vídeo.')
         self.assertNotContains(response, 'data-video-play')
 
+    def test_estado_del_video_subido_desde_el_admin(self):
+        """SPEC 14, 3.7. La página lee la base de datos: nunca llama a Bunny."""
+        from unittest.mock import patch
+
+        from apps.media_video.models import Video
+
+        VIDEO, PREPARANDO, SIN_VIDEO = (
+            'data-video-play',
+            'El vídeo se está preparando. Vuelve en unos minutos.',
+            'Este módulo todavía no tiene vídeo.',
+        )
+        casos = (
+            (self.VIDEO_ID, None, VIDEO),
+            (self.VIDEO_ID, 'procesando', VIDEO),
+            (self.VIDEO_ID, 'error', VIDEO),
+            ('', 'procesando', PREPARANDO),
+            ('pending://m1-video', 'procesando', PREPARANDO),
+            ('', None, SIN_VIDEO),
+            ('', 'subiendo', SIN_VIDEO),
+            ('', 'error', SIN_VIDEO),
+        )
+        with override_settings(BUNNY_API_KEY='clave'), \
+                patch('apps.media_video.bunny.urlopen') as urlopen:
+            for video_ref, estado, esperado in casos:
+                with self.subTest(video_ref=video_ref, estado=estado):
+                    self.video.video_ref = video_ref
+                    self.video.save()
+                    Video.objects.all().delete()
+                    if estado:
+                        Video.objects.create(resource=self.video, guid='nuevo', estado=estado)
+                    response = self.client.get(self.url)
+                    for texto in (VIDEO, PREPARANDO, SIN_VIDEO):
+                        comprobar = (
+                            self.assertContains if texto == esperado else self.assertNotContains
+                        )
+                        comprobar(response, texto)
+        urlopen.assert_not_called()
+
+    def test_un_video_que_se_va_a_borrar_no_se_anuncia(self):
+        from apps.media_video.models import Video
+
+        self.video.video_ref = ''
+        self.video.save()
+        Video.objects.create(
+            resource=self.video, guid='v', estado='procesando', borrar_desde=timezone.now(),
+        )
+        self.assertContains(self.client.get(self.url), 'Este módulo todavía no tiene vídeo.')
+
 
 class SinAppCssTests(TestCase):
     """SPEC 06b, paso 8: app.css ya no existe y ninguna página lo carga."""
