@@ -8,7 +8,6 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 | Spec | Puntos | Depende de |
 | --- | --- | --- |
 | SPEC 08 — Producción | 17 | Cuentas y servidor |
-| SPEC 14 — Vídeo y restauración en el admin | 21 y 22 | Nada para el 21; cuenta de Bunny para el 22 |
 | SPEC 15 — Ajustes con la maqueta | 16, 19, 20, 23 y 24 | El diseño de la maqueta |
 | SPEC 16b — Borradores de los textos legales | 25 | Los datos de la sección 7 de la solicitud de contenido (SPEC 16) |
 
@@ -323,7 +322,9 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - configurar SPF y DKIM del dominio de los correos (SPEC 13);
   - fijar `DEFAULT_FROM_EMAIL` con el dominio definitivo, que ya está decidido (2026-12-22), y `CORREO_LUFEP_VALIDACION` (SPEC 13);
   - comprobar tras cada despliegue que llega el correo de verificación (SPEC 13);
-  - enviar los cuatro correos a Gmail, Outlook y Apple Mail y revisar cómo se ven (SPEC 13).
+  - enviar los cuatro correos a Gmail, Outlook y Apple Mail y revisar cómo se ven (SPEC 13);
+  - programar `sincronizar_videos` cada 5 minutos (SPEC 14) y vigilar su código de salida: 1 si falló alguna llamada a Bunny. Sin él, no se borra nada en Bunny y los vídeos subidos no pasan a "listo" solos;
+  - fijar `BUNNY_API_KEY` con la clave de una librería de Bunny propia de producción (SPEC 14).
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Dónde corre: cron del servidor, un servicio cron en Docker o el planificador del proveedor de hosting?
   - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
@@ -378,7 +379,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Una comprobación genérica en `core/soft_delete.py`, a partir de las `UniqueConstraint` con condición de cada modelo, o una por modelo?
   - Si un hijo de la cascada choca, ¿no se restaura nada o se restaura todo menos ese hijo?
-- **Spec:** SPEC 14 (vídeo y restauración en el admin), por escribir.
+- **Spec:** SPEC 14 (vídeo y restauración en el admin). Resuelto: comprobación genérica en `core/soft_delete.py`, a partir de las `UniqueConstraint` de cada modelo, para el registro y lo que vuelve con él en cascada. Si algo choca, no se restaura nada y el admin muestra el motivo. También se comprueba la regla de un solo vídeo publicado por módulo.
 
 ## 22. Subir el vídeo desde el admin y procesarlo en Bunny
 
@@ -401,7 +402,7 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - ¿Tamaño y formatos máximos?
   - ¿`video_ref` queda visible como solo lectura? ¿Qué pasa con los valores `pending://` y los identificadores ya escritos a mano?
   - ¿Comparte patrón de subida directa con los PDF y las imágenes de la SPEC 12? Respuesta de la SPEC 12: no. Los PDF (hasta 20 MB) y las imágenes (hasta 10 MB) se suben a través de Django, así que no hay un patrón de subida directa que compartir.
-- **Spec:** SPEC 14 (vídeo y restauración en el admin), por escribir. Va aparte de la SPEC 12 porque Bunny tiene otra API, otras credenciales y otro flujo.
+- **Spec:** SPEC 14 (vídeo y restauración en el admin). Resuelto: subida directa del navegador a Bunny por TUS desde la página del recurso, con una firma del servidor, sin webhook ni cola de tareas (MP4, MOV, MKV y WebM de hasta 5 GB). El estado se consulta desde el admin y con el comando `sincronizar_videos`. Se puede publicar un recurso con el vídeo sin terminar, y el alumno ve un aviso. Al reemplazarlo, el anterior sigue hasta que el nuevo está listo. Los reemplazados, los fallidos y los de recursos eliminados hace más de 30 días se borran en Bunny. `video_ref` queda oculto; los identificadores escritos a mano y los `pending://` siguen funcionando. Va aparte de la SPEC 12 porque Bunny tiene otra API, otras credenciales y otro flujo.
 
 ## 23. Diseño de la pantalla «Acepta el consentimiento vigente» en la maqueta
 

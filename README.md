@@ -99,6 +99,48 @@ Todo lo que se guarda de forma permanente va al bucket `AWS_S3_BUCKET`: certific
 
 **Acción "Reintentar ahora"** (Admin → Subidas pendientes a S3): un intento en el momento sobre las pendientes y agotadas seleccionadas. Si sale bien, pasa a `subida`. Si falla, vuelve a `pendiente` con un ciclo nuevo de 20 intentos.
 
+## Vídeo
+Los vídeos de los módulos están en Bunny Stream. Se suben desde el admin, sin entrar en el panel de Bunny ni copiar identificadores.
+
+**Configuración:** `BUNNY_LIBRARY_ID` y `BUNNY_API_KEY` (la API key de la librería de Stream, no la de la cuenta) para subir, consultar y borrar. `BUNNY_TOKEN_SECURITY_KEY` firma la URL del reproductor. Sin las dos primeras, el admin funciona y el panel indica qué falta.
+
+**Una librería por entorno.** El comando `sincronizar_videos` borra vídeos en Bunny. Si copias la base de datos de producción a local, no lo lances allí con la clave real: borraría vídeos de producción.
+
+**Subir un vídeo:** Admin → Resources → recurso de tipo Vídeo ya guardado → panel "Vídeo". En la tabla del módulo, la columna "Vídeo" muestra el estado y enlaza a esa página.
+- MP4, MOV, MKV o WebM de hasta 5 GB. Necesita JavaScript y no depende del botón "Guardar".
+- El archivo va del navegador a Bunny (TUS, con `static/js/vendor/tus.min.js`), sin pasar por Django. El servidor solo genera una firma que sirve para ese vídeo y caduca a las 24 horas. La API key no sale del servidor.
+- Si se corta la conexión, continúa sola al volver (hasta unos 5 minutos de corte). Al cerrar o recargar la página, hay que empezar de nuevo.
+- Cuando termina la subida se puede cerrar la página: Bunny procesa el vídeo por su cuenta.
+
+**Estados:** subiendo, procesando, listo, error y borrado. Se actualizan con la página del recurso abierta o con el comando. El registro completo está en Admin → Vídeos en Bunny, de solo lectura.
+- `Resource.video_ref` es el vídeo que ve el alumno. No se ve en el admin y se rellena solo cuando el vídeo queda listo. Los identificadores escritos a mano y los `pending://` anteriores siguen funcionando.
+- **El alumno**, si aún no hay vídeo y el primero se está procesando, ve "El vídeo se está preparando. Vuelve en unos minutos.". La página del alumno nunca llama a Bunny.
+- **Una subida cancelada** o interrumpida sale como "Subiendo" hasta que el comando la da por abandonada, a las 48 horas. Mientras tanto se puede subir otro vídeo.
+
+**Reemplazar:** el alumno sigue viendo el vídeo anterior hasta que el nuevo está listo. Si el nuevo falla, el anterior se queda.
+
+**Borrado en Bunny.** No se puede deshacer, y solo lo hace el comando:
+
+| Vídeo | Se borra |
+| --- | --- |
+| Fallido o abandonado (48 horas subiendo) | En la siguiente ejecución |
+| Reemplazado | Pasado `BUNNY_EMBED_TOKEN_TTL` (1 hora) |
+| De un recurso eliminado, también con su módulo o su curso | A los 30 días. Hasta entonces, restaurarlo recupera el vídeo |
+
+Un vídeo que usa otro recurso no se borra. La confirmación de eliminar avisa de cuántos vídeos se borrarán. Pasados los 30 días, el recurso se puede restaurar, pero vuelve sin vídeo.
+
+**Comando `sincronizar_videos`:** actualiza los estados y hace los borrados.
+
+  docker compose exec web python manage.py sincronizar_videos
+
+- **Frecuencia prevista:** cada 5 minutos. La programación llega con la SPEC 08. Hasta entonces se lanza a mano. Sin él, nada se borra, y un vídeo subido solo pasa a "listo" al abrir la página de su recurso.
+- **Simulación:** `--dry-run` lista lo que consultaría, marcaría y borraría, sin llamar a Bunny ni cambiar nada.
+- **Resumen:** "Listos: N. En proceso: N. Con error: N. Borrados: N. Fallos de conexión: N.".
+- **Código de salida 1** si falló alguna llamada a Bunny; se reintenta en la siguiente ejecución. Un vídeo que Bunny no pudo procesar no cuenta como fallo: se ve en el admin. Sin configurar Bunny, no hace nada y termina con 0.
+- Dos ejecuciones a la vez no se pisan (bloqueo por fila).
+
+El cliente de la API está en `apps/media_video/bunny.py`, las reglas en `apps/media_video/services.py` y el panel en `apps/catalog/video_admin.py`.
+
 ## Diseño visual: la maqueta es la fuente de la verdad
 El diseño de la plataforma sale de `maqueta_sumaclaridad/` (HTML, CSS y JS estáticos). Ante cualquier duda visual, manda la maqueta.
 - `static/css/styles.css` es una **copia byte a byte** de `maqueta_sumaclaridad/css/styles.css`. No se edita en Django: si cambia la maqueta, se vuelve a copiar.
@@ -322,6 +364,8 @@ Todo lo que se puede eliminar se marca y deja de verse; no se borra de la base.
 - **Qué entra:** usuarios, cursos, módulos, recursos, matrículas, avances, certificados, opiniones, datos/pasos/preguntas de la Home, secciones legales, y los correos enviados (recuperación de contraseña, aviso de caducidad, bienvenida y verificación).
 - **Qué no se borra:** la página de inicio, la configuración de opiniones y los seis textos legales. El admin no deja eliminarlos.
 - **Admin:** el listado muestra solo los activos. El filtro «Eliminado» enseña los retirados. La acción «Restaurar seleccionados» los recupera, junto con lo que se eliminó en la misma cascada.
+- **Si la restauración choca** con otro registro activo (mismo slug de curso o de módulo, misma matrícula, mismo avance, o un segundo vídeo publicado en el módulo), no se restaura y el admin muestra el motivo. Si choca algo de su cascada, no se restaura nada: hay que resolver el choque antes. Los demás registros elegidos sí se restauran.
+- **Vídeos:** los de un recurso eliminado se borran de Bunny a los 30 días (ver "Vídeo").
 - **Cascada:** al eliminar un curso se marcan sus módulos, recursos, matrículas y avances, y el curso queda sin publicar. Al eliminar un usuario se marcan sus matrículas y opiniones, y la cuenta queda inactiva.
 - **Los certificados no entran en la cascada:** siguen vivos aunque se elimine su curso, su matrícula o su usuario. Solo se eliminan si el admin los elimina directamente.
 - **Unicidad:** el slug del curso y el del módulo solo tienen que ser únicos entre los registros activos. El email de un usuario eliminado sigue reservado: Django exige que el campo de acceso sea único.
@@ -329,7 +373,7 @@ Todo lo que se puede eliminar se marca y deja de verse; no se borra de la base.
 - **Historial de consentimientos (`ConsentimientoAceptado`):** no se elimina nunca, ni en la cascada del usuario. Es la prueba legal de quién aceptó qué versión y cuándo.
 - **Intentos de acceso (axes):** borrar un `AccessAttempt` en el admin, o con `limpiar_intentos_acceso`, es un borrado real.
 
-La regla está en `core/soft_delete.py`. El admin usa `core/soft_delete_admin.py`.
+La regla está en `core/soft_delete.py`. El admin usa `core/soft_delete_admin.py`. La comprobación al restaurar sale de las `UniqueConstraint` de cada modelo con la condición `deleted_at__isnull=True`: una restricción nueva queda cubierta sin escribir código.
 
 ## Tests
 docker compose exec web python manage.py test

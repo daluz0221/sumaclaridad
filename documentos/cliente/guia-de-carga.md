@@ -39,13 +39,13 @@ Se repite por cada módulo. El vídeo, el texto y cada PDF son filas distintas d
 | 3.2 | Introducción del módulo | Modules → módulo | Intro es |
 | 3.3 | Resumen para la página de inicio | Modules → módulo | Resumen es |
 | 3.4 | Título del vídeo | Modules → módulo → Resources, fila de tipo Vídeo | Titulo es |
-| 3.5 | Vídeo | Modules → módulo → Resources, fila de tipo Vídeo | Video ref |
+| 3.5 | Vídeo | Resources → recurso de tipo Vídeo ya guardado | Vídeo (botón «Subir vídeo») |
 | 3.6 | Título del texto de apoyo | Modules → módulo → Resources, fila de tipo Texto | Titulo es |
 | 3.7 | Texto de apoyo | Modules → módulo → Resources, fila de tipo Texto | Texto es |
 | 3.8 | Títulos de los PDF | Modules → módulo → Resources, una fila de tipo PDF por archivo | Titulo es |
 | 3.9 | Archivos PDF | Modules → módulo → Resources, una fila de tipo PDF por archivo | Archivo PDF |
 
-- **Vídeo:** se sube a Bunny y su identificador se copia en «Video ref». Será así hasta que exista la SPEC 14.
+- **Vídeo:** primero se guarda la fila de tipo Vídeo en el módulo. Después, su enlace «Subir vídeo» lleva a la página del recurso, donde se sube el archivo. No cierres esa página hasta que termine la subida.
 - **Módulo de ejemplo:** el seed crea «Bienvenida e introducción». Reutilízalo para un módulo real o despublícalo cuando haya otro publicado. No dejes textos que empiecen por `STUB`.
 
 ## 4. Página de inicio
