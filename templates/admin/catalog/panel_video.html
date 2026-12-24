@@ -1,0 +1,18 @@
+<div data-video-panel="{{ config }}">
+  <p data-video-estado role="status">{{ estado }}</p>
+  <noscript><p>Para subir vídeos hace falta JavaScript. Actívalo en el navegador y recarga la página.</p></noscript>
+  <div data-video-elegir hidden>
+    <input type="file" accept="{{ accept }}" aria-label="Archivo de vídeo" data-video-archivo>
+    <button type="button" class="button" data-video-subir>{{ boton }}</button>
+    <p><small>MP4, MOV, MKV o WebM de hasta 5 GB. La subida no depende del botón «Guardar».</small></p>
+  </div>
+  <div data-video-subiendo hidden>
+    <p>
+      <progress max="100" value="0" aria-label="Progreso de la subida" data-video-barra></progress>
+      <span data-video-porcentaje>0 %</span>
+      <button type="button" class="button" data-video-cancelar>Cancelar</button>
+    </p>
+    <p>No cierres esta página hasta que termine la subida.</p>
+  </div>
+  <p role="alert" data-video-error hidden></p>
+</div>

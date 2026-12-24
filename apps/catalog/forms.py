@@ -35,7 +35,8 @@ class ResourceAdminForm(forms.ModelForm):
 
     class Meta:
         model = Resource
-        exclude = ['pdf_ref']
+        # SPEC 14: video_ref lo pone `actualizar_video` cuando el vídeo queda listo.
+        exclude = ['pdf_ref', 'video_ref']
 
     def clean_archivo_pdf(self):
         archivo = self.cleaned_data.get('archivo_pdf')
@@ -77,4 +78,7 @@ class ResourceAdminForm(forms.ModelForm):
         if archivo:
             key = key_pdf_modulo(self.instance.module, archivo.name)
             self.instance.pdf_ref = save_private(key, self._pdf_bytes)
+        if self.instance.pk:
+            # Un vídeo puede quedar listo mientras se guarda este formulario: no se pisa.
+            self.instance.refresh_from_db(fields=['video_ref'])
         return super().save(commit=commit)

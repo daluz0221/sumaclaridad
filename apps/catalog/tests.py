@@ -194,7 +194,7 @@ class CourseImageTests(TestCase):
 
 
 class UnVideoPublicadoPorModuloTests(TestCase):
-    FIELDS = ['tipo', 'order', 'titulo_es', 'video_ref', 'is_published']
+    FIELDS = ['tipo', 'order', 'titulo_es', 'is_published']
 
     def setUp(self):
         course = Course.objects.create(slug='c', titulo_es='C')
@@ -700,7 +700,6 @@ class PdfDeModuloAdminTests(TestCase):
             'titulo_en': '',
             'texto_es': '',
             'texto_en': '',
-            'video_ref': '',
         }
         if publicado:
             datos['is_published'] = 'on'

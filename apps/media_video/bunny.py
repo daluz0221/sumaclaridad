@@ -17,6 +17,7 @@ from django.conf import settings
 from .models import Video
 
 URL_API = 'https://video.bunnycdn.com/library'
+URL_SUBIDA = 'https://video.bunnycdn.com/tusupload'
 TIMEOUT = 10
 
 # `status` de Bunny → `Video.estado`. None: el vídeo existe pero aún no hay archivo.

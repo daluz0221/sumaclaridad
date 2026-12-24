@@ -23,6 +23,7 @@ from .models import (
     Module,
     Resource,
 )
+from .video_admin import EstadoVideoMixin, SubidaVideoMixin
 
 
 class ResourceInlineFormSet(BaseInlineFormSet):
@@ -89,7 +90,7 @@ class EstadoPdfMixin:
         return format_html('{} · <a href="{}" target="_blank" rel="noopener">Ver PDF</a>', estado, url)
 
 
-class ResourceInline(EstadoPdfMixin, admin.TabularInline):
+class ResourceInline(EstadoPdfMixin, EstadoVideoMixin, admin.TabularInline):
     model = Resource
     form = ResourceAdminForm
     formset = ResourceInlineFormSet
@@ -101,12 +102,12 @@ class ResourceInline(EstadoPdfMixin, admin.TabularInline):
         'titulo_en',
         'texto_es',
         'texto_en',
-        'video_ref',
+        'estado_video',
         'archivo_pdf',
         'estado_pdf',
         'is_published',
     )
-    readonly_fields = ('estado_pdf',)
+    readonly_fields = ('estado_pdf', 'estado_video')
 
 
 class ModuleInlineFormSet(BaseInlineFormSet):
@@ -257,7 +258,9 @@ class ModuleAdmin(AvisoVideosMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(Resource)
-class ResourceAdmin(EstadoPdfMixin, AvisoVideosMixin, SoftDeleteAdminMixin, admin.ModelAdmin):
+class ResourceAdmin(
+    EstadoPdfMixin, SubidaVideoMixin, AvisoVideosMixin, SoftDeleteAdminMixin, admin.ModelAdmin,
+):
     form = ResourceAdminForm
     list_display = ('titulo_es', 'tipo', 'module', 'order', 'is_published')
     list_filter = ('tipo', 'is_published', 'module__course')
@@ -271,12 +274,12 @@ class ResourceAdmin(EstadoPdfMixin, AvisoVideosMixin, SoftDeleteAdminMixin, admi
         'titulo_en',
         'texto_es',
         'texto_en',
-        'video_ref',
+        'panel_video',
         'archivo_pdf',
         'estado_pdf',
         'is_published',
     )
-    readonly_fields = ('estado_pdf',)
+    readonly_fields = ('estado_pdf', 'panel_video')
 
     def recursos_que_se_eliminan(self, objs):
         return Resource.objects.filter(pk__in=[obj.pk for obj in objs])
