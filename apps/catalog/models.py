@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 
-from core.soft_delete import SoftDeleteModel
+from core.soft_delete import OperacionNoPermitida, SoftDeleteModel
 
 
 VIDEO_YA_PUBLICADO = (
@@ -19,10 +19,11 @@ CURSO_CON_MATRICULAS = (
     'hasta que caduquen o se desactiven.'
 )
 SLUG_EN_USO = 'Ya hay un curso activo con el slug «{slug}». Cámbialo antes de restaurar este.'
-
-
-class OperacionNoPermitida(Exception):
-    """Borrado o restauración que rompe una regla del curso. El mensaje se muestra en el admin."""
+# SPEC 14
+SLUG_DE_MODULO_EN_USO = (
+    'Ya hay un módulo activo con el slug «{slug}» en este curso. '
+    'Cámbialo antes de restaurar «{titulo}».'
+)
 
 
 class TranslatableMixin:
@@ -89,12 +90,8 @@ class Course(TranslatableMixin, SoftDeleteModel):
                 raise OperacionNoPermitida(CURSO_CON_MATRICULAS.format(n=vigentes))
         return super().delete(using=using, keep_parents=keep_parents, deleted_by=deleted_by)
 
-    def restore(self, using=None):
-        if self.deleted_at is not None:
-            en_uso = Course.objects.filter(slug=self.slug).exclude(pk=self.pk).exists()
-            if en_uso:
-                raise OperacionNoPermitida(SLUG_EN_USO.format(slug=self.slug))
-        return super().restore(using=using)
+    def _mensaje_conflicto(self, campos, otro):
+        return SLUG_EN_USO.format(slug=self.slug)
 
     def _campos_al_eliminar(self):
         # Un curso eliminado queda sin publicar, y al restaurarlo sigue así.
@@ -194,6 +191,9 @@ class Module(TranslatableMixin, SoftDeleteModel):
             raise OperacionNoPermitida(ULTIMO_MODULO_PUBLICADO)
         return super().delete(using=using, keep_parents=keep_parents, deleted_by=deleted_by)
 
+    def _mensaje_conflicto(self, campos, otro):
+        return SLUG_DE_MODULO_EN_USO.format(slug=self.slug, titulo=self.titulo_es)
+
     def _despues_de_eliminar(self):
         # SPEC 09: al eliminar un módulo publicado, los alumnos vigentes que ya
         # tienen aprobados los demás publicados reciben su certificado.
@@ -256,6 +256,20 @@ class Resource(TranslatableMixin, SoftDeleteModel):
             pk=self.pk, tipo=self.Tipo.VIDEO, is_published=True,
         ).exists()
 
+    def _otro_video_publicado(self):
+        return Resource.objects.filter(
+            module_id=self.module_id, tipo=self.Tipo.VIDEO, is_published=True,
+        ).exclude(pk=self.pk).first()
+
+    def conflictos_al_restaurar(self):
+        # SPEC 14: restaurar tampoco puede dejar dos vídeos publicados en el módulo.
+        motivos = super().conflictos_al_restaurar()
+        if self.is_published_video():
+            otro = self._otro_video_publicado()
+            if otro is not None:
+                motivos.append(VIDEO_YA_PUBLICADO.format(titulo=otro.titulo_es))
+        return motivos
+
     def clean(self):
         super().clean()
         # En el inline del módulo valida el formset, que ve todas las filas a la vez.
@@ -265,9 +279,7 @@ class Resource(TranslatableMixin, SoftDeleteModel):
         # existan duplicados anteriores a esta regla.
         if not self.is_published_video() or not self.module_id or self.was_published_video():
             return
-        current = Resource.objects.filter(
-            module_id=self.module_id, tipo=self.Tipo.VIDEO, is_published=True,
-        ).exclude(pk=self.pk).first()
+        current = self._otro_video_publicado()
         if current:
             raise ValidationError({
                 'is_published': VIDEO_YA_PUBLICADO.format(titulo=current.titulo_es),

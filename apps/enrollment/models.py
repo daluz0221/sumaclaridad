@@ -53,8 +53,14 @@ class EnrollmentQuerySet(SoftDeleteQuerySet):
 
 
 class Enrollment(SoftDeleteModel):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='enrollments')
-    course = models.ForeignKey('catalog.Course', on_delete=models.CASCADE, related_name='enrollments')
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name='usuario',
+        on_delete=models.CASCADE, related_name='enrollments',
+    )
+    course = models.ForeignKey(
+        'catalog.Course', verbose_name='curso',
+        on_delete=models.CASCADE, related_name='enrollments',
+    )
     active_access = models.BooleanField(default=False)
     activation_date = models.DateTimeField(blank=True, null=True)
     expiration_date = models.DateTimeField(blank=True, null=True)
@@ -200,8 +206,14 @@ class ModuleCompletion(SoftDeleteModel):
         APROBADO = 'aprobado', 'Aprobado'
         RECHAZADO = 'rechazado', 'Rechazado'
 
-    enrollment = models.ForeignKey('Enrollment', on_delete=models.CASCADE, related_name='module_completions')
-    module = models.ForeignKey('catalog.Module', on_delete=models.CASCADE, related_name='completions')
+    enrollment = models.ForeignKey(
+        'Enrollment', verbose_name='matrícula',
+        on_delete=models.CASCADE, related_name='module_completions',
+    )
+    module = models.ForeignKey(
+        'catalog.Module', verbose_name='módulo',
+        on_delete=models.CASCADE, related_name='completions',
+    )
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     aprobado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name='module_approvals', blank=True, null=True)
     fecha_aprobacion = models.DateTimeField(blank=True, null=True)

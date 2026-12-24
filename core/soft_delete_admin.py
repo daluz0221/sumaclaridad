@@ -1,8 +1,13 @@
 """Admin de modelos con borrado lógico: oculta eliminados, permite restaurarlos."""
 from django.contrib import admin, messages
+from django.db import IntegrityError
 from django.http import HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+
+from core.soft_delete import OperacionNoPermitida
+
+RESTAURAR_CHOCA = '{registro}: no se puede restaurar porque choca con otro registro activo.'
 
 
 class EliminadoFilter(admin.SimpleListFilter):
@@ -118,8 +123,6 @@ class SoftDeleteAdminMixin:
 
     @admin.action(description='Restaurar seleccionados', permissions=['delete'])
     def restaurar_seleccionados(self, request, queryset):
-        from apps.catalog.models import OperacionNoPermitida
-
         total = 0
         for obj in queryset:
             if obj.deleted_at:
@@ -127,6 +130,12 @@ class SoftDeleteAdminMixin:
                     obj.restore()
                 except OperacionNoPermitida as error:
                     self.message_user(request, f'{obj}: {error}', messages.ERROR)
+                    continue
+                except IntegrityError:
+                    # Otra persona creó el registro entre la comprobación y el guardado.
+                    self.message_user(
+                        request, RESTAURAR_CHOCA.format(registro=obj), messages.ERROR,
+                    )
                     continue
                 total += 1
         self.message_user(request, f'{total} registro(s) restaurado(s).', messages.SUCCESS)

@@ -5,12 +5,22 @@ Borrado lógico: el registro se marca y deja de verse; no se borra de la base.
 `delete()` marca `deleted_at` y arrastra en cascada los hijos que también usan
 este mixin, salvo los modelos con `fuera_de_cascada = True`. `restore()`
 recupera el registro y los hijos eliminados en la misma cascada (misma marca
-de tiempo).
+de tiempo). Si alguno choca con otro registro activo, no restaura nada y lanza
+`OperacionNoPermitida` con los motivos (SPEC 14).
 """
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models.deletion import CASCADE
 from django.utils import timezone
+
+
+CONFLICTO_AL_RESTAURAR = (
+    '«{registro}» no se puede restaurar: ya hay otro activo con igual {campos} («{otro}»).'
+)
+
+
+class OperacionNoPermitida(Exception):
+    """Borrado o restauración que rompe una regla. El mensaje se muestra en el admin."""
 
 
 class SoftDeleteQuerySet(models.QuerySet):
@@ -107,7 +117,47 @@ class SoftDeleteModel(models.Model):
         using = using or self._state.db
         stamp = self.deleted_at
         with transaction.atomic(using=using):
-            self._restore_cascade(stamp, using, set())
+            registros = self._cascada_a_restaurar(stamp, using, set())
+            motivos = []
+            for registro in registros:
+                motivos.extend(registro.conflictos_al_restaurar())
+            if motivos:
+                raise OperacionNoPermitida(' '.join(motivos))
+            for registro in registros:
+                registro._restaurar_registro(using)
+
+    def conflictos_al_restaurar(self):
+        """
+        Motivos (texto) por los que este registro no puede volver a estar activo. Vacío = se puede.
+
+        Comprueba las `UniqueConstraint` que solo se aplican a los registros activos.
+        """
+        motivos = []
+        solo_activos = models.Q(deleted_at__isnull=True)
+        for restriccion in self._meta.constraints:
+            if not isinstance(restriccion, models.UniqueConstraint):
+                continue
+            if not restriccion.fields or restriccion.condition != solo_activos:
+                continue
+            campos = [self._meta.get_field(nombre) for nombre in restriccion.fields]
+            valores = {campo.attname: getattr(self, campo.attname) for campo in campos}
+            if None in valores.values():
+                # Para la base de datos, dos NULL no son iguales.
+                continue
+            otro = (
+                type(self).all_objects.using(self._state.db).alive()
+                .filter(**valores).exclude(pk=self.pk).first()
+            )
+            if otro is not None:
+                motivos.append(self._mensaje_conflicto(campos, otro))
+        return motivos
+
+    def _mensaje_conflicto(self, campos, otro):
+        return CONFLICTO_AL_RESTAURAR.format(
+            registro=self,
+            campos=' y '.join(str(campo.verbose_name) for campo in campos),
+            otro=otro,
+        )
 
     def _soft_delete_cascade(self, when, deleted_by, using, detalle, seen):
         clave = (self._meta.label, self.pk)
@@ -127,12 +177,19 @@ class SoftDeleteModel(models.Model):
         detalle[self._meta.label] = detalle.get(self._meta.label, 0) + 1
         self._despues_de_eliminar()
 
-    def _restore_cascade(self, stamp, using, seen):
+    def _cascada_a_restaurar(self, stamp, using, seen):
+        """Este registro y los hijos que vuelven con él, el padre siempre antes que sus hijos."""
         clave = (self._meta.label, self.pk)
         if clave in seen or self.pk is None:
-            return
+            return []
         seen.add(clave)
 
+        registros = [self]
+        for hijo in self._hijos_cascade(using, vivos=False, stamp=stamp):
+            registros.extend(hijo._cascada_a_restaurar(stamp, using, seen))
+        return registros
+
+    def _restaurar_registro(self, using):
         self.deleted_at = None
         self.deleted_by = None
         campos = ['deleted_at', 'deleted_by']
@@ -140,9 +197,6 @@ class SoftDeleteModel(models.Model):
         campos.extend(extra)
         self.save(using=using, update_fields=campos)
         self._despues_de_restaurar()
-
-        for hijo in self._hijos_cascade(using, vivos=False, stamp=stamp):
-            hijo._restore_cascade(stamp, using, seen)
 
     def _hijos_cascade(self, using, vivos, stamp=None):
         hijos = []

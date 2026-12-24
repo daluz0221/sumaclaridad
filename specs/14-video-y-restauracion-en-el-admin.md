@@ -245,12 +245,12 @@ Pasos, en este orden:
   2. pide los conflictos a cada uno con `conflictos_al_restaurar()`;
   3. si hay alguno, lanza `OperacionNoPermitida` con todos los motivos y no restaura nada.
 - **`conflictos_al_restaurar()`** genérico: por cada `UniqueConstraint` del modelo con la condición `deleted_at__isnull=True`, busca otro registro activo con los mismos valores.
-  - Mensaje por defecto: "«`<registro>`» no se puede restaurar: ya hay otro activo con el mismo `<campos>` («`<otro>`»)."
+  - Mensaje por defecto: "«`<registro>`» no se puede restaurar: ya hay otro activo con igual `<campos>` («`<otro>`»)."
   - Cada modelo puede cambiar el mensaje o añadir comprobaciones.
 - **`Course`:** conserva el mensaje `SLUG_EN_USO`. Desaparece su `restore()` propio.
 - **`Module`:** "Ya hay un módulo activo con el slug «`<slug>`» en este curso. Cámbialo antes de restaurar «`<título>`»."
 - **`Resource`:** añade la regla de la SPEC 06b. Si es un vídeo publicado y su módulo ya tiene otro activo y publicado, usa el mensaje `VIDEO_YA_PUBLICADO`.
-- **`Enrollment` y `ModuleCompletion`:** la comprobación genérica, sin código propio.
+- **`Enrollment` y `ModuleCompletion`:** la comprobación genérica, sin código propio. Sus campos llevan `verbose_name` en español (usuario, curso, matrícula, módulo) para que el mensaje se lea bien: «ya hay otro activo con igual usuario y curso». Lleva una migración que no cambia la base de datos (decisión 20).
 - **Acción "Restaurar seleccionados"** (`core/soft_delete_admin.py`):
   - muestra el motivo y sigue con los demás registros elegidos, como hoy con el curso;
   - si aun así la base de datos rechaza el cambio (otra persona creó el registro a la vez), captura `IntegrityError` y muestra "`<registro>`: no se puede restaurar porque choca con otro registro activo.".
@@ -280,6 +280,7 @@ No hay variables nuevas. `BUNNY_API_KEY` ya existe en `core/settings.py` y `.env
      - los tests de restauración del curso (SPEC 09) siguen pasando.
 2. **Modelo `Video`, cliente de Bunny y servicio.**
    - `models.py`, migración, admin de solo lectura, `bunny.py` y `actualizar_video` (3.1, 3.2, 3.5).
+   - `verbose_name` en español en `Enrollment` y `ModuleCompletion`, con su migración (3.8).
    - Tests nuevos, con `urlopen` simulado:
      - la firma de subida coincide con un valor calculado a mano;
      - cada `status` de Bunny da el estado de la tabla, y un 404 al borrar cuenta como borrado;
@@ -387,6 +388,7 @@ No hay variables nuevas. `BUNNY_API_KEY` ya existe en `core/settings.py` y `.env
 17. **Sí:** la regla de un solo vídeo publicado se comprueba también al restaurar (decisión del usuario).
 18. **Sí:** prueba con Bunny real como último paso obligatorio (decisión del usuario).
 19. **No:** continuar una subida tras cerrar la página. Obliga a guardar el estado en el navegador y a pedir el mismo archivo otra vez.
+20. **Sí:** `verbose_name` en español en los campos de `Enrollment` y `ModuleCompletion` (decisión del usuario, 2026-12-24, al revisar el paso 1). El mensaje de restauración mostraba «user y course». También cambian las etiquetas de esos campos en el admin.
 
 ---
 

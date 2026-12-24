@@ -2,6 +2,7 @@ from django.core.management.base import BaseCommand
 
 from apps.catalog.models import Course, Module, Resource
 from apps.pages.models import HomePage
+from core.soft_delete import OperacionNoPermitida
 
 
 def _restaurar_si_eliminado(modelo, **lookup):
@@ -128,5 +129,12 @@ class Command(BaseCommand):
                 'pdf_ref': spec.get('pdf_ref', ''),
                 'is_published': True,
             }
-            _restaurar_si_eliminado(Resource, **lookup)
+            try:
+                _restaurar_si_eliminado(Resource, **lookup)
+            except OperacionNoPermitida as error:
+                # SPEC 14: sin restaurarlo ni crear otro en su lugar.
+                self.stdout.write(self.style.WARNING(
+                    f'  Recurso omitido «{spec["titulo_es"]}»: {error}'
+                ))
+                continue
             Resource.objects.update_or_create(**lookup, defaults=defaults)
