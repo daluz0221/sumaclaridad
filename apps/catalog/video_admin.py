@@ -70,8 +70,10 @@ def texto_estado(resource):
     texto = 'Vídeo listo'
     url = build_embed_url(resource.video_ref)
     if url:
+        # Django manda `Referrer-Policy: same-origin`. Sin dominio de origen, Bunny responde 403.
         texto = format_html(
-            '{} · <a href="{}" target="_blank" rel="noopener">Ver vídeo</a>', texto, url,
+            '{} · <a href="{}" target="_blank" rel="noopener"'
+            ' referrerpolicy="strict-origin-when-cross-origin">Ver vídeo</a>', texto, url,
         )
     if nuevo:
         texto = format_html('{} · Vídeo nuevo: {}', texto, nuevo[0].lower() + nuevo[1:])

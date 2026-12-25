@@ -260,6 +260,8 @@ class EstadoVideoTests(Base):
         self.video('actual', estado=E.LISTO)
         texto = va.texto_estado(self.resource)
         self.assertRegex(texto, r'^Vídeo listo · <a href="https://[^"]+"[^>]*>Ver vídeo</a>$')
+        # Sin esto, el enlace llega a Bunny sin dominio de origen y responde 403.
+        self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', texto)
         nuevo = self.video(estado=E.PROCESANDO, progreso=45)
         self.assertTrue(
             va.texto_estado(self.resource).endswith(

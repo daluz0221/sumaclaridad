@@ -1,6 +1,6 @@
 # SPEC 14 — Vídeo y restauración en el admin: subida directa a Bunny y restauración sin errores 500
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 06b, SPEC 09, SPEC 12, SPEC 16
 > **Fecha:** 2026-12-23
 > **Objetivo:** Que el administrador suba el vídeo de un módulo desde el admin sin entrar en Bunny ni copiar identificadores, y que restaurar un registro que choca con otro activo muestre el motivo en lugar de un error 500.
@@ -339,31 +339,41 @@ No hay variables nuevas. `BUNNY_API_KEY` ya existe en `core/settings.py` y `.env
      5. adelantar `borrar_desde`, lanzar el comando y comprobar en el panel de Bunny que el anterior ya no está;
      6. eliminar el recurso, simular los 31 días en la base de datos, lanzar el comando y comprobar el borrado.
    - El resultado se anota en este paso.
+   - **Resultado (2026-12-24):**
+     - Prueba 1: el vídeo real (514 MB) se subió desde el admin sin errores de CORS y quedó en "Vídeo listo".
+     - Prueba 2: el alumno lo reproduce en el ordenador y en un teléfono Android real, con los controles.
+     - La librería de Bunny solo muestra el reproductor en sus dominios permitidos (403 en los demás). Hay que añadir el de producción antes de publicar; anotado en el README.
+     - Fallo encontrado y corregido: "Ver vídeo" del admin daba 403, porque Django manda `Referrer-Policy: same-origin`. El enlace lleva ahora su propio `referrerpolicy`, con test.
+     - El modo móvil de las herramientas de Chrome encoge cualquier iframe. No sirve para revisar el reproductor: se comprueba en un teléfono.
+     - Prueba 3: con la red cortada a mitad de una subida de 1,25 GB, continuó al volver y terminó bien.
+     - Prueba 4: al quedar listo, el alumno vio el vídeo nuevo al recargar. El anterior quedó programado para borrarse una hora después. Que el alumno siga viendo el anterior durante el procesado está comprobado solo con tests automáticos.
+     - Prueba 5: con `borrar_desde` adelantado, el comando borró de Bunny solo el vídeo reemplazado. Una segunda ejecución no borró nada.
+     - Prueba 6: con el recurso eliminado hace 0 y 29 días, la simulación no borra nada; a los 31 días, solo su vídeo. El usuario ya lo había borrado a mano en el panel, así que el comando real comprobó el caso "ya no existe en Bunny": lo dio por borrado, sin errores, y vació `video_ref`. El borrado real en Bunny es el de la prueba 5.
 
 ---
 
 ## 5. Criterios de aceptación
 
-- [ ] `docker compose exec web python manage.py test` pasa sin fallos.
-- [ ] `makemigrations --check` no detecta cambios pendientes.
-- [ ] Restaurar un módulo, una matrícula o un avance que choca con otro activo muestra el motivo en el admin, sin error 500.
-- [ ] Si choca un hijo de la cascada, no se restaura nada.
-- [ ] Restaurar un vídeo publicado no deja dos vídeos publicados en el módulo.
-- [ ] Desde la página de un recurso de vídeo se sube un archivo a Bunny con barra de progreso, sin que el archivo pase por Django.
-- [ ] Se rechazan con su mensaje los archivos de otro formato y los de más de 5 GB.
-- [ ] La API key de Bunny no aparece en ninguna respuesta, en el HTML ni en los logs.
-- [ ] El admin muestra el estado del vídeo en la página del recurso y en la tabla del módulo, y `video_ref` no se ve.
-- [ ] Cuando el vídeo queda listo, el alumno lo ve sin que nadie edite el recurso.
-- [ ] Al reemplazar un vídeo, el alumno ve el anterior hasta que el nuevo está listo. Si el nuevo falla, el anterior se queda.
-- [ ] Sin vídeo en uso y con uno procesándose, el alumno ve "El vídeo se está preparando. Vuelve en unos minutos.".
-- [ ] `sincronizar_videos` borra en Bunny los vídeos reemplazados, fallidos y abandonados, y los de recursos eliminados hace más de 30 días.
-- [ ] Un recurso restaurado antes de 30 días conserva su vídeo.
-- [ ] No se borra en Bunny un vídeo que usa otro recurso.
-- [ ] La confirmación de eliminar avisa de los vídeos que se borrarán de Bunny.
-- [ ] Los identificadores escritos a mano y los `pending://` siguen funcionando.
-- [ ] Sin `BUNNY_API_KEY`, el admin funciona y el panel indica qué falta.
-- [ ] La prueba con el Bunny real está hecha y anotada en el paso 7.
-- [ ] README, guía de carga y `specs/pendientes-para-afinar.md` están actualizados.
+- [x] `docker compose exec web python manage.py test` pasa sin fallos.
+- [x] `makemigrations --check` no detecta cambios pendientes.
+- [x] Restaurar un módulo, una matrícula o un avance que choca con otro activo muestra el motivo en el admin, sin error 500.
+- [x] Si choca un hijo de la cascada, no se restaura nada.
+- [x] Restaurar un vídeo publicado no deja dos vídeos publicados en el módulo.
+- [x] Desde la página de un recurso de vídeo se sube un archivo a Bunny con barra de progreso, sin que el archivo pase por Django.
+- [x] Se rechazan con su mensaje los archivos de otro formato y los de más de 5 GB.
+- [x] La API key de Bunny no aparece en ninguna respuesta, en el HTML ni en los logs.
+- [x] El admin muestra el estado del vídeo en la página del recurso y en la tabla del módulo, y `video_ref` no se ve.
+- [x] Cuando el vídeo queda listo, el alumno lo ve sin que nadie edite el recurso.
+- [x] Al reemplazar un vídeo, el alumno ve el anterior hasta que el nuevo está listo. Si el nuevo falla, el anterior se queda.
+- [x] Sin vídeo en uso y con uno procesándose, el alumno ve "El vídeo se está preparando. Vuelve en unos minutos.".
+- [x] `sincronizar_videos` borra en Bunny los vídeos reemplazados, fallidos y abandonados, y los de recursos eliminados hace más de 30 días.
+- [x] Un recurso restaurado antes de 30 días conserva su vídeo.
+- [x] No se borra en Bunny un vídeo que usa otro recurso.
+- [x] La confirmación de eliminar avisa de los vídeos que se borrarán de Bunny.
+- [x] Los identificadores escritos a mano y los `pending://` siguen funcionando.
+- [x] Sin `BUNNY_API_KEY`, el admin funciona y el panel indica qué falta.
+- [x] La prueba con el Bunny real está hecha y anotada en el paso 7.
+- [x] README, guía de carga y `specs/pendientes-para-afinar.md` están actualizados.
 
 ---
 

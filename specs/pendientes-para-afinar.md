@@ -324,7 +324,8 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
   - comprobar tras cada despliegue que llega el correo de verificación (SPEC 13);
   - enviar los cuatro correos a Gmail, Outlook y Apple Mail y revisar cómo se ven (SPEC 13);
   - programar `sincronizar_videos` cada 5 minutos (SPEC 14) y vigilar su código de salida: 1 si falló alguna llamada a Bunny. Sin él, no se borra nada en Bunny y los vídeos subidos no pasan a "listo" solos;
-  - fijar `BUNNY_API_KEY` con la clave de una librería de Bunny propia de producción (SPEC 14).
+  - fijar `BUNNY_API_KEY` con la clave de una librería de Bunny propia de producción (SPEC 14);
+  - añadir el dominio de producción a los dominios permitidos de esa librería y activar 1080p en su codificación antes de subir los vídeos (SPEC 14). Sin el dominio, los alumnos ven un error 403 en lugar del vídeo.
 - **Preguntas a resolver cuando se haga la spec:**
   - ¿Dónde corre: cron del servidor, un servicio cron en Docker o el planificador del proveedor de hosting?
   - ¿A qué hora? (Recomendación: por la mañana, en hora de Bogotá.)
@@ -446,3 +447,29 @@ Cada punto indica de dónde salió. Cuando uno se convierta en spec, se marca co
 - **Situación actual:** el certificado no muestra firma ni logotipo. La solicitud de contenido pide al cliente el nombre y el cargo de quien firma, la imagen de la firma y el logotipo (sección 6, datos opcionales).
 - **Lo que se quiere:** añadirlos al diseño del certificado cuando el cliente los entregue.
 - **Spec:** sin asignar. Espera los archivos del cliente.
+
+## 27. Relanzar `seed_suma_claridad` puede quitar un vídeo real o dejar dos publicados
+
+- **Origen:** SPEC 14 (paso 2 y revisión final).
+- **Fecha:** 2026-12-24
+- **Situación actual:** el comando busca el vídeo de ejemplo de cada módulo por su orden (1) y lo crea o lo actualiza con `update_or_create`. Solo toca el curso `suma-claridad`. Hay dos casos, reproducidos en local sin guardar cambios:
+  - **Quita el vídeo real:** si se subió un vídeo a la fila de ejemplo, relanzar el comando cambia su `video_ref` por `pending://…` y el alumno deja de verlo. El archivo sigue en Bunny. También sobrescribe los títulos y los demás campos de las filas de ejemplo.
+  - **Deja dos vídeos publicados:** si el módulo tiene un vídeo publicado en otro orden y no hay ninguno en el orden 1, crea el de ejemplo ya publicado. Pasa igual si el de ejemplo se eliminó sin publicar. La SPEC 14 solo evita el caso de restaurar uno publicado.
+- **Mientras tanto:** no relanzar el comando en un curso `suma-claridad` que ya tenga contenido real.
+- **Lo que se quiere:** que el comando no cambie contenido que ya existe y no deje dos vídeos publicados en un módulo.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿El comando solo crea lo que falta (`get_or_create`), o se niega a tocar un curso con contenido real?
+- **Spec:** sin asignar. Conviene resolverlo antes de lanzar el comando en producción (SPEC 08).
+
+## 28. Estados del vídeo en el admin tras cancelar una subida o borrar un vídeo fallido
+
+- **Origen:** SPEC 14 (paso 4).
+- **Fecha:** 2026-12-24
+- **Situación actual:** son detalles del panel del recurso y de la tabla del módulo. No afectan al alumno.
+  - **Subida cancelada:** al cancelar se ve "Subida cancelada.", pero al recargar la página el estado vuelve a "Subiendo". Sigue así hasta que `sincronizar_videos` la da por abandonada, pasadas 48 horas.
+  - **Vídeo fallido:** el motivo del error se sigue viendo después de que el comando borre el vídeo de Bunny. Es a propósito, porque el comando los borra pronto y el motivo se perdería, pero no desaparece hasta que se sube otro vídeo.
+- **Lo que se quiere:** que una subida cancelada se vea como cancelada también al recargar.
+- **Preguntas a resolver cuando se haga la spec:**
+  - ¿Cancelar avisa al servidor para marcar el vídeo y borrarlo antes de Bunny, o basta con acortar las 48 horas?
+  - ¿El motivo de un fallo debe poder descartarse, o se deja como está?
+- **Spec:** sin asignar.

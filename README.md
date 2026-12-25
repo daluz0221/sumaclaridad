@@ -104,6 +104,8 @@ Los vídeos de los módulos están en Bunny Stream. Se suben desde el admin, sin
 
 **Configuración:** `BUNNY_LIBRARY_ID` y `BUNNY_API_KEY` (la API key de la librería de Stream, no la de la cuenta) para subir, consultar y borrar. `BUNNY_TOKEN_SECURITY_KEY` firma la URL del reproductor. Sin las dos primeras, el admin funciona y el panel indica qué falta.
 
+**Dominios permitidos:** la librería de Bunny solo muestra el reproductor en los dominios de su lista de seguridad; en cualquier otro responde 403. Antes de publicar el sitio hay que añadir el dominio de producción. Para probar desde un teléfono en la red local, se añade la IP del PC (sin puerto) y también en `ALLOWED_HOSTS`.
+
 **Una librería por entorno.** El comando `sincronizar_videos` borra vídeos en Bunny. Si copias la base de datos de producción a local, no lo lances allí con la clave real: borraría vídeos de producción.
 
 **Subir un vídeo:** Admin → Resources → recurso de tipo Vídeo ya guardado → panel "Vídeo". En la tabla del módulo, la columna "Vídeo" muestra el estado y enlaza a esa página.
